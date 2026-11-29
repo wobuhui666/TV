@@ -3,6 +3,7 @@ package com.fongmi.android.tv.ui.library
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -39,6 +40,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -108,6 +110,7 @@ import kotlin.math.min
 private const val HERO = "hero"
 private const val EPISODES = "episodes"
 private const val RESOURCES = "resources"
+private const val VERSIONS = "versions"
 private const val INFORMATION = "information"
 private const val CAST = "cast"
 private const val GENRES = "genres"
@@ -201,6 +204,9 @@ internal fun LibraryDetailScreen(
                     detailFocusLocation(key, state, sections)?.takeIf { it.second >= 0 }?.let { location ->
                         registry.lastFocused[sections[location.first]] = key
                     }
+                    state.versions?.takeIf { versions -> versions.files.any { file -> file.key == key } }?.let { versions ->
+                        registry.lastFocused[versionFocusGroup(versions)] = key
+                    }
                     currentOnFocused.value(key)
                 }
             }.onPreviewKeyEvent { event ->
@@ -232,7 +238,7 @@ internal fun LibraryDetailScreen(
         }
     }
     var handledFocusToken by remember(state.identity) { mutableIntStateOf(-1) }
-    LaunchedEffect(state.identity, focusRequest.token, state.resources.size, state.episodes.size) {
+    LaunchedEffect(state.identity, focusRequest.token, state.resources.size, state.episodes.size, state.versions) {
         if (handledFocusToken == focusRequest.token) return@LaunchedEffect
         val key = if (focusRequest.key == "play" && !state.playEnabled) "source" else focusRequest.key
         if (focusDetailTarget(key, state, sections, listState, registry)) handledFocusToken = focusRequest.token
@@ -276,6 +282,7 @@ internal fun LibraryDetailScreen(
                                 HERO -> HeroInformation(state, heroHeight, focusModifier, onAction)
                                 EPISODES -> EpisodeSection(state, registry, focusModifier, onAction)
                                 RESOURCES -> ResourceSection(state, registry, focusModifier, onAction)
+                                VERSIONS -> VersionSection(state.versions!!, registry, focusModifier, onAction)
                                 INFORMATION -> MediaInformationSection(state, focusModifier, onAction)
                                 CAST -> PeopleSection(state.cast, registry, focusModifier, onAction)
                                 GENRES -> GenreSection(state.genres, registry, focusModifier, onAction)
@@ -305,6 +312,7 @@ private fun detailSections(state: LibraryDetailState) = buildList {
     add(HERO)
     if (!state.movie || state.episodes.isNotEmpty() || state.episodesLoading) add(EPISODES)
     add(RESOURCES)
+    if (state.versions != null) add(VERSIONS)
     if (state.mediaInformation.isNotBlank() || state.productionLogos.isNotEmpty()) add(INFORMATION)
     if (state.cast.isNotEmpty()) add(CAST)
     if (state.genres.isNotEmpty()) add(GENRES)
@@ -318,11 +326,17 @@ private fun detailFocusLocation(key: String, state: LibraryDetailState, sections
         "play", "source", "keep", "more", "summary" -> HERO
         "season", "seasonSelector", "episodePicker", "episodesLoading" -> EPISODES
         "resourceStatus" -> RESOURCES
+        "versionRetry" -> VERSIONS.takeIf { state.versions != null }
         "mediaInformation" -> INFORMATION.takeIf { state.mediaInformation.isNotBlank() }
         "refresh" -> REFRESH
         else -> null
     }
     if (fixed != null) return sections.indexOf(fixed).takeIf { it >= 0 }?.let { it to -1 }
+    state.versions?.let { versions ->
+        val line = versions.lines.indexOfFirst { it.key == key }
+        val file = versions.files.indexOfFirst { it.key == key }
+        if (line >= 0 || file >= 0) return sections.indexOf(VERSIONS) to if (line >= 0) line else file
+    }
     val lists = listOf(EPISODES to state.episodes, RESOURCES to state.resources, CAST to state.cast,
         TRAILERS to state.trailers, STILLS to state.stills, SIMILAR to state.similar)
     for ((section, values) in lists) {
@@ -348,7 +362,12 @@ private suspend fun focusDetailTarget(key: String, state: LibraryDetailState, se
         withFrameNanos { }
         val row = registry.rows[sections[location.first]]
         val rangeIndex = state.ranges.indexOfFirst { it.key == key }
-        val activeRow = if (rangeIndex >= 0) registry.rows["episodeRanges"] else row
+        val versionLine = state.versions?.lines?.any { it.key == key } == true
+        val activeRow = when {
+            rangeIndex >= 0 -> registry.rows["episodeRanges"]
+            sections[location.first] == VERSIONS -> registry.rows[if (versionLine) "versionLines" else "versionFiles"]
+            else -> row
+        }
         val itemIndex = if (rangeIndex >= 0) rangeIndex else location.second
         if (activeRow != null && itemIndex >= 0 && activeRow.layoutInfo.visibleItemsInfo.none { it.index == itemIndex }) {
             activeRow.scrollToItem(itemIndex)
@@ -387,6 +406,17 @@ private fun detailVerticalTarget(key: String, down: Boolean, state: LibraryDetai
     if (!down && (key == "resourceStatus" || state.resources.any { it.key == key })) {
         return resourceFilter ?: aboveResources
     }
+    state.versions?.let { versions ->
+        val owner = versions.sourceKey.takeIf { source -> state.resources.any { it.key == source } } ?: resourceCard
+        if (versions.lines.any { it.key == key }) return if (down) versionFileEntry(versions, registry) else owner
+        val file = versions.files.indexOfFirst { it.key == key }
+        if (file >= 0) {
+            if (!down) return versions.files.getOrNull(file - 1)?.key
+                ?: versions.lines.firstOrNull { it.selected }?.key ?: owner
+            versions.files.getOrNull(file + 1)?.let { return it.key }
+        }
+        if (key == "versionRetry" && !down) return owner
+    }
 
     val location = detailFocusLocation(key, state, sections) ?: return null
     var nextIndex = location.first + if (down) 1 else -1
@@ -405,6 +435,9 @@ private fun detailVerticalTarget(key: String, down: Boolean, state: LibraryDetai
             HERO -> if (state.playEnabled) "play" else "source"
             EPISODES -> selectedRange ?: rememberedEpisode ?: "seasonSelector"
             RESOURCES -> resourceEntry
+            VERSIONS -> state.versions?.takeUnless { it.loading }?.let { versions ->
+                versionFileEntry(versions, registry)
+            }
             INFORMATION -> "mediaInformation".takeIf { state.mediaInformation.isNotBlank() }
             GENRES -> registry.lastFocused[GENRES]?.takeIf { focused -> state.genres.any { it.key == focused } }
                 ?: state.genres.firstOrNull()?.key
@@ -565,8 +598,8 @@ private fun SectionTitle(title: String) {
 }
 
 @Composable
-private fun rememberDetailRow(key: String, registry: DetailFocusRegistry): LazyListState {
-    val state = rememberLazyListState()
+private fun rememberDetailRow(key: String, registry: DetailFocusRegistry, initialIndex: Int = 0): LazyListState {
+    val state = rememberLazyListState(initialFirstVisibleItemIndex = initialIndex)
     DisposableEffect(key) { registry.rows[key] = state; onDispose { registry.rows.remove(key) } }
     return state
 }
@@ -752,6 +785,62 @@ private fun ResourceSection(state: LibraryDetailState, registry: DetailFocusRegi
         }
     }
 }
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun VersionSection(versions: LibraryDetailVersions, registry: DetailFocusRegistry,
+    focus: @Composable (String) -> Modifier, onAction: (String, String) -> Unit) {
+    val lines = rememberDetailRow("versionLines", registry)
+    val files = key(versions.sourceKey, versions.lines.firstOrNull { it.selected }?.key) {
+        rememberDetailRow("versionFiles", registry, versions.files.indexOfFirst { it.key == versions.entryKey }.coerceAtLeast(0))
+    }
+    SectionColumn {
+        if (versions.lines.isNotEmpty()) {
+            LazyRow(state = lines, modifier = Modifier.fillMaxWidth().focusGroup(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(8.dp)) {
+                items(versions.lines, key = { it.key }) { line ->
+                    TvActionButton(onClick = { onAction("versionLine", line.key) },
+                        modifier = focus(line.key).semantics { selected = line.selected },
+                        selected = line.selected, shape = CircleShape) {
+                        Text(line.label, style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+            }
+        }
+        if (versions.files.isEmpty()) {
+            Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Text(versions.status, style = MaterialTheme.typography.bodyMedium)
+                if (!versions.loading) TvActionButton(onClick = { onAction("versionRetry", "versionRetry") },
+                    modifier = focus("versionRetry"), shape = CircleShape) {
+                    Text(stringResource(R.string.library_versions_retry))
+                }
+            }
+        } else {
+            LazyColumn(state = files,
+                modifier = Modifier.fillMaxWidth().height((min(versions.files.size, 4) * 60 + 8).dp).focusGroup(),
+                contentPadding = PaddingValues(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(versions.files, key = { it.key }, contentType = { "versionFile" }) { file ->
+                    val interactions = remember { MutableInteractionSource() }
+                    val focused by interactions.collectIsFocusedAsState()
+                    TvFocusableSurface(onClick = { onAction("versionFile", file.key) },
+                        modifier = focus(file.key).fillMaxWidth().height(52.dp),
+                        selected = file.key == versions.entryKey, interactionSource = interactions) {
+                        Text(file.title, modifier = Modifier.align(Alignment.CenterStart).padding(horizontal = 16.dp)
+                            .then(if (focused) Modifier.basicMarquee(iterations = Int.MAX_VALUE) else Modifier),
+                            maxLines = 1, style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun versionFocusGroup(versions: LibraryDetailVersions) =
+    "versionFocus:" + (versions.lines.firstOrNull { it.selected }?.key ?: versions.sourceKey)
+
+private fun versionFileEntry(versions: LibraryDetailVersions, registry: DetailFocusRegistry) =
+    registry.lastFocused[versionFocusGroup(versions)]?.takeIf { key -> versions.files.any { it.key == key } } ?: versions.entryKey
 
 @Composable
 private fun MediaInformationSection(state: LibraryDetailState, focus: @Composable (String) -> Modifier,

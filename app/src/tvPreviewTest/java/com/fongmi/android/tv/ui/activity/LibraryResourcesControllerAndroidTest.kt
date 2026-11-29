@@ -9,6 +9,8 @@ import com.fongmi.android.tv.bean.Site
 import com.fongmi.android.tv.bean.Vod
 import com.fongmi.android.tv.source.EpisodeLabel
 import com.fongmi.android.tv.source.EpisodeTarget
+import com.fongmi.android.tv.source.LibrarySourceVersions
+import com.fongmi.android.tv.source.SmartSourceSelector
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -20,6 +22,70 @@ import java.util.concurrent.atomic.AtomicInteger
 
 @RunWith(AndroidJUnit4::class)
 class LibraryResourcesControllerAndroidTest {
+    @Test
+    fun manualVersionsKeepChoicesAfterAutomaticPreparation() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val prepared = CountDownLatch(1)
+        val loaded = CountDownLatch(1)
+        val plays = AtomicInteger()
+        val source = Vod().apply {
+            name = "Fixture"; id = "versions"; site = Site.get("fixture-versions", "Fixture")
+            flags = listOf(Flag("one").apply { episodes.add(Episode.create("第1集", "one")) },
+                Flag("two").apply { episodes.add(Episode.create("第1集", "two")) })
+        }
+        val controller = LibraryResourcesController(object : LibraryResourcesController.Listener {
+            override fun onResources(resources: List<Vod>, running: Boolean, partialError: Boolean) = Unit
+            override fun onSelectionFailed(source: Vod?) { throw AssertionError("Unexpected failure") }
+            override fun onSelected(source: Vod, flag: Flag, episode: Episode) { plays.incrementAndGet() }
+            override fun onPrepared(source: Vod, flag: Flag, episode: Episode) { prepared.countDown() }
+            override fun onVersionsLoaded(versions: LibrarySourceVersions, single: SmartSourceSelector.FlagSelection?) {
+                assertTrue(Looper.myLooper() == Looper.getMainLooper())
+                assertEquals(2, versions.fileCount)
+                org.junit.Assert.assertNull(single)
+                loaded.countDown()
+            }
+        })
+        try {
+            instrumentation.runOnMainSync {
+                controller.seed(listOf(source))
+                controller.metadata(source.name, emptyList(), "", false, 1, null, source)
+                controller.prepare(EpisodeTarget.coordinate(1, 1))
+            }
+            assertTrue(prepared.await(5, TimeUnit.SECONDS))
+            instrumentation.runOnMainSync { controller.loadVersions(EpisodeTarget.coordinate(1, 1), source) }
+            assertTrue(loaded.await(5, TimeUnit.SECONDS))
+            assertEquals(0, plays.get())
+        } finally { instrumentation.runOnMainSync { controller.close() } }
+    }
+
+    @Test
+    fun aSingleUnmatchedEpisodeStillRequiresExplicitSelection() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val loaded = CountDownLatch(1)
+        val source = Vod().apply {
+            name = "Fixture"; id = "unmatched"; site = Site.get("fixture-unmatched", "Fixture")
+            flags = listOf(Flag("one").apply { episodes.add(Episode.create("第9集", "nine")) })
+        }
+        val controller = LibraryResourcesController(object : LibraryResourcesController.Listener {
+            override fun onResources(resources: List<Vod>, running: Boolean, partialError: Boolean) = Unit
+            override fun onSelectionFailed(source: Vod?) { throw AssertionError("Unexpected failure") }
+            override fun onSelected(source: Vod, flag: Flag, episode: Episode) { throw AssertionError("Must not play") }
+            override fun onVersionsLoaded(versions: LibrarySourceVersions, single: SmartSourceSelector.FlagSelection?) {
+                assertEquals(1, versions.fileCount)
+                org.junit.Assert.assertNull(single)
+                loaded.countDown()
+            }
+        })
+        try {
+            instrumentation.runOnMainSync {
+                controller.seed(listOf(source))
+                controller.metadata(source.name, emptyList(), "", false, 1, null, source)
+                controller.loadVersions(EpisodeTarget.coordinate(1, 2), source)
+            }
+            assertTrue(loaded.await(5, TimeUnit.SECONDS))
+        } finally { instrumentation.runOnMainSync { controller.close() } }
+    }
+
     @Test
     fun episodeMatchingLeavesMainThreadFreeAndDeliversSelectionOnMain() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()

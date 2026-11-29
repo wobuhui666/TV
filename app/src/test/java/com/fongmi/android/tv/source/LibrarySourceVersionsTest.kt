@@ -1,0 +1,59 @@
+package com.fongmi.android.tv.source
+
+import com.fongmi.android.tv.bean.Episode
+import com.fongmi.android.tv.bean.Flag
+import com.fongmi.android.tv.bean.History
+import com.fongmi.android.tv.bean.Site
+import com.fongmi.android.tv.bean.Vod
+import org.junit.Assert.*
+import org.junit.Test
+
+class LibrarySourceVersionsTest {
+    @Test fun shouldKeepSeparateLinesAndEditionsEvenWhenUrlsMatch() {
+        val source = source(line("one", "剧场版" to "same", "导演剪辑版" to "cut"), line("two", "剧场版" to "same"))
+        val versions = LibrarySourceVersions.create(source, null, null)
+        assertEquals(3, versions.fileCount)
+        assertEquals(2, versions.lines.size)
+        assertEquals(3, versions.lines.flatMap { it.files }.map { it.key }.distinct().size)
+    }
+
+    @Test fun shouldPreferTheSavedSourceLineAndFileOverTheCurrentTarget() {
+        val source = source(line("one", "第1集" to "first"), line("two", "第1集" to "first", "第2集" to "second"))
+        val history = History().apply { key = "fixture@@@work@@@1"; vodFlag = "two"; episodeUrl = "second" }
+        val versions = LibrarySourceVersions.create(source, EpisodeTarget.coordinate(1, 1), history)
+        assertEquals("two", versions.initialLine!!.flag.flag)
+        assertEquals("second", versions.initialLine!!.initialFile.episode.url)
+    }
+
+    @Test fun shouldIgnoreAnotherSourcesHistoryAndLocateTheRequestedEpisode() {
+        val source = source(line("one", "第1集" to "first"), line("two", "第2集" to "second"))
+        val history = History().apply { key = "different@@@work@@@1"; vodFlag = "one"; episodeUrl = "first" }
+        val versions = LibrarySourceVersions.create(source, EpisodeTarget.coordinate(1, 2), history)
+        assertEquals("second", versions.initialLine!!.initialFile.episode.url)
+    }
+
+    @Test fun shouldDropEmptyLinesAndUrlsWithoutLosingOriginalFileNames() {
+        val source = source(line("empty", "无地址" to ""), line("real", "[Group] S02E01.4K.mkv" to "play"))
+        val versions = LibrarySourceVersions.create(source, null, null)
+        assertEquals(1, versions.fileCount)
+        assertEquals(1, versions.lines.size)
+        assertEquals("[Group] S02E01.4K.mkv", versions.initialLine!!.initialFile.episode.name)
+        assertNull(LibrarySourceVersions.create(source(line("empty")), null, null).initialLine)
+    }
+
+    @Test fun shouldPreserveEveryEntryInALargeCatalogueAndUseStableKeys() {
+        val source = source(line("large", *(1..1000).map { "第${it}集" to "file-$it" }.toTypedArray()))
+        val versions = LibrarySourceVersions.create(source, EpisodeTarget.coordinate(1, 999), null)
+        assertEquals(1000, versions.fileCount)
+        assertEquals("file-999", versions.initialLine!!.initialFile.episode.url)
+        assertEquals(versions.lines[0].files.map { it.key }, LibrarySourceVersions.create(source, null, null).lines[0].files.map { it.key })
+    }
+
+    private fun line(name: String, vararg files: Pair<String, String>) = Flag(name).apply {
+        episodes.addAll(files.map { Episode.create(it.first, it.second) })
+    }
+
+    private fun source(vararg lines: Flag) = Vod().apply {
+        name = "作品"; id = "work"; site = Site.get("fixture", "Fixture"); flags = lines.toList()
+    }
+}

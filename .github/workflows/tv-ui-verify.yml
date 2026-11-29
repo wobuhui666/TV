@@ -674,8 +674,8 @@ jobs:
                        'com.fongmi.android.tv.ui.TmdbConnectionSettingsIntegrationTest': 1,
                        'com.fongmi.android.tv.db.LibraryMigrationAndroidTest': 3,
                        'com.fongmi.android.tv.test.ConscryptLifecycleAndroidTest': 2},
-              'library': {'com.fongmi.android.tv.ui.activity.LibraryExperienceAndroidTest': 53,
-                          'com.fongmi.android.tv.ui.activity.LibraryResourcesControllerAndroidTest': 1,
+              'library': {'com.fongmi.android.tv.ui.activity.LibraryExperienceAndroidTest': 63,
+                          'com.fongmi.android.tv.ui.activity.LibraryResourcesControllerAndroidTest': 3,
                           'com.fongmi.android.tv.source.SourceReliabilityStoreAndroidTest': 2},
           }
           expected_total = sum(sum(classes.values()) for classes in expected.values())
