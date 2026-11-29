@@ -117,13 +117,20 @@ class MpvFormatMatrixTest {
                     val after = frame(name, "second")
                     assertTrue("Decoded pixels must change", before != after)
                     snapshot(row)
+                    if (input.optBoolean("audio")) {
+                        assertTrue("Audio output must initialize", !row.optString("current-ao").let { it.isEmpty() || it == "null" })
+                        assertTrue("Audio sample rate required", row.optString("audio-params/samplerate").toIntOrNull()?.let { it > 0 } == true)
+                    }
                     row.put("played", true).put("pixelHashBefore", before).put("pixelHashAfter", after)
                     if (input.optBoolean("seek")) {
                         main { manager.player.seekTo(8_000) }
                         await(15_000) { main {
                             assertNull(manager.player.playerError)
-                            manager.player.currentPosition in 7_500..12_000 && manager.player.playbackState == Player.STATE_READY
+                            manager.player.currentPosition in 7_500..12_000 && manager.player.playbackState == Player.STATE_READY &&
+                                MPVLib.getPropertyBoolean("seeking") == false &&
+                                (MPVLib.getPropertyDouble("time-pos") ?: 0.0) in 7.5..12.0
                         } }
+                        SystemClock.sleep(200)
                         val seekFrame = frame(name, "seek")
                         assertNotEquals("Seek must update the image", after, seekFrame)
                         row.put("seekPassed", true)

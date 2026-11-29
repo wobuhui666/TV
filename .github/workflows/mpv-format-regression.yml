@@ -1,6 +1,11 @@
 name: Build MPV format compatibility tests
 
 on:
+  push:
+    branches: [fix/issue134-mpv-hisi]
+    paths:
+      - .github/workflows/mpv-format-regression.yml
+      - app/src/androidTest/java/com/fongmi/android/tv/player/mpv/MpvFormatMatrixTest.kt
   workflow_dispatch:
 
 permissions:
