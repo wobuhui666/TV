@@ -185,7 +185,6 @@ const Finale: React.FC = () => {
             <Label style={{marginBottom:24}}>为大屏而生</Label>
             <div style={{fontFamily:FONT,fontSize:178,fontWeight:600,letterSpacing:'-.07em',
                 background:'linear-gradient(110deg,#fff 20%,#a7e5dd 64%,#9eb9df)',WebkitBackgroundClip:'text',color:'transparent'}}>TV · JetStream</div>
-            <div style={{fontFamily:FONT,fontSize:29,color:'#a0adb6',letterSpacing:'.015em',marginTop:35}}>ciallo0d000721.cc.cd</div>
         </AbsoluteFill>
         <div style={{position:'absolute',left:116,right:116,bottom:48,display:'flex',justifyContent:'space-between',opacity:ramp(f,570,620),fontFamily:FONT,fontSize:16,color:'#75838d'}}>
             <span>X20 实机录制 · Android TV</span><span>演示影片 © Blender Foundation / Blender Studio · CC BY</span>
