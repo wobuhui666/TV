@@ -33,6 +33,8 @@
 | --- | --- |
 | WEX 自建源迁移与 X20 实测 | [19 个源、Wex 入口与 CDN 迁移、自建 JAR 改后缀及 X20 验证](testing/reports/2026-11-28-wex-x20/README.md) |
 | TV 播放器倍速工具栏 | [GHA 构建、1,373 项单测、六种布局与主题组合及截图](testing/reports/2026-11-28-playback-speed/README.md) |
+| WEX 自建源迁移与 X20 实测 | [19 个源、游戏直播三平台、仓库地址迁移与播放覆盖限制](testing/reports/2026-11-28-wex-x20/README.md) |
+| R8 混淆对照 | [ARM64 release、MPV JNI 与 X20 自动弹幕停顿对照](testing/reports/2026-11-28-r8-comparison/README.md) |
 | 网页日志与图标对齐 | [2026-11-28 验证、浏览器截图与覆盖限制](testing/reports/2026-11-28-web-logs/README.md) |
 | Trakt / Bangumi 手机扫码连接 | [官网设备码授权、手机配置与令牌提交验证](testing/reports/2026-11-28-bangumi-phone/README.md) |
 | 合并发布与按钮居中 | [Release 195 合并后验证、固定尺寸按钮内容居中的前后对照](testing/reports/2026-11-24-integrated-release/README.md) |
