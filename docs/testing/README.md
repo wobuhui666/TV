@@ -9,6 +9,7 @@
 | 2026-11-28 | [Trakt / Bangumi 手机扫码连接](reports/2026-11-28-bangumi-phone/README.md) | GHA：28 项网页、40 项专项与 1,389 项完整应用单测、24 项 API 34 检查及 Preview 构建通过；含 Trakt 官网授权／手机 Client ID，真实账号未覆盖 |
 | 2026-11-28 | [MPV 海思偏色与卡顿](reports/2026-11-28-mpv-hisi-color/README.md) | 两张现场照片对照、FFmpeg NV21 映射冲突、原函数补丁前后回归及日志补全；候选补丁未替换原生库，V55i 未实测 |
 | 2026-11-28 | [WEX 自建源迁移与 X20 实测](reports/2026-11-28-wex-x20/README.md) | 16 个点播源、3 个电视直播源；Kazumi Android 10／API 9 与上游同步、MP4 并发及双向拖动、斗鱼直连对照、哔哩 4K 抽测及直播帧证据；18 处引用迁至 zhhshss、9 处解析地址替换；Wex 官方入口同步、旧 JAR 清理和 MyPan 分类验证；23 处 jsdmirror 引用、自建 JAR 改后缀与 X20 加载验证；不覆盖全部频道与 MPV |
+| 2026-11-28 | [TV 播放器倍速工具栏](reports/2026-11-28-playback-speed/README.md) | GHA：Preview 构建、1,373 项单测与 API 34 六种布局／主题组合通过；含触摸、遥控确认和截图，未验证真实播放或实体电视 |
 | 2026-11-28 | [网页日志与图标对齐](reports/2026-11-28-web-logs/README.md) | GHA：18 项网页、10 项专项与 1,373 项完整应用单测、17 项 API34 回归及 Preview 构建通过；含真实 logcat → HTTP |
 | 2026-11-24 | [日历账号、栏目筛选、媒体库提速与按钮居中合并发布](reports/2026-11-24-integrated-release/README.md) | 合并后 1656 项单测、API 24／34 日历与追剧各 23 项、API 34 首页／媒体库 88 项（首次 87，重跑通过）及推送页通过；按钮居中有修复前后截图；未在实体电视安装，海报墙界面回归未重跑 |
 | 2026-11-22 | [媒体库选集与选源性能](reports/2026-11-22-media-library-performance/README.md) | 本机 274 项专项 JVM 与微基准（选源 17.1→3.9 ms、标题匹配 38.2→0.68 ms）；GitHub Actions 单测 1564 项、API 34 模拟器 88/88、lint 无新增错误，对照运行确认修改前每个片源被搜索两次；实体电视与真实片源未测 |
