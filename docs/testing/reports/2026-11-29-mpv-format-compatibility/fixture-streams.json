@@ -1,0 +1,409 @@
+[
+  {
+    "file": "ac3.mkv",
+    "programs": [],
+    "streams": [
+      {
+        "codec_name": "h264",
+        "codec_type": "video",
+        "width": 1280,
+        "height": 720,
+        "pix_fmt": "yuv420p"
+      },
+      {
+        "codec_name": "ac3",
+        "codec_type": "audio"
+      }
+    ],
+    "format": {
+      "duration": "18.005000"
+    }
+  },
+  {
+    "file": "av1.mp4",
+    "programs": [],
+    "streams": [
+      {
+        "codec_name": "av1",
+        "codec_type": "video",
+        "width": 640,
+        "height": 360,
+        "pix_fmt": "yuv420p"
+      },
+      {
+        "codec_name": "aac",
+        "codec_type": "audio"
+      }
+    ],
+    "format": {
+      "duration": "18.000000"
+    }
+  },
+  {
+    "file": "avc.flv",
+    "programs": [],
+    "streams": [
+      {
+        "codec_name": "h264",
+        "codec_type": "video",
+        "width": 1280,
+        "height": 720,
+        "pix_fmt": "yuv420p"
+      },
+      {
+        "codec_name": "aac",
+        "codec_type": "audio"
+      }
+    ],
+    "format": {
+      "duration": "18.021000"
+    }
+  },
+  {
+    "file": "avc.mkv",
+    "programs": [],
+    "streams": [
+      {
+        "codec_name": "h264",
+        "codec_type": "video",
+        "width": 1280,
+        "height": 720,
+        "pix_fmt": "yuv420p"
+      },
+      {
+        "codec_name": "aac",
+        "codec_type": "audio"
+      }
+    ],
+    "format": {
+      "duration": "18.021000"
+    }
+  },
+  {
+    "file": "avc.mov",
+    "programs": [],
+    "streams": [
+      {
+        "codec_name": "h264",
+        "codec_type": "video",
+        "width": 1280,
+        "height": 720,
+        "pix_fmt": "yuv420p"
+      },
+      {
+        "codec_name": "aac",
+        "codec_type": "audio"
+      }
+    ],
+    "format": {
+      "duration": "18.000000"
+    }
+  },
+  {
+    "file": "avc.mp4",
+    "programs": [],
+    "streams": [
+      {
+        "codec_name": "h264",
+        "codec_type": "video",
+        "width": 1280,
+        "height": 720,
+        "pix_fmt": "yuv420p"
+      },
+      {
+        "codec_name": "aac",
+        "codec_type": "audio"
+      }
+    ],
+    "format": {
+      "duration": "18.000000"
+    }
+  },
+  {
+    "file": "avc.ts",
+    "programs": [
+      {
+        "streams": [
+          {
+            "codec_name": "h264",
+            "codec_type": "video",
+            "width": 1280,
+            "height": 720,
+            "pix_fmt": "yuv420p"
+          },
+          {
+            "codec_name": "aac",
+            "codec_type": "audio"
+          }
+        ]
+      }
+    ],
+    "streams": [
+      {
+        "codec_name": "h264",
+        "codec_type": "video",
+        "width": 1280,
+        "height": 720,
+        "pix_fmt": "yuv420p"
+      },
+      {
+        "codec_name": "aac",
+        "codec_type": "audio"
+      }
+    ],
+    "format": {
+      "duration": "18.021333"
+    }
+  },
+  {
+    "file": "eac3.mkv",
+    "programs": [],
+    "streams": [
+      {
+        "codec_name": "h264",
+        "codec_type": "video",
+        "width": 1280,
+        "height": 720,
+        "pix_fmt": "yuv420p"
+      },
+      {
+        "codec_name": "eac3",
+        "codec_type": "audio"
+      }
+    ],
+    "format": {
+      "duration": "18.005000"
+    }
+  },
+  {
+    "file": "fragmented.mp4",
+    "programs": [],
+    "streams": [
+      {
+        "codec_name": "h264",
+        "codec_type": "video",
+        "width": 1280,
+        "height": 720,
+        "pix_fmt": "yuv420p"
+      },
+      {
+        "codec_name": "aac",
+        "codec_type": "audio"
+      }
+    ],
+    "format": {
+      "duration": "18.021403"
+    }
+  },
+  {
+    "file": "hevc.mp4",
+    "programs": [],
+    "streams": [
+      {
+        "codec_name": "hevc",
+        "codec_type": "video",
+        "width": 1280,
+        "height": 720,
+        "pix_fmt": "yuv420p"
+      },
+      {
+        "codec_name": "aac",
+        "codec_type": "audio"
+      }
+    ],
+    "format": {
+      "duration": "18.000000"
+    }
+  },
+  {
+    "file": "hevc10.mkv",
+    "programs": [],
+    "streams": [
+      {
+        "codec_name": "hevc",
+        "codec_type": "video",
+        "width": 1280,
+        "height": 720,
+        "pix_fmt": "yuv420p10le"
+      },
+      {
+        "codec_name": "flac",
+        "codec_type": "audio"
+      }
+    ],
+    "format": {
+      "duration": "18.005000"
+    }
+  },
+  {
+    "file": "libopus.mkv",
+    "programs": [],
+    "streams": [
+      {
+        "codec_name": "h264",
+        "codec_type": "video",
+        "width": 1280,
+        "height": 720,
+        "pix_fmt": "yuv420p"
+      },
+      {
+        "codec_name": "opus",
+        "codec_type": "audio"
+      }
+    ],
+    "format": {
+      "duration": "18.013000"
+    }
+  },
+  {
+    "file": "low.mp4",
+    "programs": [],
+    "streams": [
+      {
+        "codec_name": "h264",
+        "codec_type": "video",
+        "width": 640,
+        "height": 360,
+        "pix_fmt": "yuv420p"
+      },
+      {
+        "codec_name": "aac",
+        "codec_type": "audio"
+      }
+    ],
+    "format": {
+      "duration": "18.000000"
+    }
+  },
+  {
+    "file": "mpeg2.mpg",
+    "programs": [],
+    "streams": [
+      {
+        "codec_name": "mpeg2video",
+        "codec_type": "video",
+        "width": 640,
+        "height": 360,
+        "pix_fmt": "yuv420p",
+        "side_data_list": [
+          {}
+        ]
+      },
+      {
+        "codec_name": "mp2",
+        "codec_type": "audio"
+      }
+    ],
+    "format": {
+      "duration": "18.024000"
+    }
+  },
+  {
+    "file": "mpeg4.avi",
+    "programs": [],
+    "streams": [
+      {
+        "codec_name": "mpeg4",
+        "codec_type": "video",
+        "width": 640,
+        "height": 360,
+        "pix_fmt": "yuv420p"
+      },
+      {
+        "codec_name": "mp3",
+        "codec_type": "audio"
+      }
+    ],
+    "format": {
+      "duration": "18.048000"
+    }
+  },
+  {
+    "file": "subtitle-ass.mkv",
+    "programs": [],
+    "streams": [
+      {
+        "codec_name": "h264",
+        "codec_type": "video",
+        "width": 1280,
+        "height": 720,
+        "pix_fmt": "yuv420p"
+      },
+      {
+        "codec_name": "aac",
+        "codec_type": "audio"
+      },
+      {
+        "codec_name": "ass",
+        "codec_type": "subtitle"
+      }
+    ],
+    "format": {
+      "duration": "18.021000"
+    }
+  },
+  {
+    "file": "subtitle-srt.mkv",
+    "programs": [],
+    "streams": [
+      {
+        "codec_name": "h264",
+        "codec_type": "video",
+        "width": 1280,
+        "height": 720,
+        "pix_fmt": "yuv420p"
+      },
+      {
+        "codec_name": "aac",
+        "codec_type": "audio"
+      },
+      {
+        "codec_name": "subrip",
+        "codec_type": "subtitle"
+      }
+    ],
+    "format": {
+      "duration": "18.021000"
+    }
+  },
+  {
+    "file": "vp8.webm",
+    "programs": [],
+    "streams": [
+      {
+        "codec_name": "vp8",
+        "codec_type": "video",
+        "width": 640,
+        "height": 360,
+        "pix_fmt": "yuv420p"
+      },
+      {
+        "codec_name": "vorbis",
+        "codec_type": "audio"
+      }
+    ],
+    "format": {
+      "duration": "18.009000"
+    }
+  },
+  {
+    "file": "vp9.webm",
+    "programs": [],
+    "streams": [
+      {
+        "codec_name": "vp9",
+        "codec_type": "video",
+        "width": 640,
+        "height": 360,
+        "pix_fmt": "yuv420p"
+      },
+      {
+        "codec_name": "opus",
+        "codec_type": "audio"
+      }
+    ],
+    "format": {
+      "duration": "18.013000"
+    }
+  }
+]

@@ -1,0 +1,412 @@
+[
+  {
+    "id": "mp4-avc-aac",
+    "path": "/avc.mp4",
+    "mime": "",
+    "expected": "play",
+    "width": 1280,
+    "height": 720,
+    "audio": true,
+    "seek": true
+  },
+  {
+    "id": "mp4-hevc-aac",
+    "path": "/hevc.mp4",
+    "mime": "",
+    "expected": "play",
+    "width": 1280,
+    "height": 720,
+    "audio": true,
+    "seek": true
+  },
+  {
+    "id": "fragmented-mp4",
+    "path": "/fragmented.mp4",
+    "mime": "",
+    "expected": "play",
+    "width": 1280,
+    "height": 720,
+    "audio": true,
+    "seek": true
+  },
+  {
+    "id": "mov-avc",
+    "path": "/avc.mov",
+    "mime": "",
+    "expected": "play",
+    "width": 1280,
+    "height": 720,
+    "audio": true,
+    "seek": true
+  },
+  {
+    "id": "mkv-avc",
+    "path": "/avc.mkv",
+    "mime": "",
+    "expected": "play",
+    "width": 1280,
+    "height": 720,
+    "audio": true,
+    "seek": true
+  },
+  {
+    "id": "mkv-hevc10-flac",
+    "path": "/hevc10.mkv",
+    "mime": "",
+    "expected": "play",
+    "width": 1280,
+    "height": 720,
+    "audio": true,
+    "seek": true
+  },
+  {
+    "id": "ts-avc-aac",
+    "path": "/avc.ts",
+    "mime": "",
+    "expected": "play",
+    "width": 1280,
+    "height": 720,
+    "audio": true,
+    "seek": true
+  },
+  {
+    "id": "flv-avc-aac",
+    "path": "/avc.flv",
+    "mime": "",
+    "expected": "play",
+    "width": 1280,
+    "height": 720,
+    "audio": true,
+    "seek": true
+  },
+  {
+    "id": "avi-mpeg4-mp3",
+    "path": "/mpeg4.avi",
+    "mime": "",
+    "expected": "play",
+    "width": 640,
+    "height": 360,
+    "audio": true,
+    "seek": true
+  },
+  {
+    "id": "mpegps-mpeg2-mp2",
+    "path": "/mpeg2.mpg",
+    "mime": "",
+    "expected": "play",
+    "width": 640,
+    "height": 360,
+    "audio": true,
+    "seek": true
+  },
+  {
+    "id": "webm-vp9-opus",
+    "path": "/vp9.webm",
+    "mime": "",
+    "expected": "play",
+    "width": 640,
+    "height": 360,
+    "audio": true,
+    "seek": true
+  },
+  {
+    "id": "webm-vp8-vorbis",
+    "path": "/vp8.webm",
+    "mime": "",
+    "expected": "play",
+    "width": 640,
+    "height": 360,
+    "audio": true,
+    "seek": true
+  },
+  {
+    "id": "mp4-av1-aac",
+    "path": "/av1.mp4",
+    "mime": "",
+    "expected": "play",
+    "width": 640,
+    "height": 360,
+    "audio": true,
+    "seek": true
+  },
+  {
+    "id": "mkv-ac3",
+    "path": "/ac3.mkv",
+    "mime": "",
+    "expected": "play",
+    "width": 1280,
+    "height": 720,
+    "audio": true,
+    "seek": true
+  },
+  {
+    "id": "mkv-eac3",
+    "path": "/eac3.mkv",
+    "mime": "",
+    "expected": "play",
+    "width": 1280,
+    "height": 720,
+    "audio": true,
+    "seek": true
+  },
+  {
+    "id": "mkv-libopus",
+    "path": "/libopus.mkv",
+    "mime": "",
+    "expected": "play",
+    "width": 1280,
+    "height": 720,
+    "audio": true,
+    "seek": true
+  },
+  {
+    "id": "mkv-subtitle-srt",
+    "path": "/subtitle-srt.mkv",
+    "mime": "",
+    "expected": "play",
+    "width": 1280,
+    "height": 720,
+    "audio": true,
+    "seek": true
+  },
+  {
+    "id": "mkv-subtitle-ass",
+    "path": "/subtitle-ass.mkv",
+    "mime": "",
+    "expected": "play",
+    "width": 1280,
+    "height": 720,
+    "audio": true,
+    "seek": true
+  },
+  {
+    "id": "hls-ts",
+    "path": "/hls/index.m3u8",
+    "mime": "",
+    "expected": "play",
+    "width": 1280,
+    "height": 720,
+    "audio": true,
+    "seek": true
+  },
+  {
+    "id": "hls-fmp4",
+    "path": "/hls-fmp4/index.m3u8",
+    "mime": "",
+    "expected": "play",
+    "width": 1280,
+    "height": 720,
+    "audio": true,
+    "seek": true
+  },
+  {
+    "id": "hls-aes128",
+    "path": "/hls-key/index.m3u8",
+    "mime": "",
+    "expected": "play",
+    "width": 1280,
+    "height": 720,
+    "audio": true,
+    "seek": true
+  },
+  {
+    "id": "hls-master",
+    "path": "/master.m3u8",
+    "mime": "",
+    "expected": "play",
+    "width": 1280,
+    "height": 720,
+    "audio": true,
+    "seek": true
+  },
+  {
+    "id": "dash-auto",
+    "path": "/dash/index.mpd",
+    "mime": "",
+    "expected": "play",
+    "width": 1280,
+    "height": 720,
+    "audio": true,
+    "seek": true
+  },
+  {
+    "id": "hls-php-correct-mime",
+    "path": "/hls-correct.php",
+    "mime": "",
+    "expected": "play",
+    "width": 1280,
+    "height": 720,
+    "audio": true,
+    "seek": true
+  },
+  {
+    "id": "hls-php-image-hint",
+    "path": "/hls-wrong.php",
+    "mime": "application/x-mpegURL",
+    "expected": "play",
+    "width": 1280,
+    "height": 720,
+    "audio": true,
+    "seek": true
+  },
+  {
+    "id": "hls-php-text-hint",
+    "path": "/hls-text.php",
+    "mime": "application/vnd.apple.mpegurl",
+    "expected": "play",
+    "width": 1280,
+    "height": 720,
+    "audio": true,
+    "seek": true
+  },
+  {
+    "id": "dash-php-image-hint",
+    "path": "/dash-wrong.php",
+    "mime": "application/dash+xml",
+    "expected": "play",
+    "width": 1280,
+    "height": 720,
+    "audio": true,
+    "seek": true
+  },
+  {
+    "id": "mp4-no-extension",
+    "path": "/extensionless",
+    "mime": "",
+    "expected": "play",
+    "width": 1280,
+    "height": 720,
+    "audio": true,
+    "seek": true
+  },
+  {
+    "id": "mkv-php-octet",
+    "path": "/container.php",
+    "mime": "",
+    "expected": "play",
+    "width": 1280,
+    "height": 720,
+    "audio": true,
+    "seek": true
+  },
+  {
+    "id": "mp4-image-mime",
+    "path": "/mp4-image.php",
+    "mime": "",
+    "expected": "play",
+    "width": 1280,
+    "height": 720,
+    "audio": true,
+    "seek": true
+  },
+  {
+    "id": "hls-redirect",
+    "path": "/redirect-hls",
+    "mime": "application/x-mpegURL",
+    "expected": "play",
+    "width": 1280,
+    "height": 720,
+    "audio": true,
+    "seek": true
+  },
+  {
+    "id": "dash-redirect",
+    "path": "/redirect-dash",
+    "mime": "application/dash+xml",
+    "expected": "play",
+    "width": 1280,
+    "height": 720,
+    "audio": true,
+    "seek": true
+  },
+  {
+    "id": "hls-image-path-hint",
+    "path": "/playlist.png",
+    "mime": "application/x-mpegURL",
+    "expected": "probe",
+    "width": 1280,
+    "height": 720,
+    "audio": true,
+    "seek": false
+  },
+  {
+    "id": "hls-image-segments",
+    "path": "/image-segments.m3u8",
+    "mime": "application/x-mpegURL",
+    "expected": "probe",
+    "width": 1280,
+    "height": 720,
+    "audio": true,
+    "seek": false
+  },
+  {
+    "id": "hls-image-mime-no-hint",
+    "path": "/hls-wrong.php",
+    "mime": "",
+    "expected": "probe",
+    "width": 1280,
+    "height": 720,
+    "audio": true,
+    "seek": false
+  },
+  {
+    "id": "hls-text-mime-no-hint",
+    "path": "/hls-text.php",
+    "mime": "",
+    "expected": "probe",
+    "width": 1280,
+    "height": 720,
+    "audio": true,
+    "seek": false
+  },
+  {
+    "id": "mp4-mistaken-hls-hint",
+    "path": "/avc.mp4",
+    "mime": "application/x-mpegURL",
+    "expected": "probe",
+    "width": 1280,
+    "height": 720,
+    "audio": true,
+    "seek": false
+  },
+  {
+    "id": "actual-image",
+    "path": "/image.png",
+    "mime": "image/png",
+    "expected": "reject",
+    "width": 1280,
+    "height": 720,
+    "audio": false,
+    "seek": false
+  },
+  {
+    "id": "html-status-200",
+    "path": "/error.html",
+    "mime": "",
+    "expected": "reject",
+    "width": 1280,
+    "height": 720,
+    "audio": false,
+    "seek": false
+  },
+  {
+    "id": "http-404",
+    "path": "/missing",
+    "mime": "",
+    "expected": "reject",
+    "width": 1280,
+    "height": 720,
+    "audio": false,
+    "seek": false
+  },
+  {
+    "id": "mp4-after-errors",
+    "path": "/avc.mp4",
+    "mime": "",
+    "expected": "play",
+    "width": 1280,
+    "height": 720,
+    "audio": true,
+    "seek": true
+  }
+]

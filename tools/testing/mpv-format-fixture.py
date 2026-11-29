@@ -117,6 +117,7 @@ def generate(root):
 
 
 def serve(root, port):
+    mimetypes.add_type('video/mp2t', '.ts')
     aliases = {'/hls-correct.php': ('hls/index.m3u8', 'application/vnd.apple.mpegurl'),
                '/hls-wrong.php': ('hls/index.m3u8', 'image/png'), '/hls-text.php': ('hls/index.m3u8', 'text/plain'),
                '/dash-wrong.php': ('dash/index.mpd', 'image/png'), '/extensionless': ('avc.mp4', 'application/octet-stream'),

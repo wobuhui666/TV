@@ -1,0 +1,16 @@
+11-29 11:39:33.885 24070 24070 D MpvLogCollector: [2026-11-29 11:39:33.884] MpvPlayer: 视频链路: codec=h264 size=1280x720 hwdec=mediacodec requested=mediacodec,mediacodec-copy format=mediacodec hw-format=? matrix=bt.709 levels=limited primaries=bt.709 transfer=bt.1886 vo=gpu context=android dolby-vision=no
+11-29 11:39:37.305 24070 24070 D MpvLogCollector: [2026-11-29 11:39:37.303] MpvPlayer: 视频链路: codec=hevc size=1280x720 hwdec=no requested=mediacodec,mediacodec-copy format=yuv420p10 hw-format=? matrix=auto levels=limited primaries=auto transfer=auto vo=gpu context=android dolby-vision=no
+11-29 11:39:38.697 24070 24103 I MpvFormatMatrix: mkv-hevc10-flac played=false expected=play passed=false
+11-29 11:39:38.737 24070 24109 E OpenGLRenderer: GL error:  Out of memory!
+11-29 11:39:38.737 24070 24109 F OpenGLRenderer: GL errors! frameworks/base/libs/hwui/pipeline/skia/SkiaOpenGLPipeline.cpp:126
+11-29 11:39:39.013 24070 24070 D MpvLogCollector: [2026-11-29 11:39:39.013] MpvPlayer: 视频链路: codec=h264 size=1280x720 hwdec=mediacodec requested=mediacodec,mediacodec-copy format=mediacodec hw-format=? matrix=bt.709 levels=limited primaries=bt.709 transfer=bt.1886 vo=gpu context=android dolby-vision=no
+
+11-29 11:39:38.738 24070 24109 F libc    : Fatal signal 6 (SIGABRT), code -1 (SI_QUEUE) in tid 24109 (RenderThread), pid 24070 (tv.mpv134verify)
+11-29 11:39:38.876 24224 24224 F DEBUG   : ABI: 'arm'
+11-29 11:39:38.877 24224 24224 F DEBUG   : pid: 24070, tid: 24109, name: RenderThread  >>> com.wobuhui666.android.tv.mpv134verify <<<
+11-29 11:39:38.877 24224 24224 F DEBUG   : signal 6 (SIGABRT), code -1 (SI_QUEUE), fault addr --------
+11-29 11:39:38.877 24224 24224 F DEBUG   : Abort message: 'GL errors! frameworks/base/libs/hwui/pipeline/skia/SkiaOpenGLPipeline.cpp:126'
+11-29 11:39:38.969 24224 24224 F DEBUG   :       #00 pc 0005f2b6  /apex/com.android.runtime/lib/bionic/libc.so (abort+166) (BuildId: 0f1b67008fdec599e8f85d78071b3dad)
+11-29 11:39:38.969 24224 24224 F DEBUG   :       #01 pc 00005a31  /system/lib/liblog.so (__android_log_assert+176) (BuildId: d40b940082129e21c7c9a5692c253ac8)
+11-29 11:39:38.969 24224 24224 F DEBUG   :       #02 pc 001ea27f  /system/lib/libhwui.so (android::uirenderer::skiapipeline::SkiaOpenGLPipeline::swapBuffers(android::uirenderer::renderthread::Frame const&, bool, SkRect const&, android::uirenderer::FrameInfo*, bool*)+94) (BuildId: 290f6f8a07308e8356e050dc6d4be555)
+11-29 11:39:38.969 24224 24224 F DEBUG   :       #03 pc 001f4169  /system/lib/libhwui.so (android::uirenderer::renderthread::CanvasContext::draw()+484) (BuildId: 290f6f8a07308e8356e050dc6d4be555)
