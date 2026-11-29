@@ -1,0 +1,82 @@
+{
+  "device": "X20",
+  "sdk": 29,
+  "outputFormat": "s16",
+  "transitionLeadMs": 609,
+  "sixTones": [
+    [
+      1,
+      0.88052964,
+      0.7144844,
+      0.55444986,
+      0.3961837,
+      0.25090653
+    ],
+    [
+      0.88012075,
+      1,
+      0.88007873,
+      0.7133141,
+      0.5537133,
+      0.4082071
+    ],
+    [
+      0.7132125,
+      0.8801237,
+      1,
+      0.8808553,
+      0.7147865,
+      0.5679969
+    ],
+    [
+      0.55220914,
+      0.7129146,
+      0.88012487,
+      1,
+      0.8806927,
+      0.72756803
+    ],
+    [
+      0.38920584,
+      0.5486399,
+      0.7094037,
+      0.8771049,
+      1,
+      0.8906926
+    ],
+    [
+      0.21280266,
+      0.3720352,
+      0.5315663,
+      0.69293654,
+      0.8660158,
+      1
+    ]
+  ],
+  "silence": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "spectrumSetting": "live off\/on releases and restores filter without rebuilding player",
+  "hiddenCpu": {
+    "wallMs": 4001,
+    "processCpuMs": 313
+  },
+  "visibleCpu": {
+    "wallMs": 4000,
+    "processCpuMs": 1537
+  },
+  "visibleWithoutAnalysisCpu": {
+    "wallMs": 4000,
+    "processCpuMs": 1400
+  },
+  "visibleWithAnalysisCpu": {
+    "wallMs": 4000,
+    "processCpuMs": 1542
+  },
+  "passed": true
+}

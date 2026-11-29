@@ -23,7 +23,7 @@
 | 网页、扫码、日志、倍速、播放重建、分类刷新与预加载设置 | [46238710058](https://github.com/wobuhui666/TV/actions/runs/46238710058) | 最终 [46240693656](https://github.com/wobuhui666/TV/actions/runs/46240693656)：Chromium 28 项与 Android 31 项全部通过；首两轮失败保留 |
 | 首页背景与主题 | [46238711647](https://github.com/wobuhui666/TV/actions/runs/46238711647) | 1,430 项应用单测与 7 项 Android 通过 |
 | 首页与媒体库 | [46239381082](https://github.com/wobuhui666/TV/actions/runs/46239381082) | 首页／媒体库 88 项与目录／表单 11 项均通过，合计 99 项 Android |
-| 隔离 ARM64 音浪／预加载测试包 | [46240380383](https://github.com/wobuhui666/TV/actions/runs/46240380383) | 构建通过；前次遗漏工作流包名允许名单，在初始化阶段失败后修正；X20 验证待执行 |
+| 隔离 ARM64 音浪／预加载测试包 | [46240380383](https://github.com/wobuhui666/TV/actions/runs/46240380383) | 构建通过；X20 Android 10／API 29 ARM64：8 项真实音浪、渲染与预加载回归全部通过，73.049 秒 |
 | 本机原生与发布工具 | Python 3.12、GCC、ASan／UBSan、JDK 21 | MPV/Media3 同步 5 项、Media3 补丁 10 项、OTA 14 项通过；NV21 映射 11/11、半平面复制 3/3、裁剪 2/2；两 ABI 各保留 23 个 JNI 方法并解析 47 个媒体导入 |
 
 主要 Gradle 任务为 `:app:testLeanbackArm64_v8aDebugUnitTest`、`:app:testLeanbackArm64_v8aPreviewUnitTest`、`:catvod:testDebugUnitTest`、`:quickjs:testDebugUnitTest`、`:wasm:testDebugUnitTest`、TV／mobile debug、TV preview／androidTest 构建和 `:app:lintLeanbackArm64_v8aDebug`，均通过工作流配置 SDK minor 与固定 Media3 composite。lint 与本轮起点比较：Error 108→108，Warning 394→393，Hint 6→6；未宣称完整 lint 零错误。比较器列出的 5 条新增 Warning 含未改动的 Manifest、依赖缓存路径和已不用的日历字符串。详细计数见[构建摘要](build-verification.json)。
@@ -43,5 +43,17 @@ Android 首轮截图显示 API 34 通知权限弹窗拦截了首页启动，补�
 ![手机配置 Trakt](images/trakt-phone.png)
 
 ![独立预加载设置](images/preload-settings.png)
+
+## X20 整合后播放器验证
+
+隔离 `com.fongmi.android.tv.spectrum`，生产源码与上述验证提交相同；GHA 原包和设备安装包经过签名与 SHA-256 核验，APK 中 FFmpeg／MPV 库与整合源码一致。4 项输出观察器、白色胶囊渲染、Exo 实播、MPV 实播、下一集预加载交接各 1 项，共 8 项通过。真实 MediaController、音浪开关、暂停／seek／释放、下一集容量与时长修改后保留前台播放状态均有断言。
+
+[设备与产物摘要](device-verification.json) · [实际测试输出](android-tests.txt) · [Exo](exo-result.json) · [MPV](mpv-result.json) · [渲染](rendering-result.json)。素材为生成的 FLAC／WAV 与视频，未测试真实远端片源、扬声器声学延迟或 V55i。本轮 MPV 频段相对输出时钟提前约 609 ms，仍不保证音浪严格同步。整合后 Android 合计 145 次通过（137 次模拟器、8 次 X20）；专项用例不代表全设备兼容。
+
+设备原测试包已在替换前备份；结束后恢复原 APK 并核对哈希、恢复休眠配置及清理本轮临时文件。正式应用未覆盖安装，[恢复摘要](device-restoration.json)记录核验结果。
+
+## 正式发布
+
+[统一 PR #140](https://github.com/wobuhui666/TV/pull/140) 已合并为 `67070433983093db5450db3437590673c992bd67`，#133、#137、#139 同时记录为已合并，#138 自动关闭；#118、#134 保持关联。只触发 [46241418857](https://github.com/wobuhui666/TV/actions/runs/46241418857) 一次正式发布构建。
 
 正式发布完成后记录四个实际下载 APK 的版本、包名、ABI、签名连续性、原生库及 OTA 大小／SHA-256。

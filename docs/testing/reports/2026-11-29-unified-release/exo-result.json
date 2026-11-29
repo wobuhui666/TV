@@ -1,0 +1,78 @@
+{
+  "device": "X20",
+  "sdk": 29,
+  "playbackState": 3,
+  "playWhenReady": true,
+  "suppressionReason": 0,
+  "bufferedPositionMs": 23040,
+  "transitionOffsetMs": 235,
+  "sixTones": [
+    [
+      1,
+      0.0030414306,
+      0.0010551298,
+      1.471554E-4,
+      8.750248E-4,
+      7.328775E-4
+    ],
+    [
+      0.38269666,
+      1,
+      0.94911987,
+      1,
+      0.4747383,
+      0.2964489
+    ],
+    [
+      0.0031585135,
+      0.027346667,
+      1,
+      0.06301787,
+      0.017801018,
+      0.0037948014
+    ],
+    [
+      1.2949171E-6,
+      5.1147326E-5,
+      9.3392376E-4,
+      1,
+      0.0010479308,
+      2.5106707E-4
+    ],
+    [
+      5.1835094E-8,
+      4.1101534E-6,
+      5.95017E-5,
+      7.4149786E-5,
+      1,
+      5.3111056E-4
+    ],
+    [
+      9.45195E-5,
+      0.001092663,
+      0.0066488404,
+      0.008520791,
+      0.11802979,
+      1
+    ]
+  ],
+  "silence": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+  ],
+  "spectrumSetting": "default on; settings click persists off; live off\/on and reattach pass",
+  "visibleWithoutAnalysisCpu": {
+    "wallMs": 4000,
+    "processCpuMs": 1217
+  },
+  "visibleWithAnalysisCpu": {
+    "wallMs": 4000,
+    "processCpuMs": 1468
+  },
+  "passed": true,
+  "playerError": null
+}

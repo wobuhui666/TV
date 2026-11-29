@@ -1,0 +1,25 @@
+{
+  "sourceCommit": "24109397e9971e6ebddc7345dd8a1e0c0d33ed4d",
+  "runId": 46240380383,
+  "artifactId": 15301073357,
+  "device": {
+    "model": "X20",
+    "sdk": 29,
+    "abi": "arm64-v8a"
+  },
+  "tests": 8,
+  "passed": true,
+  "durationSeconds": 73.049,
+  "suites": {
+    "SpectrumAudioOutputAndroidTest": 4,
+    "AlwaveRenderingAndroidTest": 1,
+    "ExoSpectrumAndroidTest": 1,
+    "MpvSpectrumAndroidTest": 1,
+    "NextMediaPreloadTest": 1
+  },
+  "applicationId": "com.fongmi.android.tv.spectrum",
+  "appSha256": "23c39bd94a1af9ba1eec4c23f6b8c3e58b2902763fd5e857eded0fda43f6496b",
+  "testSha256": "393333169cae2c7cf3284c0d5ea75de84c16635f1dff9eb0358979c0882376ba",
+  "nativeLibrariesMatchIntegratedSource": true,
+  "transfer": "Reconstructed the exact CI APK signed with the existing test key from a verified installed-APK delta; final SHA-256 validated on device."
+}
