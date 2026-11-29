@@ -7,8 +7,8 @@
 结论：找到与现场蓝／橙颜色变化相符的 **NV21 被当作 NV12** 的格式映射冲突，
 并用固定版本的 FFmpeg 原函数复现。补丁已由 GHA 完整重编两个 ARM ABI，
 打入本分支原生库，并同步 Media3 的共享 FFmpeg。
-**11-29 V55i 新日志已确认 NV21 分支在 H.264 480p 上触发；原 4K 颜色和卡顿仍未验收，
-另确认退出销毁超时阻断后续 MPV 切换，详见新增小节。**
+**11-29 V55i 反馈 720p 颜色正常，日志确认海思 NV21 copy 解码；原 4K 颜色和卡顿仍未验收。
+另发现偶发销毁超时和 HLS 误当 PNG；格式修正与退出／选轨诊断已验证并发布 `.6` 测试包。**
 
 ## 现场证据
 
@@ -354,7 +354,8 @@ V55i 的超时保护不能直接清掉，否则旧 native 尚存时再 create �
 
 随后收到 [08:57:34 新日志](https://github.com/wobuhui666/TV/issues/134#issuecomment-7248547061)，
 SHA-256 `aab8bd006b718a499d4b3dcc4fab414fa5a12c61729d2970b3e1b34bcf8962a0`，
-以及[“颜色正常”反馈](https://github.com/wobuhui666/TV/issues/134#issuecomment-7248549453)：
+以及[“颜色正常”反馈](https://github.com/wobuhui666/TV/issues/134#issuecomment-7248549453)，
+随后补充[“带不动4K”](https://github.com/wobuhui666/TV/issues/134#issuecomment-7248559400)：
 
 - 拼图线路实际 H.264 `1280×720`、30 fps、`mediacodec-copy`、NV21；海思直接硬解仍失败，
   修正分支触发。文件加载到停止约 8.8 秒，已记录采样中的欠载／掉帧为 0，实际媒体时钟
@@ -370,19 +371,54 @@ SHA-256 `aab8bd006b718a499d4b3dcc4fab414fa5a12c61729d2970b3e1b34bcf8962a0`，
 但响应头为 `image/png`。新增修正只对源明确声明的 HLS／DASH，通过 `loadfile`
 的文件级 `demuxer=lavf`／`demuxer-lavf-format` 选项传递；无声明、普通 MP4 和未知 MIME
 仍自动识别，不全局放宽扩展名或协议。换文件时选项应恢复，设备回归会检查 HLS 的真实
-像素、媒体时钟及同一 native 实例随后播放 MP4。主机 `MpvLoadFileTest` 7 项通过。
+像素、媒体时钟及同一 native 实例随后播放 MP4。主机 `MpvLoadFileTest` 7 项通过。使用同一实际运行库和修正后的命令辅助函数，
+独立 ARM64 probe 已在 X20 对上述错误 MIME 的 HLS 输出 `1920×1080` 直接硬解画面；
+约 8 秒观察内有 136 次 Texture 更新，媒体时钟到 4.6 秒、掉帧为 0。该 probe 仅验证
+原生命令有效；同一 probe 显式 DASH 格式也能在 480p／4K 清单中输出 3840×2160
+（X20 回退软解，146 次 Texture 更新），见[原生命令摘要](manifest-format-native-probe.json)。
+完整应用中格式传递和随后 MP4 的隔离仍由
+下述 instrumentation 核验。
 
 仅含诊断的 GHA `46209057778` 在新证据到达后取消（MPV 单测步骤已通过，未发布）；
 新的 HLS 修正与诊断一起构建，避免交付中间版本。已[回复现场结果及待修复项](https://github.com/wobuhui666/TV/issues/134#issuecomment-7248599955)。
 
-### 下一版诊断变更（待构建及设备验证）
+### 新版格式修正和退出诊断交付
 
 增加 native 销毁阶段 `wake-event-thread`、`join-event-thread`、`terminate-core`、
 `complete`；进程级观察者只写日志，释放播放器后仍能导出。超时记录阶段／耗时，
 再次选 MPV 不成功时提示稍后重试或到系统设置强行停止后重开；不更改销毁顺序、
 解码策略或保护状态。另记录进程 ABI 和可用视频轨，避免只凭设备支持 ABI 推断实际包。
 两个 ABI 桥已用固定 NDK r29 编译，23 JNI 入口／47 媒体导入校验通过，
-`MpvVideoPathTest` 主机 JUnit 12 项通过。完整应用与设备测试结果后续补入本节。
+`MpvVideoPathTest` 主机 JUnit 12 项通过。[GHA 46209969001](https://github.com/wobuhui666/TV/actions/runs/46209969001) 已全部通过，
+源码 `912ae9ada51605c886b34c94622df3b37864aca8`，发布版 `5.8.7-mpv134.6`：
+
+- TV ARM64 variant 的 MPV 单测 **7 类、44 项，0 失败／错误／跳过**，
+  见 [JUnit 汇总](lifecycle-gha-tests.json)。两个 ARM Release 和独立 ARM64 Debug／
+  instrumentation APK 均编译成功。
+- 两个发布 APK 均通过签名、独立包名／桌面名、ABI、全部打包原生库校验；
+  从公开直链不带 GitHub 认证再次完整下载，大小、SHA-256、签名和库字节均一致。
+  见[新版构建清单](lifecycle-build-verification.json)。
+- X20 ARM64 的 [MpvCacheLeaseTest](lifecycle-instrumentation.txt) **3/3 通过**，
+  覆盖失败的第二次创建、重复 release、重新创建时每阶段日志恰好一次、模拟销毁超时
+  后继续保留所有权／不可用状态，以及结束销毁后恢复。人为阻塞诊断回调只检查保护和
+  诊断，不代表重现或修复海思驱动超时。
+- [MpvManifestFormatTest](manifest-instrumentation.txt) **1/1 通过**：无格式声明时
+  同一错误 MIME 的 HLS 失败，带 HLS 声明时真实 1080p 画面和媒体时钟通过，
+  同一实例随后播放 MP4 仍能正确自动识别、输出画面。使用生产 PlaySpec／MediaItem／
+  MpvPlayer，但宿主是 debug Activity；覆盖边界见[设备摘要](lifecycle-device-verification.json)。
+
+[新版测试页](https://github.com/wobuhui666/TV/releases/tag/mpv134-test-46209969001-1)：
+[ARM64 直链](https://github.com/wobuhui666/TV/releases/download/mpv134-test-46209969001-1/TV-MPV134-arm64-v8a-coexist.apk)、
+[ARMv7 直链](https://github.com/wobuhui666/TV/releases/download/mpv134-test-46209969001-1/TV-MPV134-armeabi-v7a-coexist.apk)。
+另将公开直链 ARMv7 `.6` 包覆盖安装到专用测试应用，系统确认 `armeabi-v7a`，
+HEVC 1080p 直接硬解画面、进度推进和视频轨日志正常，退出约 8 ms 完成，四阶段日志齐全。
+
+![发布 ARMv7 包的 1080p 实际画面](release-v6-v7-playback.jpg)
+
+已更新 [#134 原测试留言](https://github.com/wobuhui666/TV/issues/134#issuecomment-7241420201)
+的直链、结果边界和操作步骤，并[发送交付通知](https://github.com/wobuhui666/TV/issues/134#issuecomment-7248867757)。
+本轮修复的是已复现的格式声明遗漏；退出超时只增强诊断和提示，V55i 的真实 4K
+颜色、流畅度及偶发超时根因仍待新包现场日志。
 
 ## 下一次 V55i 验证
 

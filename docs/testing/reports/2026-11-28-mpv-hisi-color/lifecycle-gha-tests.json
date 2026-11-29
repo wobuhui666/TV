@@ -1,0 +1,55 @@
+{
+  "run": "46209969001",
+  "sourceCommit": "912ae9ada51605c886b34c94622df3b37864aca8",
+  "suites": [
+    {
+      "name": "com.fongmi.android.tv.player.mpv.MpvBufferingTest",
+      "tests": "6",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.fongmi.android.tv.player.mpv.MpvDolbyPolicyTest",
+      "tests": "3",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.fongmi.android.tv.player.mpv.MpvEndFileTest",
+      "tests": "3",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.fongmi.android.tv.player.mpv.MpvLoadFileTest",
+      "tests": "7",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.fongmi.android.tv.player.mpv.MpvSeekPrerollTest",
+      "tests": "6",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.fongmi.android.tv.player.mpv.MpvVideoOutputRecoveryTest",
+      "tests": "7",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    },
+    {
+      "name": "com.fongmi.android.tv.player.mpv.MpvVideoPathTest",
+      "tests": "12",
+      "failures": "0",
+      "errors": "0",
+      "skipped": "0"
+    }
+  ]
+}
