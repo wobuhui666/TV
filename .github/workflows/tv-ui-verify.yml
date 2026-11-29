@@ -220,7 +220,7 @@ jobs:
               'com.fongmi.android.tv.calendar.BangumiCalendarApiTest': 15,
               'com.fongmi.android.tv.calendar.BangumiNetworkTest': 2,
               'com.fongmi.android.tv.calendar.CalendarAccountPairingTest': 10,
-              'com.fongmi.android.tv.calendar.CalendarBrowserTest': 8,
+              'com.fongmi.android.tv.calendar.CalendarBrowserTest': 9,
               'com.fongmi.android.tv.calendar.CalendarFollowCoordinatorTest': 4,
               'com.fongmi.android.tv.calendar.CalendarHttpClientTest': 7,
               'com.fongmi.android.tv.calendar.CalendarLocalizationTest': 6,

@@ -57,6 +57,7 @@ class AiringCalendarActivity : BaseActivity(), AiringCalendarView.Listener {
     private var query = CalendarQuery()
     private var visibleLimit = 40
     private var writeResult: CalendarWriteResult? = null
+    private val focusedDetails = mutableMapOf<String, AiringCalendarEntry>()
     private lateinit var accountDialogs: CalendarAccountDialogs
     private var provider = CalendarProvider.TMDB
     private var accountBusy = false
@@ -231,6 +232,7 @@ class AiringCalendarActivity : BaseActivity(), AiringCalendarView.Listener {
         if (!::browser.isInitialized) return
         repository.cancel()
         browser.cancel()
+        focusedDetails.clear()
         setPreview(null)
         query = CalendarPreferences.query(selection, mode)
         result = AiringCalendarResult(emptyList(), true, false)
@@ -241,7 +243,11 @@ class AiringCalendarActivity : BaseActivity(), AiringCalendarView.Listener {
         else browser.loadFollowing(selection, weekStart, Keep.getVodAndDiscover(), BuildConfig.TMDB_API_KEY, sync)
     }
 
-    private fun selectedEntries() = query.apply(result.items.filter { it.date == selectedDate })
+    private fun selectedEntries() = query.apply(result.items.filter { it.date == selectedDate }.map { entry ->
+        focusedDetails[entry.stableKey]?.let { detail ->
+            entry.copy(episodes = detail.episodes, episodeDetails = detail.episodeDetails)
+        } ?: entry
+    })
 
     private fun targetName(target: CalendarFollowTarget) = when (target) {
         CalendarFollowTarget.LOCAL -> getString(R.string.calendar_local)
@@ -365,6 +371,7 @@ class AiringCalendarActivity : BaseActivity(), AiringCalendarView.Listener {
                     originalLanguages[id] = value.originalLanguage()
                     if (!logos.containsKey(id)) logos[id] = value.logos().filter { it !in failedLogos }
                 }
+                focusedDetails[entry.stableKey] = focused.entry
                 val current = selectedEntries().firstOrNull { it.stableKey == previewKey }
                 preview = previewFor(focused.entry.copy(media = current?.media ?: entry.media), focused.metadata)
                 render()

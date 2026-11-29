@@ -125,7 +125,7 @@ internal fun AiringCalendarScreen(state: AiringCalendarState, focusRequest: Cale
     val headers = buildList {
         add("mode:public"); add("mode:following")
         add("provider")
-        if (state.provider != "tmdb") add("account")
+        if (state.provider in listOf("trakt", "bangumi")) add("account")
         add("week:previous"); add("week:next")
         if (showToday) add("today")
         if (state.mode == "following" && state.provider in listOf("tmdb", "all")) add("keeps")
@@ -248,7 +248,7 @@ internal fun AiringCalendarScreen(state: AiringCalendarState, focusRequest: Cale
                         }
                         CalendarGlassButton(when (state.provider) { "all" -> stringResource(R.string.calendar_aggregate); "trakt" -> "Trakt"; "bangumi" -> "Bangumi"; else -> "TMDB" },
                             focus("provider")) { onAction("provider", "") }
-                        if (state.provider != "tmdb") CalendarGlassButton(stringResource(R.string.calendar_account), focus("account"), state.connected) {
+                        if (state.provider in listOf("trakt", "bangumi")) CalendarGlassButton(stringResource(R.string.calendar_account), focus("account"), state.connected) {
                             onAction("account", "")
                         }
                         if (state.accountBusy) CircularProgressIndicator(Modifier.size(18.dp), color = MaterialTheme.colorScheme.onBackground, strokeWidth = 2.dp)

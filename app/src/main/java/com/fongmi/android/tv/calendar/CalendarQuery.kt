@@ -110,10 +110,17 @@ object CalendarMerge {
         return items.groupBy { "${it.media.id}|${it.date}" }.values.map { group ->
             val ordered = group.sortedWith(compareBy<AiringCalendarEntry>({ it.provider.ordinal }, { it.scheduleKind.ordinal }))
             val base = ordered.first()
+            val media = CalendarCatalogApi.copyMedia(base.media)
+            if (!CalendarCatalogApi.chinese(media.name)) ordered.firstOrNull { CalendarCatalogApi.chinese(it.media.name) }
+                ?.let { media.name = it.media.name }
+            if (!CalendarCatalogApi.chinese(media.content)) ordered.firstOrNull { CalendarCatalogApi.chinese(it.media.content) }
+                ?.let { media.content = it.media.content }
+            if (media.pic.isBlank()) ordered.firstOrNull { it.media.pic.isNotBlank() }?.let { media.pic = it.media.pic }
+            if (media.backdrop.isBlank()) ordered.firstOrNull { it.media.backdrop.isNotBlank() }?.let { media.backdrop = it.media.backdrop }
             val facts = base.facts
             val episodes = group.flatMap { it.episodes }.distinctBy { it.season() to it.number() }
                 .sortedWith(compareBy({ it.season() }, { it.number() }))
-            base.copy(identity = "${base.media.id}|${base.date}", sourceIds = ordered.flatMap { references(it).entries }.associate { it.toPair() },
+            base.copy(media = media, identity = "${base.media.id}|${base.date}", sourceIds = ordered.flatMap { references(it).entries }.associate { it.toPair() },
                 keep = group.firstNotNullOfOrNull { it.keep }, episodes = episodes,
                 episodeDetails = ordered.sortedBy { if (it.provider == CalendarProvider.TRAKT) 0 else 1 }
                     .flatMap { it.episodeDetails }.distinctBy { it.season() to it.number() },

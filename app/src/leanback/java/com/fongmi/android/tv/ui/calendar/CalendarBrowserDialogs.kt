@@ -79,7 +79,7 @@ internal class CalendarBrowserDialogs(private val activity: Activity,
             text(R.string.calendar_filter_year) + ": " + query.year.takeIf { it > 0 }?.toString().orEmpty().ifBlank { all },
             text(R.string.calendar_filter_rating) + ": " + query.minimumRating.takeIf { it > 0 }?.let { "$it+" }.orEmpty().ifBlank { all },
             text(R.string.calendar_sort) + ": " + text(sortLabel(query.sort)),
-            text(if (query.ascending) R.string.calendar_ascending else R.string.calendar_descending), text(R.string.calendar_reset))
+            text(if (query.ascending) R.string.calendar_ascending else R.string.calendar_descending))
         JetStreamDialogDecor.tintButtons(MaterialAlertDialogBuilder(activity).setTitle(R.string.calendar_filters).setItems(labels.toTypedArray()) { _, index -> when (index) {
             0 -> {
                 val values = listOf("") + (entries.flatMap { it.facts.genres } + query.genre + listOf("动画", "剧情", "喜剧", "动作冒险", "纪录", "悬疑", "真人秀", "脱口秀", "科幻奇幻", "新闻", "儿童", "家庭", "犯罪", "爱情", "战争政治", "西部", "肥皂剧")).filter(String::isNotBlank).distinct().sorted()
@@ -99,8 +99,8 @@ internal class CalendarBrowserDialogs(private val activity: Activity,
             }
             4 -> choices(R.string.calendar_sort, CalendarSort.entries.map { text(sortLabel(it)) }, query.sort.ordinal) { save(query.copy(sort = CalendarSort.entries[it], ascending = CalendarSort.entries[it] == CalendarSort.TITLE)) }
             5 -> save(query.copy(ascending = !query.ascending))
-            6 -> save(CalendarQuery())
-        } }.setNegativeButton(R.string.dialog_negative, null).show())
+        } }.setNeutralButton(R.string.calendar_reset) { _, _ -> save(CalendarQuery()) }
+            .setNegativeButton(R.string.dialog_negative, null).show())
     }
 
     private fun sortLabel(sort: CalendarSort) = when (sort) {

@@ -50,6 +50,17 @@ class CalendarBrowserTest {
         assertEquals(values["tmdb:tv:2"], values["trakt:show:4"])
     }
 
+    @Test fun shouldKeepChineseTranslationFromAnAlternativeSourceWithoutReplacingItsIdentityOrRating() {
+        val tmdb = entry("tmdb:tv:1", rating = 7.0, title = "English")
+        val trakt = entry("tmdb:tv:1", CalendarProvider.TRAKT, rating = 9.0, title = "中文译名").also { it.media.content = "中文简介" }
+        val merged = CalendarMerge.merge(listOf(tmdb, trakt)).single()
+        assertEquals("中文译名", merged.media.name)
+        assertEquals("中文简介", merged.media.content)
+        assertEquals(tmdb.media.id, merged.media.id)
+        assertEquals(7.0, merged.facts.rating!!, 0.0)
+        assertEquals("English", tmdb.media.name)
+    }
+
     @Test fun shouldReadEveryGenreAndNumericFieldFromTmdb() {
         val body = """{"genre_ids":[10759,16,35,10765],"origin_country":["JP"],"first_air_date":"2005-04-22","vote_average":8.1,"vote_count":266,"popularity":488.2}"""
         val facts = CalendarFacts.tmdb(JsonParser.parseString(body).asJsonObject)
