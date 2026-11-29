@@ -51,7 +51,7 @@ def main():
     sdk = scripts / "sdk"
     sdk.mkdir(exist_ok=True)
     (sdk / "android-ndk-r29").symlink_to(ndk, target_is_directory=True)
-    env = dict(os.environ, IN_CI="1", LIBASS_GIT_COMMIT=LIBASS_REF,
+    env = dict(os.environ, IN_CI="1", SHELLOPTS="errexit:pipefail", LIBASS_GIT_COMMIT=LIBASS_REF,
                LIBPLACEBO_GIT_COMMIT=LIBPLACEBO_REF, cores=str(args.jobs))
     # The pinned producer fixes all release versions; movable git inputs above
     # are immutable. The already verified FFmpeg/dependency archives are reused.

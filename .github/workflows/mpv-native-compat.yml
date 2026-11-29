@@ -12,6 +12,10 @@ on:
 permissions:
   contents: read
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
   native:
     runs-on: ubuntu-24.04
@@ -34,14 +38,16 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y autoconf automake libtool pkg-config ninja-build cmake gperf gettext
-          python -m pip install meson==1.10.1
+          python -m pip install meson==1.11.1
       - name: Build pinned libmpv
         run: |
           python3 third_party/mpv/build_compat_mpv.py \
             --ndk "$ANDROID_HOME/ndk/29.0.14206865" \
-            --abi '${{ matrix.abi }}' --jobs 2 \
+            --abi '${{ matrix.abi }}' --jobs 4 \
             --work "$RUNNER_TEMP/mpv-compat" --output native-result \
             2>&1 | tee native-build.log
+          test -s native-result/libmpv.so
+          test -s native-result/provenance.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
