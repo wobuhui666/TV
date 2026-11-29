@@ -78,7 +78,7 @@
 - [研究目录](research/README.md)：Cloudflare 优选路由设计、触屏静态审计；与已完成的设备验证分开记录。
 - [构建耗时核对](process/build-time-audit-20261006.md)：对应指定旧对话快照，不是持续更新的性能指标。
 - [历史记录与来源清单](archive/local-notes-20261006/README.md)：旧 UI 方案、接续记录、调查与重复文档的去向。
-- [归档索引](archive/README.md)：旧 AISkip 实现、已完成开发计划及历史源码参考。
+- [归档索引](archive/README.md)：旧 AISkip 实现、已完成的 Python／JS／Java 接口计划及历史源码参考。
 - [FongMi 5.8.5 历史评估](upstream-5.8.5-review.md)：保留当时建议，并补充实际合入状态；不是待办清单。
 - [FongMi 5.8.7 稳定性适配](upstream-5.8.7-review.md)：5.9.0 复查，以及 2026-11-29 的网络排队超时、首页分类刷新和播放页重建适配；[验证结果](testing/reports/2026-11-29-fongmi-stability/README.md)。
 - [完整备份分支](https://github.com/wobuhui666/TV/tree/docs/local-notes-backup-20261006)：保留早先未整理快照，供追溯原路径。
