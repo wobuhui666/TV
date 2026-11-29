@@ -74,8 +74,10 @@ class CalendarBrowserAndroidTest {
         main { CalendarBrowserDialogs(activity, { fail("Account must not open") }, {}).settings() }
         assertTrue(device.wait(Until.hasObject(By.text(context.getString(R.string.calendar_save_targets))), 5000))
         device.findObject(By.text(context.getString(R.string.calendar_save_targets))).click()
-        assertTrue(device.wait(Until.hasObject(By.text(context.getString(R.string.calendar_select_all))), 5000))
-        device.findObject(By.text(context.getString(R.string.calendar_select_all))).click()
+        val selectAll = By.text(context.getString(R.string.calendar_select_all))
+        assertTrue(device.wait(Until.hasObject(selectAll), 5000))
+        device.findObject(selectAll).click()
+        assertTrue("Select all closes the target dialog", device.wait(Until.gone(selectAll), 5000))
         main { assertEquals(CalendarFollowTarget.entries.toSet(), CalendarPreferences.targets) }
         main { CalendarBrowserDialogs(activity, {}, {}).settings() }
         device.wait(Until.hasObject(By.text(context.getString(R.string.calendar_save_targets))), 5000)
@@ -95,12 +97,15 @@ class CalendarBrowserAndroidTest {
             assertEquals("喜剧", CalendarPreferences.query(CalendarSelection.ALL, "following").genre)
             CalendarBrowserDialogs(activity, {}, {}).filters(CalendarSelection.ALL, "public", emptyList())
         }
-        assertTrue(device.wait(Until.hasObject(By.text(context.getString(R.string.calendar_reset))), 5000))
+        val reset = By.text(context.getString(R.string.calendar_reset))
+        assertTrue(device.wait(Until.hasObject(reset), 5000))
         saveScreenshot("calendar-filter-sort")
-        device.findObject(By.text(context.getString(R.string.calendar_reset))).click()
+        device.findObject(reset).click()
+        assertTrue("Reset closes the filter dialog", device.wait(Until.gone(reset), 5000))
         main {
             assertEquals(CalendarQuery(), CalendarPreferences.query(CalendarSelection.ALL, "public"))
             assertEquals(8, CalendarPreferences.query(CalendarSelection.BANGUMI, "public").minimumRating)
+            assertEquals("喜剧", CalendarPreferences.query(CalendarSelection.ALL, "following").genre)
         }
     }
 
