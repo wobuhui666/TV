@@ -1,0 +1,259 @@
+[
+  {
+    "name": "hero",
+    "device": "X20",
+    "package": "com.wobuhui666.android.tv",
+    "recordedAtUtc": "2026-11-29T10:27:00Z",
+    "sha256": "504754a27d8c2134294de4638d980737e8249542522693368e7e0f350ce587c7",
+    "size": 8933665,
+    "display": "1920x1080",
+    "actions": [
+      [
+        2,
+        "keyevent",
+        20
+      ],
+      [
+        6,
+        "keyevent",
+        22
+      ],
+      [
+        10,
+        "keyevent",
+        21
+      ]
+    ],
+    "navigation": "immersive.full; NavigationBar0 shown=false",
+    "probe": {
+      "programs": [],
+      "streams": [
+        {
+          "codec_name": "h264",
+          "width": 1920,
+          "height": 1080,
+          "avg_frame_rate": "31410000/1476059",
+          "nb_frames": "349"
+        }
+      ],
+      "format": {
+        "duration": "16.400656"
+      }
+    },
+    "compositionClip": "hero"
+  },
+  {
+    "name": "library",
+    "device": "X20",
+    "package": "com.wobuhui666.android.tv",
+    "recordedAtUtc": "2026-11-29T10:32:22Z",
+    "sha256": "83f12a262243440613ea5e97fefc5e6d844bbb117b1d74e8a7a2488c711b9b0c",
+    "size": 5815773,
+    "actions": [
+      [
+        1,
+        "keyevent",
+        20
+      ],
+      [
+        4,
+        "keyevent",
+        22
+      ],
+      [
+        7,
+        "keyevent",
+        22
+      ],
+      [
+        10,
+        "keyevent",
+        21
+      ]
+    ],
+    "display": "1920x1080",
+    "navigation": "immersive.full; NavigationBar0 shown=false",
+    "probe": {
+      "programs": [],
+      "streams": [
+        {
+          "codec_name": "h264",
+          "width": 1920,
+          "height": 1080,
+          "avg_frame_rate": "10350000/722797",
+          "nb_frames": "230"
+        }
+      ],
+      "format": {
+        "duration": "16.062156"
+      }
+    },
+    "compositionClip": "browse"
+  },
+  {
+    "name": "detail",
+    "device": "X20",
+    "package": "com.wobuhui666.android.tv",
+    "recordedAtUtc": "2026-11-29T10:34:00Z",
+    "sha256": "1061eb0ed2523eeb6f699d5320d8cbf56338034686abb42045bc13b9ef134771",
+    "size": 5580731,
+    "display": "1920x1080",
+    "actions": [
+      [
+        3,
+        "keyevent",
+        20
+      ],
+      [
+        6,
+        "keyevent",
+        22
+      ],
+      [
+        9,
+        "keyevent",
+        21
+      ]
+    ],
+    "navigation": "immersive.full; NavigationBar0 shown=false",
+    "probe": {
+      "programs": [],
+      "streams": [
+        {
+          "codec_name": "h264",
+          "width": 1920,
+          "height": 1080,
+          "avg_frame_rate": "1536000/91469",
+          "nb_frames": "256"
+        }
+      ],
+      "format": {
+        "duration": "15.244833"
+      }
+    },
+    "compositionClip": "detail"
+  },
+  {
+    "name": "playback5",
+    "device": "X20",
+    "package": "com.wobuhui666.android.tv",
+    "navigation": "immersive.full; NavigationBar0 shown=false",
+    "sha256": "18edba65d863d7fc7a99d3e1980f0527cc0cf6bb45ce4d66f6ca539853620442",
+    "size": 11749964,
+    "probe": {
+      "programs": [],
+      "streams": [
+        {
+          "codec_name": "h264",
+          "width": 1920,
+          "height": 1080,
+          "avg_frame_rate": "83430000/1705171",
+          "nb_frames": "927"
+        }
+      ],
+      "format": {
+        "duration": "18.946344"
+      }
+    },
+    "compositionClip": "playback",
+    "edit": "Concatenate raw 0–1.6s and 6.5s–end to remove the source movie fade; duplicate real frames for 60 fps output, no interpolation."
+  },
+  {
+    "name": "calendar2",
+    "device": "X20",
+    "package": "com.wobuhui666.android.tv",
+    "recordedAtUtc": "2026-11-29T11:09:05Z",
+    "sha256": "1a385864b97407f7dfdcba065e4b527a095a36bf31089c35290f6682c73ed17c",
+    "size": 3082360,
+    "actions": [
+      [
+        2,
+        "keyevent",
+        21
+      ],
+      [
+        5,
+        "keyevent",
+        22
+      ],
+      [
+        8,
+        "keyevent",
+        22
+      ]
+    ],
+    "display": "1920x1080",
+    "navigation": "immersive.full; NavigationBar0 shown=false",
+    "probe": {
+      "programs": [],
+      "streams": [
+        {
+          "codec_name": "h264",
+          "width": 1920,
+          "height": 1080,
+          "avg_frame_rate": "21690000/1274009",
+          "nb_frames": "241"
+        }
+      ],
+      "format": {
+        "duration": "14.155656"
+      }
+    },
+    "compositionClip": "calendar",
+    "edit": "Hold the original recording at 0.6 seconds in the composition."
+  },
+  {
+    "name": "dark",
+    "device": "X20",
+    "package": "com.wobuhui666.android.tv",
+    "recordedAtUtc": "2026-11-29T10:41:11Z",
+    "sha256": "8d721502823770eabaf52362abf27e45869cf392b97da6039aea65e3ca3f7394",
+    "size": 4072881,
+    "actions": [],
+    "display": "1920x1080",
+    "navigation": "immersive.full; NavigationBar0 shown=false",
+    "probe": {
+      "programs": [],
+      "streams": [
+        {
+          "codec_name": "h264",
+          "width": 1920,
+          "height": 1080,
+          "avg_frame_rate": "7380000/592289",
+          "nb_frames": "164"
+        }
+      ],
+      "format": {
+        "duration": "13.161967"
+      }
+    },
+    "compositionClip": "dark"
+  },
+  {
+    "name": "light",
+    "device": "X20",
+    "package": "com.wobuhui666.android.tv",
+    "recordedAtUtc": "2026-11-29T10:44:56Z",
+    "sha256": "8bd9e65ddca9504842c0024434ad05f59622bb31749a1f20d0d4b288c80d54e5",
+    "size": 4143129,
+    "actions": [],
+    "display": "1920x1080",
+    "navigation": "immersive.full; NavigationBar0 shown=false",
+    "probe": {
+      "programs": [],
+      "streams": [
+        {
+          "codec_name": "h264",
+          "width": 1920,
+          "height": 1080,
+          "avg_frame_rate": "630000/49489",
+          "nb_frames": "168"
+        }
+      ],
+      "format": {
+        "duration": "13.197067"
+      }
+    },
+    "compositionClip": "light"
+  }
+]

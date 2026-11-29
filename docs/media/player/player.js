@@ -60,7 +60,7 @@ qualityButtons.forEach(button => button.addEventListener("click", () => {
     pendingResume = { time, playing };
     quality = selected;
     video.autoplay = false;
-    video.src = `/v2.1/TV-JetStream-Promo-${quality}.mp4`;
+    video.src = `/v3.0-x20/TV-JetStream-X20-${quality}.mp4`;
     download.href = video.src;
     status.hidden = true;
     qualityButtons.forEach(option => option.setAttribute("aria-pressed", String(option === button)));

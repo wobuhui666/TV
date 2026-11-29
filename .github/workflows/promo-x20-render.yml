@@ -1,9 +1,6 @@
 name: Render X20 promotional film
 
 on:
-  push:
-    branches: [feat/promo-x20-20261129, feat/promo-x20-publish-20261129]
-    paths: [docs/media/production/**, .github/workflows/promo-x20-render.yml]
   workflow_dispatch:
 
 permissions:

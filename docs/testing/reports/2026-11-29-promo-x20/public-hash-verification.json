@@ -1,0 +1,45 @@
+[
+  {
+    "key": "v3.0-x20/TV-JetStream-X20-1080p60.mp4",
+    "size": 16982584,
+    "sha256": "059e50352a78e0e7ffa07818339742e654925bd64927d7044fbcc8cd95e73c3d",
+    "contentType": "video/mp4",
+    "publicDownloadMatches": true
+  },
+  {
+    "key": "v3.0-x20/TV-JetStream-X20-4K60.mp4",
+    "size": 73132458,
+    "sha256": "7ca065cffbf82c05113fdb04b7d982694de037ef1fd4bc2a549f3ea3dc6bb83e",
+    "contentType": "video/mp4",
+    "publicDownloadMatches": true
+  },
+  {
+    "key": "v3.0-x20/cover-4k.jpg",
+    "size": 255591,
+    "sha256": "820302895acf22e4174fe9460ff4d44120b2ba1855040622a34e41286efec156",
+    "contentType": "image/jpeg",
+    "publicDownloadMatches": true
+  },
+  {
+    "key": "style.css",
+    "size": 3075,
+    "sha256": "9dd1bc2494836302d61975c4e1bc0c542b5c2de6de952a4e3fa39fd232e202f8",
+    "contentType": "text/css; charset=utf-8",
+    "publicDownloadMatches": true
+  },
+  {
+    "key": "player.js",
+    "size": 2611,
+    "sha256": "1537078309f77b823be3a5c9b9b20a9cc71c833621b7f38dcbbed8b62e8dd748",
+    "contentType": "application/javascript; charset=utf-8",
+    "publicDownloadMatches": true
+  },
+  {
+    "key": "index.html",
+    "size": 2698,
+    "sha256": "a29de25a2f610b5cd2cf14b83aa02257023e64e35d4d51c53411d1548040ce04",
+    "contentType": "text/html; charset=utf-8",
+    "publicContentMatches": true,
+    "existingCloudflareAnalyticsInjected": true
+  }
+]

@@ -1,0 +1,13 @@
+{
+  "display": "Physical size: 1200x1920\nPhysical density: 280\nOverride density: 275",
+  "settings": [
+    "1",
+    "0",
+    "300000",
+    "null"
+  ],
+  "capturePackagePresent": false,
+  "temporaryCaptureDirectoryPresent": "absent",
+  "captureForwardPresent": false,
+  "captureReversePresent": false
+}

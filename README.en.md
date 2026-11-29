@@ -8,7 +8,7 @@ TV brings an Apple TV–inspired JetStream interface to Android TV, with a separ
 
 [Download APKs](https://github.com/wobuhui666/TV/releases) · [Getting started](#getting-started) · [Playback core](docs/player-core-sync.md) · [Report an issue](https://github.com/wobuhui666/TV/issues) · [简体中文](README.md)
 
-**Apple-style promo v2.1** (64 s · 4K60, emulator recordings without motion interpolation): [Watch online](https://ciallo0d000721.cc.cd/) · [4K60 MP4](https://ciallo0d000721.cc.cd/v2.1/TV-JetStream-Promo-4K60.mp4) · [1080p60 MP4](https://ciallo0d000721.cc.cd/v2.1/TV-JetStream-Promo-1080p60.mp4) · [release page](https://github.com/5q68fs6b86-netizen/TV-JetStream-Promo/releases/tag/v2.1-apple) · [Earlier videos](docs/archive/promotional-videos/README.md)
+**X20 device promo v3.0** (68 s · 1080p/4K output, no motion interpolation): [Watch online](https://ciallo0d000721.cc.cd/) · [4K60 MP4](https://ciallo0d000721.cc.cd/v3.0-x20/TV-JetStream-X20-4K60.mp4) · [1080p60 MP4](https://ciallo0d000721.cc.cd/v3.0-x20/TV-JetStream-X20-1080p60.mp4) · [Capture notes](docs/media/README.md) · [Earlier videos](docs/archive/promotional-videos/README.md)
 
 The promo shows the interface at the time of recording using a demonstration library. The displayed titles and sources are examples, not a supplied content service. Demo footage © Blender Foundation / Blender Studio; see [media credits](docs/media/CREDITS.md).
 

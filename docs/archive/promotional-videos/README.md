@@ -1,6 +1,14 @@
 # 旧版宣传片归档
 
-以下素材于 2026-11-29 归档，保留录制时的界面与署名。项目首页现展示[宣传片 v2.1](../../media/README.md)。
+以下素材于 2026-11-29 归档，保留录制时的界面与署名。项目首页现展示[X20 实机宣传片 v3.0](../../media/README.md)。
+
+## v2.1 模拟器版
+
+64 秒，1080p60／4K60，GitHub Actions Android 模拟器实录。于 2026-11-29 被 X20 实机版替代，媒体文件原样保留。
+
+[![v2.1 封面](v2.1/cover-4k.jpg)](https://ciallo0d000721.cc.cd/v2.1/index.html)
+
+[在线观看](https://ciallo0d000721.cc.cd/v2.1/index.html) · [4K60 MP4](https://ciallo0d000721.cc.cd/v2.1/TV-JetStream-Promo-4K60.mp4) · [1080p60 MP4](https://ciallo0d000721.cc.cd/v2.1/TV-JetStream-Promo-1080p60.mp4) · [原发布页](https://github.com/5q68fs6b86-netizen/TV-JetStream-Promo/releases/tag/v2.1-apple) · [素材署名](v2.1/CREDITS.md)
 
 ## 60 秒在线版
 

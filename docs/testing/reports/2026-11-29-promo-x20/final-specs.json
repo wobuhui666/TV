@@ -1,0 +1,36 @@
+[
+  {
+    "file": "TV-JetStream-X20-1080p60.mp4",
+    "size": 16982584,
+    "sha256": "059e50352a78e0e7ffa07818339742e654925bd64927d7044fbcc8cd95e73c3d",
+    "width": 1920,
+    "height": 1080,
+    "fps": 60,
+    "frames": 4080,
+    "duration": 68.0,
+    "audio": {
+      "codec": "aac",
+      "channels": 2,
+      "sampleRate": "48000"
+    },
+    "faststart": true,
+    "completeDecode": true
+  },
+  {
+    "file": "TV-JetStream-X20-4K60.mp4",
+    "size": 73132458,
+    "sha256": "7ca065cffbf82c05113fdb04b7d982694de037ef1fd4bc2a549f3ea3dc6bb83e",
+    "width": 3840,
+    "height": 2160,
+    "fps": 60,
+    "frames": 4080,
+    "duration": 68.0,
+    "audio": {
+      "codec": "aac",
+      "channels": 2,
+      "sampleRate": "48000"
+    },
+    "faststart": true,
+    "completeDecode": true
+  }
+]

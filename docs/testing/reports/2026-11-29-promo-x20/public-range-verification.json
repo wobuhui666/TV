@@ -1,0 +1,16 @@
+[
+  {
+    "file": "TV-JetStream-X20-1080p60.mp4",
+    "status": 206,
+    "range": "bytes 1048576-1052671/16982584",
+    "inline": true,
+    "bytesMatch": true
+  },
+  {
+    "file": "TV-JetStream-X20-4K60.mp4",
+    "status": 206,
+    "range": "bytes 1048576-1052671/73132458",
+    "inline": true,
+    "bytesMatch": true
+  }
+]

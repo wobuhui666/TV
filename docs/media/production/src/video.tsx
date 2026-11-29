@@ -1,7 +1,7 @@
-import React from 'react';
+import React, {useEffect, useState} from 'react';
 import {
     AbsoluteFill, Audio, Easing, Freeze, OffthreadVideo, Sequence,
-    continueRender, delayRender, interpolate, staticFile, useCurrentFrame,
+    cancelRender, continueRender, delayRender, interpolate, staticFile, useCurrentFrame,
 } from 'remotion';
 
 const FONT = 'Inter, MiSans, sans-serif';
@@ -13,20 +13,25 @@ const clamp = {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'} as const;
 const ramp = (f: number, a: number, b: number, x = 0, y = 1, easing = OUT) =>
     interpolate(f, [a, b], [x, y], {...clamp, easing});
 
-if (typeof document !== 'undefined') {
-    const handle = delayRender('Load the production fonts');
-    const style = document.createElement('style');
-    style.textContent = `
-        @font-face{font-family:MiSans;src:url('${staticFile('fonts/misans_semibold.ttf')}');font-weight:600}
-        @font-face{font-family:MiSans;src:url('${staticFile('fonts/misans_regular.ttf')}');font-weight:400}
-        @font-face{font-family:Inter;src:url('${staticFile('fonts/InterDisplay-SemiBold.woff2')}');font-weight:600}
-        @font-face{font-family:Inter;src:url('${staticFile('fonts/InterDisplay-Medium.woff2')}');font-weight:400}
-    `;
-    document.head.appendChild(style);
-    Promise.all([document.fonts.load('600 80px MiSans', '把期待放进日历'),
-        document.fonts.load('400 32px MiSans', '为每一次打开'),
-        document.fonts.load('600 120px Inter', 'JetStream')]).then(() => continueRender(handle));
-}
+const fontsReady = typeof document === 'undefined' ? Promise.resolve() : Promise.all([
+    ['MiSans', 'misans_semibold.ttf', '600'],
+    ['MiSans', 'misans_regular.ttf', '400'],
+    ['Inter', 'InterDisplay-SemiBold.woff2', '600'],
+    ['Inter', 'InterDisplay-Medium.woff2', '400'],
+].map(async ([family, file, weight]) => {
+    const face = new FontFace(family, `url("${staticFile(`fonts/${file}`)}")`, {weight});
+    await face.load();
+    document.fonts.add(face);
+}));
+
+const Fonts: React.FC = () => {
+    const [handle] = useState(() => delayRender('Load the production fonts'));
+    useEffect(() => {
+        fontsReady.then(() => continueRender(handle)).catch(cancelRender);
+        return () => continueRender(handle);
+    }, [handle]);
+    return null;
+};
 
 const Film: React.FC<{name: string; start?: number; style?: React.CSSProperties}> = ({name, start = 0, style}) => (
     <OffthreadVideo src={staticFile(`clips/${name}.mp4`)} startFrom={Math.round(start * 60)} muted
@@ -194,6 +199,7 @@ const Finale: React.FC = () => {
 
 export const Promo: React.FC = () => (
     <AbsoluteFill style={{background:'#07090b',color:WHITE,fontFamily:FONT}}>
+        <Fonts/>
         <Sequence from={0} durationInFrames={480}><Intro/></Sequence>
         <Sequence from={480} durationInFrames={540}><Browse/></Sequence>
         <Sequence from={1020} durationInFrames={480}><Detail/></Sequence>
