@@ -1,0 +1,14 @@
+[
+  {
+    "file": "TV-JetStream-Promo-1080p60.mp4",
+    "size": 22365096,
+    "rangeChecks": 3,
+    "passed": true
+  },
+  {
+    "file": "TV-JetStream-Promo-4K60.mp4",
+    "size": 117892649,
+    "rangeChecks": 3,
+    "passed": true
+  }
+]

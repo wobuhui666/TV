@@ -1,0 +1,22 @@
+{
+  "url": "https://ciallo0d000721.cc.cd/",
+  "dnsAddressFromPublicResolvers": "104.21.75.12",
+  "autoplay": {
+    "time": 1.201495,
+    "muted": true,
+    "width": 1920,
+    "height": 1080
+  },
+  "pausedQualitySwitch": {
+    "time": 20,
+    "paused": true,
+    "muted": false,
+    "width": 3840
+  },
+  "playingQualitySwitch": true,
+  "unmuteFromZeroVolume": true,
+  "layout320": true,
+  "layout375": true,
+  "layout768": true,
+  "pageErrors": []
+}

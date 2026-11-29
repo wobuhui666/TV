@@ -1,0 +1,8 @@
+{
+  "baseCommit": "b418f09a541dcb9c7a681d7e2d9ec7dc62c47dcc",
+  "files": {
+    "docs/media/player/index.html": "9cf8da5b65ca7dcf3aae0913162607e11d90ffef06b3f93510b0fe18524b6034",
+    "docs/media/player/player.js": "8125034563f396c161c55c44d28f71a6558061964ccd3a95d0503232eb481aed",
+    "docs/media/player/style.css": "9dd1bc2494836302d61975c4e1bc0c542b5c2de6de952a4e3fa39fd232e202f8"
+  }
+}

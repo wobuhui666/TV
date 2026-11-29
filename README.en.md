@@ -4,11 +4,11 @@
 
 TV brings an Apple TV–inspired JetStream interface to Android TV, with a separate mobile interface for Android phones and tablets. Browse configured libraries, resume a series, discover titles, watch live channels, and manage playback and subtitles in one app.
 
-[![TV · JetStream 4K60 promo](docs/media/TV-promo-cover-4k60.jpg)](https://github.com/5q68fs6b86-netizen/TV-JetStream-Promo/releases/tag/v2.1-apple)
+[![TV · JetStream 4K60 promo](docs/media/TV-promo-cover-4k60.jpg)](https://ciallo0d000721.cc.cd/)
 
 [Download APKs](https://github.com/wobuhui666/TV/releases) · [Getting started](#getting-started) · [Playback core](docs/player-core-sync.md) · [Report an issue](https://github.com/wobuhui666/TV/issues) · [简体中文](README.md)
 
-**Apple-style promo v2.1** (64 s · 4K60, emulator recordings without motion interpolation): [4K60 MP4](https://github.com/5q68fs6b86-netizen/TV-JetStream-Promo/releases/download/v2.1-apple/TV-JetStream-Promo-4K60.mp4) · [1080p60 MP4](https://github.com/5q68fs6b86-netizen/TV-JetStream-Promo/releases/download/v2.1-apple/TV-JetStream-Promo-1080p60.mp4) · [release page](https://github.com/5q68fs6b86-netizen/TV-JetStream-Promo/releases/tag/v2.1-apple) · [Earlier videos](docs/archive/promotional-videos/README.md)
+**Apple-style promo v2.1** (64 s · 4K60, emulator recordings without motion interpolation): [Watch online](https://ciallo0d000721.cc.cd/) · [4K60 MP4](https://ciallo0d000721.cc.cd/v2.1/TV-JetStream-Promo-4K60.mp4) · [1080p60 MP4](https://ciallo0d000721.cc.cd/v2.1/TV-JetStream-Promo-1080p60.mp4) · [release page](https://github.com/5q68fs6b86-netizen/TV-JetStream-Promo/releases/tag/v2.1-apple) · [Earlier videos](docs/archive/promotional-videos/README.md)
 
 The promo shows the interface at the time of recording using a demonstration library. The displayed titles and sources are examples, not a supplied content service. Demo footage © Blender Foundation / Blender Studio; see [media credits](docs/media/CREDITS.md).
 

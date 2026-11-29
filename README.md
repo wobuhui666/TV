@@ -4,11 +4,11 @@
 
 面向 Android TV、电视盒子的影音应用，同时保留独立的 Android 手机版界面与构建变体。基于 [FongMi/TV](https://github.com/FongMi/TV) 与 [CatVod](https://github.com/CatVodTVOfficial/CatVodTVJarLoader)，围绕首页、片库、搜索、播放和设置，持续完善 JetStream 大屏界面与播放内核。
 
-[![TV · JetStream 4K60 宣传片](docs/media/TV-promo-cover-4k60.jpg)](https://github.com/5q68fs6b86-netizen/TV-JetStream-Promo/releases/tag/v2.1-apple)
+[![TV · JetStream 4K60 宣传片](docs/media/TV-promo-cover-4k60.jpg)](https://ciallo0d000721.cc.cd/)
 
 [下载安装](#下载安装) · [功能亮点](#功能亮点) · [功能详解](#功能详解) · [近期更新](#近期已合入功能) · [构建指南](LOCAL_BUILD_ENV.md) · [内核验证](docs/player-core-sync.md) · [反馈问题](https://github.com/wobuhui666/TV/issues) · [English](README.en.md)
 
-**Apple 风格宣传片 v2.1**（64 秒 · 4K60，模拟器实录、无运动插帧）：[下载 4K60](https://github.com/5q68fs6b86-netizen/TV-JetStream-Promo/releases/download/v2.1-apple/TV-JetStream-Promo-4K60.mp4) / [下载 1080p60](https://github.com/5q68fs6b86-netizen/TV-JetStream-Promo/releases/download/v2.1-apple/TV-JetStream-Promo-1080p60.mp4) · [发布页](https://github.com/5q68fs6b86-netizen/TV-JetStream-Promo/releases/tag/v2.1-apple) · [旧版归档](docs/archive/promotional-videos/README.md)
+**Apple 风格宣传片 v2.1**（64 秒 · 4K60，模拟器实录、无运动插帧）：[在线观看](https://ciallo0d000721.cc.cd/) · [4K60 MP4](https://ciallo0d000721.cc.cd/v2.1/TV-JetStream-Promo-4K60.mp4) / [下载 1080p60](https://ciallo0d000721.cc.cd/v2.1/TV-JetStream-Promo-1080p60.mp4) · [发布页](https://github.com/5q68fs6b86-netizen/TV-JetStream-Promo/releases/tag/v2.1-apple) · [旧版归档](docs/archive/promotional-videos/README.md)
 
 宣传片使用演示片库展示录制时的界面，不提供影片资源或订阅服务。演示片段 © Blender Foundation / Blender Studio；[素材来源与署名](docs/media/CREDITS.md)。
 
