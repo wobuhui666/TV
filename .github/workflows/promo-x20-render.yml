@@ -1,0 +1,92 @@
+name: Render X20 promotional film
+
+on:
+  push:
+    branches: [feat/promo-x20-20261129]
+    paths: [docs/media/production/**, .github/workflows/promo-x20-render.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: promo-x20-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7]
+    defaults:
+      run:
+        working-directory: docs/media/production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: docs/media/production/package-lock.json
+      - run: npm ci && npm run check
+      - name: Download verified capture pack
+        run: |
+          python3 scripts/fetch_assets.py
+      - name: Render 4K frames
+        env:
+          PART: ${{ matrix.part }}
+        run: |
+          start=$((PART * 510))
+          end=$((start + 509))
+          npx remotion render src/index.ts JetStream "out/part-$PART.mp4" \
+            --frames="$start-$end" --scale=2 --codec=h264 --crf=16 \
+            --x264-preset=medium --pixel-format=yuv420p --color-space=bt709 \
+            --muted --concurrency=2 --gl=angle --timeout=240000 \
+            --offthreadvideo-cache-size-in-bytes=536870912
+      - uses: actions/upload-artifact@v4
+        with:
+          name: x20-part-${{ matrix.part }}
+          path: docs/media/production/out/part-*.mp4
+          retention-days: 3
+
+  assemble:
+    needs: render
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: docs/media/production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: docs/media/production/parts
+          pattern: x20-part-*
+          merge-multiple: true
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - run: python3 scripts/fetch_assets.py
+      - name: Join, master and verify
+        run: |
+          mkdir -p dist
+          for i in $(seq 0 7); do echo "file 'parts/part-$i.mp4'"; done > concat.txt
+          ffmpeg -v warning -y -f concat -safe 0 -i concat.txt -i public/score.wav \
+            -map 0:v -map 1:a -c:v copy -c:a aac -b:a 256k -ar 48000 -t 68 \
+            -movflags +faststart -metadata title="TV JetStream · X20 实机宣传片" \
+            dist/TV-JetStream-X20-4K60.mp4
+          ffmpeg -v warning -y -i dist/TV-JetStream-X20-4K60.mp4 \
+            -vf scale=1920:1080:flags=lanczos -c:v libx264 -preset slow -crf 18 \
+            -pix_fmt yuv420p -c:a copy -movflags +faststart dist/TV-JetStream-X20-1080p60.mp4
+          ffmpeg -v error -i dist/TV-JetStream-X20-4K60.mp4 -f null -
+          ffmpeg -v error -i dist/TV-JetStream-X20-1080p60.mp4 -f null -
+          ffmpeg -v warning -y -ss 12.5 -i dist/TV-JetStream-X20-4K60.mp4 \
+            -frames:v 1 -q:v 2 -update 1 dist/cover-4k.jpg
+          ffprobe -v error -show_streams -show_format -of json \
+            dist/TV-JetStream-X20-4K60.mp4 > dist/specs.json
+          sha256sum dist/*.mp4 dist/*.jpg > dist/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: x20-promo-final
+          path: docs/media/production/dist/
+          retention-days: 30

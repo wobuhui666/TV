@@ -1,0 +1,82 @@
+{
+  "url": "https://ciallo0d000721.cc.cd/v3.0-x20/production-assets-4eda0170631d.tar",
+  "sha256": "4eda0170631d9246075e3a10014dfaf94a7cc92701f787cc63f0f67c61401746",
+  "bytes": 59494400,
+  "files": [
+    {
+      "path": "public/clips/browse.mp4",
+      "sha256": "b8631625eddabf383443fff7e78bf97b4637fa1591eed35fa88c1236ceaa08ee",
+      "bytes": 5812701
+    },
+    {
+      "path": "public/clips/calendar.mp4",
+      "sha256": "799c2b1b84c932904600a200bde06d144533d8c7f3417278e7c945eb0624b7dc",
+      "bytes": 3079252
+    },
+    {
+      "path": "public/clips/dark.mp4",
+      "sha256": "cfae4ba93df757f8675af77773ee211ca5f6ceb3ef6626cd467970a68242a8e1",
+      "bytes": 4072586
+    },
+    {
+      "path": "public/clips/detail.mp4",
+      "sha256": "6a75900aea20fac31a106d9f59cfe08733082ca24f86219cc7333d2ff9681ce9",
+      "bytes": 5577659
+    },
+    {
+      "path": "public/clips/hero.mp4",
+      "sha256": "a70d7b979b8ccbccd2f649c693ff6da667987f5d8413467e70cb18b6066c7d1a",
+      "bytes": 8930657
+    },
+    {
+      "path": "public/clips/light.mp4",
+      "sha256": "c889a410a13e7c56818115f0e1eb1fd2883aaf532cb1bedd7064e339aae75b03",
+      "bytes": 4142918
+    },
+    {
+      "path": "public/clips/playback.mp4",
+      "sha256": "57cfe8900b5efeff6909c7482530987617bf1356601e08973ad48cb46e96eb5c",
+      "bytes": 9270241
+    },
+    {
+      "path": "public/fonts/Inter-LICENSE.txt",
+      "sha256": "262481e844521b326f5ecd053e59b98c8b2da78c8ee1bdbb6e8174305e54935a",
+      "bytes": 4380
+    },
+    {
+      "path": "public/fonts/InterDisplay-Bold.woff2",
+      "sha256": "23bc37619593377e128f24660fedb2869d18277b4026cb46e5637be7643faf91",
+      "bytes": 113556
+    },
+    {
+      "path": "public/fonts/InterDisplay-Medium.woff2",
+      "sha256": "f1227907684853882ad00d7f97ce9f64bc17b89a2a291a7d4ec84fccfa442934",
+      "bytes": 113476
+    },
+    {
+      "path": "public/fonts/InterDisplay-SemiBold.woff2",
+      "sha256": "d9f63a82b826fb0117c92715c3a52a2d2247bc321bc39341420bf52d91e8277a",
+      "bytes": 113772
+    },
+    {
+      "path": "public/fonts/misans_medium.ttf",
+      "sha256": "7743986eb07390a0b8b9c30bbc534198b0c369e77f6b4cde8ae5eab69d6c5131",
+      "bytes": 1725760
+    },
+    {
+      "path": "public/fonts/misans_regular.ttf",
+      "sha256": "96de0d28bcce330ec7509baa9ee8ec783a988e6aad60bd7fe30bab7f740331dc",
+      "bytes": 1729460
+    },
+    {
+      "path": "public/fonts/misans_semibold.ttf",
+      "sha256": "3d965d651d532ed07ce924ce9aad02d004ef84edcaf732826495e4b65049ae89",
+      "bytes": 1712012
+    },
+    {
+      "path": "public/score.wav",
+      "sha256": "7250d27cd9d481bfd9f6d76d6466132740cd6d610afffeb07423568b6a9f1979",
+      "bytes": 13056078
+    }
+  ]
+}

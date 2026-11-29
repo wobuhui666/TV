@@ -1,0 +1,8 @@
+node_modules/
+public/
+out/
+dist/
+parts/
+concat.txt
+*.tar
+__pycache__/
