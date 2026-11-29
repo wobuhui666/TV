@@ -13,7 +13,7 @@ from build_hisi_ffmpeg import ROOT, SOURCES, fetch, sha256
 
 MPV_REF = "cca559b41ceb0bb7731cf6ef2e1f33276cd30c42"
 LIBASS_REF = "3087d2b2ffda76602a17f9b09d25cb8addc8d313"
-LIBPLACEBO_REF = "04b3a0918fb32b8f374193aaead8b509274aae97"
+LIBPLACEBO_REF = "b694a21bf2dc176c1e98b8a13c6421a0de5f3da5"
 
 
 def run(*args, cwd=None, env=None):
@@ -56,6 +56,8 @@ def main():
     # The pinned producer fixes all release versions; movable git inputs above
     # are immutable. The already verified FFmpeg/dependency archives are reused.
     run("bash", "-e", "-o", "pipefail", "include/download-deps.sh", cwd=scripts, env=env)
+    if "'375':" not in (scripts / "deps/libplacebo/meson.build").read_text():
+        raise RuntimeError("The bundled renderer requires libplacebo API 375")
     # An explicit `bash script` ignores the script's `#!/bin/bash -e`.
     # Apply errexit to the producer scripts, not configure's intentional failed
     # feature probes (exporting SHELLOPTS to all child shells breaks Autoconf).
