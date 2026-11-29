@@ -1,5 +1,12 @@
 # X20 MPV 格式兼容验证
 
+本报告保留 `.6` 修复前的失败证据；后续代码修正和验证见文末
+[根因修复](#根因修复)。
+
+**修复后：ARM64／ARMv7 各 43 项矩阵全部达到预期（38 播放、5 拒绝），各 20 次
+HEVC 10 位／TS 连续播放和跳播通过。** 两架构使用默认 `gpu` 与原始 `yuv420p10`；
+这不代表 V55i 4K、HDR 或长时流畅度已经验证。
+
 2026-11-29，对 #134 的 `.6` 格式修正补充更广范围的 X20 验证。生产代码来自
 `912ae9ada51605c886b34c94622df3b37864aca8`，测试夹具构建提交
 `604c2c574a24ebe9a438a541c3f141a1ba465994`。本轮新增测试和夹具，未改生产播放器。
@@ -122,7 +129,9 @@ adb shell am instrument -w -r \
 
 [专用 GHA](../../../../.github/workflows/mpv-format-regression.yml)只构建测试 APK，
 不发布新 Release。测试只允许专用包名和 loopback 夹具。执行前唤醒设备、固定横屏并
-保持屏幕常亮；需要重测子集时使用 `mpv_format_cases`，逗号分隔 case ID。
+保持屏幕常亮，开始每组前核对 `dumpsys power` 的 Awake 状态；仅在已亮屏时
+发送 WAKEUP 不会重置空闲计时。测试期可临时延长 `screen_off_timeout`，结束后恢复原值。
+需要重测子集时使用 `mpv_format_cases`，逗号分隔 case ID。
 结果和采样 JPEG 写入专用包 `files/`，每条完成后更新 `mpv-format-matrix.json`。
 
 若跨机 ADB 转发不能稳定供流，使用本轮最终执行的设备内 HTTP 方式。以下假设
@@ -149,3 +158,121 @@ adb shell 'CLASSPATH=/data/local/tmp/mpv134-format-server.dex app_process /syste
 本轮验证文件格式、声明传递、播放／跳播及失败后的恢复，不证明高码率、长时稳定性、
 HDR 色彩、杜比视界、音轨直通、DRM、真实网站账号、RTSP／RTMP 或海思驱动兼容。
 嵌入 SRT／ASS 只确认其容器能正常播放，未检查所有字幕特效与选轨交互。
+
+## 根因修复
+
+### 已定位的触发路径
+
+X20 使用 Mali-G52，OpenGL ES 驱动为 `v1.r21p0-01rel0`。软件解码得到的
+`yuv420p10` 帧和中间 framebuffer 像素正常，但同批 GPU 指令在最终默认 framebuffer
+取样时得到全黑并报 `GL_OUT_OF_MEMORY`。强制 8 位视频走同样的多步渲染也会失败，
+因此不能归为 HEVC 编码或 10 位文件损坏。
+
+独立 [EGL/libmpv 复现程序](../../../../tools/testing/mpv-gles-submission.c)只在最终
+画面读像素，旧库采样 `0,0,0,0`、错误 `0x505`；在最终绘制前注入 `glFlush`
+后采样 `0,219,0,255`、错误 `0x0`。无需 `glFinish` 等待 GPU 完成。生产补丁在
+Mali GLES 有待提交离屏 raster pass 时、绘制默认 framebuffer 前提交一次指令，
+保留默认 `gpu`、原始 10 位输入和单步绘制路径。这是应用可修正的驱动交互边界，
+不声称已分析或修复闭源驱动内部实现。
+
+格式问题有三个入口：应用先按图片扩展名拒绝显式 HLS；FFmpeg 9 的 HLS probe
+在清单字节已匹配时仍要求扩展名或 MIME；`.6` 又通过强制 HLS 容器绕过后者，
+导致真实 MP4 被错误声明后打不开。修复让显式 HLS/DASH 通过扩展名守卫，原生
+probe 从有界 `#EXTM3U` 和行首 HLS 标签推导 MIME，再正常探测实际容器；来源
+声明只选择 lavf 家族。加载后拒绝只有图片的视频轨，带封面的音频仍允许播放。
+
+### 验证要求与构建记录
+
+修复矩阵扩大到 43 项：38 项明确预期播放、5 项明确预期拒绝；原 5 项边界探查
+均改为播放断言，并增加“真实图片／HTML 被错误声明 HLS”拒绝断言。每条仍检查
+实际像素、时钟、音频初始化和跳播。另在同一进程反复切换 HEVC 10 位与 TS，
+检查原 ARMv7 崩溃顺序。合成媒体与修复前逐文件相同，只有场景清单变化；设备
+本地 HTTP 的清单、Range 字节和错误 MIME 已核验。
+
+初次原生构建 `46224599101` 因 Meson 1.10.1 无法构建要求 1.11 的 fontconfig
+而失败，日志管道却使工作流显示成功，产物仅有日志。该运行不计构建通过。
+随后 `46228514518` 的全局严格 shell 选项干扰了 Autoconf 能力探测，已改为
+只对构建脚本启用错误退出，并在 workflow 中保留 `pipefail` 与实际产物检查。
+使用 Meson 1.11.1 重建；最终产物和实机结果在完成后记录于此。
+
+构建 `46228959206` 完成后，导出 ABI 检查拒绝了 libplacebo API 373 候选库：
+原包为 API 375，差异会移除既有 raw external YUV 能力。已固定回原包对应的
+`b694a21bf2dc176c1e98b8a13c6421a0de5f3da5`，打包同时校验依赖提交；该候选
+未发布或用于宣称修复。失败记录保留，不能只以 GHA 绿色状态判定交付通过。
+
+最终原生构建 [46230055423](https://github.com/wobuhui666/TV/actions/runs/46230055423)
+两 ABI 成功，应用修复提交 `88ec05d4f84931894e394819087a468cc0f11fcd`。
+保留全部原有导出 ABI、23 个 JNI 方法和 47 个媒体接口，七个 FFmpeg 库与桥字节
+未变，两 ABI 的[功能列表](native-feature-verification.json)与原包一致。
+
+正式补丁库的独立 EGL/libmpv 复现测试已在 X20 通过：ARM64 最终像素为
+`0,219,0,255`，ARMv7 为 `46,217,41,255`，两者 GL 错误均为 `0x0`、程序退出码 0。
+设备库 SHA-256 与构建产物一致，执行时没有注入诊断 flush，也没有逐步像素回读。
+[原库、注入对照与正式补丁结果](rendering-root-cause.json)保留完整比对；这一步
+只证明离屏到默认 framebuffer 的输出恢复，应用连续播放验收另行记录。
+
+ARM64 首轮切流压力执行的前 12 次通过，随后 8 次像素检查失败。系统日志在
+首个失败前约 0.2 秒记录 `Going to sleep due to timeout`，并关闭显示，
+`dumpsys power` 确认从最后一次唤醒已满 1,800,000 ms；这期间没有原来的 GL
+错误。重复发送 WAKEUP 到已亮屏的设备没有重置此计时。保留[失败结果](arm64-switches-first-results.json)、
+[instrumentation](arm64-switches-first-instrumentation.txt)及[熄屏摘录](arm64-switches-sleep.txt)，
+后续显式唤醒并把测试期休眠延长到两小时，再执行同一切流顺序。该轮后 8 项
+不能计作播放通过，也不能据熄屏后的 TextureView 全黑认定原 GPU 缺陷复发。
+
+### 最终应用回归
+
+| 检查 | ARM64 | ARMv7 |
+| --- | --- | --- |
+| 38 项应播放：真实画面、时钟、音频输出初始化、跳播 | 38 通过 | 38 通过 |
+| 5 项真实图片／HTML／404，应返回播放错误 | 5 正确拒绝 | 5 正确拒绝 |
+| HEVC 10 位解码／渲染 | 1280×720，`yuv420p10`，`vo=gpu`，软解 | 同左 |
+| HEVC 10 位与 TS 交替，10 轮／20 次播放和跳播 | 全部通过，未记录 GL 错误／崩溃 | 全部通过，未记录 GL 错误／崩溃 |
+| 矩阵执行完整性 | 单进程完整 43 项，133.319 秒 | 单进程完整 43 项，134.490 秒 |
+| 切流最终执行 | 67.303 秒；首次熄屏中断另保留 | 67.484 秒 |
+
+[ARM64 矩阵](arm64-fixed-results.json) · [ARMv7 矩阵](armv7-fixed-results.json) ·
+[ARM64 切流](arm64-switches-results.json) · [ARMv7 切流](armv7-switches-results.json)
+
+![修复后 ARM64 默认 gpu 的 HEVC 10 位实际画面](arm64-fixed-mkv-hevc10-flac.jpg)
+![修复后 ARMv7 默认 gpu 的 HEVC 10 位实际画面](armv7-fixed-mkv-hevc10-flac.jpg)
+
+图片后缀 HLS、无格式声明且错误 HTTP MIME 的 HLS、图片后缀视频分片、错误
+HLS 声明的真实 MP4 均通过实际播放与跳播。真实图片／HTML 即使被声明为 HLS
+也返回错误，之后正常 MP4 恢复。
+
+[测试构建 46230973943](https://github.com/wobuhui666/TV/actions/runs/46230973943)
+和[签名构建 46230973848](https://github.com/wobuhui666/TV/actions/runs/46230973848)
+均使用提交 `88ec05d4f84931894e394819087a468cc0f11fcd`，各有 52 项专项 JUnit
+通过；4 个 debug app／instrumentation APK 及两个签名 `.7` APK 的签名、ABI、
+实际原生库字节与哈希均已校验。详见[回归构建校验](format-build-verification.json)
+和[签名包校验](fixed-release-verification.json)。
+
+签名 ARMv7 `.7` 包覆盖安装到原专项测试应用后，完整 VideoActivity 的 HEVC
+10 位、TS、错误 `image/png` MIME 且未声明格式的 HLS、普通 MP4 均输出正常
+画面。日志确认实际为 MPV／`vo=gpu`；HEVC 10 位为 `yuv420p10` 软解，其余
+为 MediaCodec。初次入口选中 Exo、以及测试脚本未处理日志参数脱敏的尝试均未计入
+此结果；最终按实际 MPV 视频链路和截图核对。[签名包实播摘要](fixed-release-smoke.json)。
+
+![签名 ARMv7 .7 包的实际播放界面](fixed-release-playback.jpg)
+
+### 测试包交付
+
+版本 `5.8.7-mpv134.7`，独立包名 `com.wobuhui666.android.tv.mpv134`，可覆盖
+旧专项测试版并保留数据。[测试版页面](https://github.com/wobuhui666/TV/releases/tag/mpv134-test-46230973848-1)：
+
+- [ARM64 APK](https://github.com/wobuhui666/TV/releases/download/mpv134-test-46230973848-1/TV-MPV134-arm64-v8a-coexist.apk)，
+  SHA-256 `7d750defd17ac6c66cd894256f67bd83b62b45823069d2c85067009c140598e8`。
+- [ARMv7 APK](https://github.com/wobuhui666/TV/releases/download/mpv134-test-46230973848-1/TV-MPV134-armeabi-v7a-coexist.apk)，
+  SHA-256 `1c0bbfd9c3b9426906277efb8ac1934d2ea29568c50976e970fac13f4e151335`。
+
+两条公开直链已在无 GitHub 认证下完整下载，大小与 SHA-256 均匹配签名构建。
+[公开下载校验](public-download-verification.json)；完整结果汇总见
+[fixed-verification.json](fixed-verification.json)。
+
+以上仍为 X20 合成素材验证：矩阵音频静音，只确认输出初始化；不覆盖听感、HDR、
+杜比视界、高码率 4K 或长期运行。V55i 原始 4K 卡顿与销毁超时仍需现场反馈，
+不能由本轮 X20 结果代替。
+
+本轮结束后卸载专用 debug／instrumentation／probe 应用，停止素材 HTTP 服务并移除
+专用 ADB 转发，恢复旋转及 300000 ms 休眠设置；保留已覆盖安装的签名 `.7` 专项包。
+#134 自动跟进定时器继续运行。

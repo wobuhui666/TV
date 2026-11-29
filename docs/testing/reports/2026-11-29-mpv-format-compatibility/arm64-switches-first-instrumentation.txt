@@ -1,0 +1,44 @@
+INSTRUMENTATION_STATUS: class=com.fongmi.android.tv.player.mpv.MpvFormatMatrixTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stream=
+com.fongmi.android.tv.player.mpv.MpvFormatMatrixTest:
+INSTRUMENTATION_STATUS: test=playsFormatsAndRecordsDetectionBoundariesWithoutLeavingMpv
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.fongmi.android.tv.player.mpv.MpvFormatMatrixTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=1
+INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: Unexpected format failures; see mpv-format-matrix.json expected:<0> but was:<8>
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.failNotEquals(Assert.java:835)
+	at org.junit.Assert.assertEquals(Assert.java:120)
+	at com.fongmi.android.tv.player.mpv.MpvFormatMatrixTest.playsFormatsAndRecordsDetectionBoundariesWithoutLeavingMpv(MpvFormatMatrixTest.kt:177)
+
+INSTRUMENTATION_STATUS: stream=
+Error in playsFormatsAndRecordsDetectionBoundariesWithoutLeavingMpv(com.fongmi.android.tv.player.mpv.MpvFormatMatrixTest):
+java.lang.AssertionError: Unexpected format failures; see mpv-format-matrix.json expected:<0> but was:<8>
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.failNotEquals(Assert.java:835)
+	at org.junit.Assert.assertEquals(Assert.java:120)
+	at com.fongmi.android.tv.player.mpv.MpvFormatMatrixTest.playsFormatsAndRecordsDetectionBoundariesWithoutLeavingMpv(MpvFormatMatrixTest.kt:177)
+
+INSTRUMENTATION_STATUS: test=playsFormatsAndRecordsDetectionBoundariesWithoutLeavingMpv
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_RESULT: stream=
+
+Time: 53.919
+There was 1 failure:
+1) playsFormatsAndRecordsDetectionBoundariesWithoutLeavingMpv(com.fongmi.android.tv.player.mpv.MpvFormatMatrixTest)
+java.lang.AssertionError: Unexpected format failures; see mpv-format-matrix.json expected:<0> but was:<8>
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.failNotEquals(Assert.java:835)
+	at org.junit.Assert.assertEquals(Assert.java:120)
+	at com.fongmi.android.tv.player.mpv.MpvFormatMatrixTest.playsFormatsAndRecordsDetectionBoundariesWithoutLeavingMpv(MpvFormatMatrixTest.kt:177)
+
+FAILURES!!!
+Tests run: 1,  Failures: 1
+
+
+INSTRUMENTATION_CODE: -1

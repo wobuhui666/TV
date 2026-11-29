@@ -1,0 +1,14 @@
+[
+  {
+    "file": "TV-MPV134-arm64-v8a-coexist.apk",
+    "sha256": "7d750defd17ac6c66cd894256f67bd83b62b45823069d2c85067009c140598e8",
+    "size": 105130033,
+    "unauthenticatedDownloadVerified": true
+  },
+  {
+    "file": "TV-MPV134-armeabi-v7a-coexist.apk",
+    "sha256": "1c0bbfd9c3b9426906277efb8ac1934d2ea29568c50976e970fac13f4e151335",
+    "size": 101448669,
+    "unauthenticatedDownloadVerified": true
+  }
+]
