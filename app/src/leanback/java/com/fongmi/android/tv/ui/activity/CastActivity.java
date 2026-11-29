@@ -97,7 +97,11 @@ public class CastActivity extends PlaybackActivity implements CustomKeyDownVod.L
         mBinding.control.action.decode.setText(player().getDecodeText());
         mBinding.control.action.speed.setText(player().getSpeedText());
         syncJetStreamControl();
-        setAction(getIntent());
+        if (isRestoringPlayback()) {
+            mAction = getIntent().getParcelableExtra(CastAction.KEY_EXTRA);
+            mPlaybackKey = player().getKey();
+            mBinding.widget.title.setText(getName());
+        } else setAction(getIntent());
     }
 
     @Override
@@ -467,13 +471,14 @@ public class CastActivity extends PlaybackActivity implements CustomKeyDownVod.L
         boolean owner = service() != null && isOwner();
         boolean playing = owner && player().isPlaying();
         mBinding.control.jetstream.setPlayer(controller());
+        mBinding.control.jetstream.setSpectrumSource(owner ? player().getSpectrumSource() : null);
         mBinding.control.jetstream.setMediaTitle(getJetStreamTitle(), getJetStreamSecondaryText(), getJetStreamTertiaryText());
         mBinding.control.jetstream.setPlaybackState(playing, false);
         mBinding.control.jetstream.setTransportActions(false, false, false);
         mBinding.control.jetstream.setTopInfoSubtitleVisible(false);
         mBinding.control.jetstream.setCommandGroup(JetStreamVodControlView.GROUP_PLAYLIST, R.drawable.ic_push_cast, getString(R.string.push), true, "reset");
         mBinding.control.jetstream.setCommandGroup(JetStreamVodControlView.GROUP_CAPTIONS, R.drawable.msr_closed_caption, getString(R.string.play_subtitle), true, "subtitle", "text", "audio", "video");
-        mBinding.control.jetstream.setCommandGroup(JetStreamVodControlView.GROUP_SETTINGS, R.drawable.msr_settings, getString(R.string.setting_section_playback), true, "speed", "scale", "player", "decode");
+        mBinding.control.jetstream.setCommandGroup(JetStreamVodControlView.GROUP_SETTINGS, R.drawable.msr_settings, getString(R.string.setting_section_playback), true, "scale", "player", "decode");
         syncJetStreamCommands();
         updateActionFocusBoundary(mBinding.control.action.getRoot());
     }

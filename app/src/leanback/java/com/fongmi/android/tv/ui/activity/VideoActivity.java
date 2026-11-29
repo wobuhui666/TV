@@ -444,6 +444,11 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     @Override
     protected void onServiceConnected() {
         com.fongmi.android.tv.syncplay.SyncplaySession.get().attach(this, this::player);
+        if (isRestoringPlayback() && mVod.restorePlayback()) {
+            discardRestoredPlaybackResults();
+            mBinding.widget.title.setText(getString(R.string.detail_title, getVodName(), mHistory.getVodRemarks()));
+            return;
+        }
         checkId();
     }
 
@@ -1786,6 +1791,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         boolean danmakuEnabled = DanmakuSetting.isLoad() && DanmakuSetting.isShow();
         if (owner) player().setDanmakuEnabled(danmakuEnabled);
         mBinding.control.jetstream.setPlayer(controller());
+        mBinding.control.jetstream.setSpectrumSource(owner ? player().getSpectrumSource() : null);
         mBinding.control.jetstream.setTimeshiftEnabled(isTimeshiftPlayback());
         mBinding.control.jetstream.setMediaTitle(getJetStreamTitle(), getJetStreamSecondaryText(), getJetStreamTertiaryText());
         mBinding.control.jetstream.setPlaybackState(playing, repeating);

@@ -6,6 +6,8 @@ TV brings an Apple TV–inspired JetStream interface to Android TV, with a separ
 
 [![TV — watch the 60-second interface tour](docs/media/TV-promo-cover-60s.jpg)](https://customer-nkorbwmhxz04cbfd.cloudflarestream.com/b941aa27d5013806eb8fcab30cce4807/iframe)
 
+**New Apple-style promo** (64 s · 4K60, recorded on the latest release — every frame is a real captured frame, no interpolation): [4K60 MP4](https://github.com/5q68fs6b86-netizen/TV-JetStream-Promo/releases/download/v2.1-apple/TV-JetStream-Promo-4K60.mp4) · [1080p60 MP4](https://github.com/5q68fs6b86-netizen/TV-JetStream-Promo/releases/download/v2.1-apple/TV-JetStream-Promo-1080p60.mp4) · [release page](https://github.com/5q68fs6b86-netizen/TV-JetStream-Promo/releases/tag/v2.1-apple)
+
 [Download APKs](https://github.com/wobuhui666/TV/releases) · [Getting started](#getting-started) · [Playback core](docs/player-core-sync.md) · [Report an issue](https://github.com/wobuhui666/TV/issues) · [简体中文](README.md)
 
 [Watch online](https://customer-nkorbwmhxz04cbfd.cloudflarestream.com/b941aa27d5013806eb8fcab30cce4807/iframe) · [download the MP4](https://customer-nkorbwmhxz04cbfd.cloudflarestream.com/b941aa27d5013806eb8fcab30cce4807/downloads/default.mp4) · 60 seconds · 1080p · H.264/AAC
@@ -20,7 +22,7 @@ The tour uses emulator recordings and a demonstration library. The displayed tit
 | Home and discovery | Featured artwork, continued viewing, favorites, optional poster-wall home and personal shelf, TMDB/Douban recommendations, and configurable hero rotation. |
 | Poster walls and filters | Source category and folder filters; media type, genre, year, region, and sorting where the page supplies them; consistent poster metadata and filter-panel state. |
 | Search and source selection | Cross-source search, relevance levels, grouped results, optional Smart source selection, per-configuration preferred sources, and episode-aware fallback. |
-| Airing calendar | TMDB, Trakt and Bangumi schedules and title artwork; local follows, Trakt watchlist sync, and Bangumi wish/doing sync. |
+| Airing calendar | TMDB, Trakt and Bangumi schedules and title artwork; local follows and account sync. Scan to authorize on Trakt or configure its Client ID on your phone; connect Bangumi by pasting a personal token on the phone page. |
 | Media-library details | Compose TV immersive backgrounds, shared theme and fonts, playback/episode/source actions, lazy card lists, and stable focus restoration. |
 | Playback | ExoPlayer/Media3 and MPV; hardware/software options, playback speed, seek acceleration, repeat, aspect ratio, track selection, chapters, and editions when provided. |
 | Playback information | A TV specification capsule showing available input resolution, video/audio codec, dynamic range, bit depth, channel information, and explicit content ratings. |
@@ -29,6 +31,7 @@ The tour uses emulator recordings and a demonstration library. The displayed tit
 | Intro and credit skipping | TheIntroDB, IntroDB, and TheOtherDB time ranges; preserve scenes before the intro and after the credits, with manual settings taking priority. |
 | Next episode | Exo prepares eligible next episodes with up to 10 seconds of preloaded media; prepared same-episode cache can survive seeking. |
 | Audio | Dialogue, night, music, and custom profiles; five EQ bands, center gain, loudness normalization, and limiting. |
+| Playback spectrum | TV Exo/MPV controls show six compact white capsules driven by real audio, with geometry and spring motion ported from apple-like-waves. Analysis stops when paused or hidden and preserves audio passthrough settings. Disable it in Settings → Playback → Playback spectrum (on by default). See [supported inputs and limits](docs/player-core-sync.md#control-bar-spectrum). |
 | Danmaku | Configured or imported comments, search and automatic loading options, visibility, timing, density, speed, size, and appearance controls. |
 | Live TV | Channel groups, favorites, XMLTV EPG, multiple lines, protected groups, catchup URLs, and provider-backed timeshift controls. |
 | Local network | TV DLNA reception, mobile DLNA control, media push, local files, HTTP/STRM media pointers, and local playback/subtitle/danmaku APIs. |
@@ -58,7 +61,7 @@ Frames from the earlier 90-second cut of the tour, showing the interface as reco
 
 The home screen puts featured artwork and continued viewing within reach. Library and discovery pages lead into search results, title details, and episode selection. Playback controls and settings use the same remote-friendly interaction patterns.
 
-The TV airing calendar offers TMDB, Trakt and Bangumi sources. TMDB uses local favorites; connect Trakt with a TV authorization code or Bangumi with a personal access token to import account follows. **Account → Sync followed titles** refreshes the remote list; the focused title can be followed or removed from Trakt, or paused on Bangumi. Trakt needs an application Client ID. Bangumi public schedules describe the current weekly broadcast listing; its personal calendar uses actual episode dates. Account credentials stay on the device and account lists remain separate from local favorites and WebDAV. See the [calendar guide](docs/native-discovery.md#追更日历).
+The TV airing calendar offers TMDB, Trakt and Bangumi sources and follows the global light or dark appearance. TMDB uses local favorites; scan the TV QR code to authorize Trakt on its website, enter a Trakt Client ID when needed, or submit a Bangumi personal access token from your phone to import account follows. **Account → Sync followed titles** refreshes the remote list; the focused title can be followed or removed from Trakt, or paused on Bangumi. Trakt needs an application Client ID. Bangumi public schedules describe the current weekly broadcast listing; its personal calendar uses actual episode dates. Account credentials stay on the device and account lists remain separate from local favorites and WebDAV. See the [calendar guide](docs/native-discovery.md#追更日历).
 
 Live TV brings channel groups and channel selection together. The personal page provides entry points for favorites, history, media push, casting reception, local files, and settings.
 
@@ -169,7 +172,7 @@ The URL and key are stored in local app settings. Use a trusted bridge address, 
 
 Exo / Media3 and MPV use the same browsing and episode controls while retaining their own rendering and audio paths.
 
-- **Common controls:** play/pause, forward/backward seeking, adjustable speed and aspect ratio, previous/next episode, repeat, manual intro/ending offsets, and audio/video/subtitle selection. Chapter and edition controls appear when the media provides them.
+- **Common controls:** play/pause, forward/backward seeking, adjustable speed and aspect ratio, previous/next episode, repeat, manual intro/ending offsets, and audio/video/subtitle selection. The bottom toolbar for TV on-demand, live, and cast playback shows the current speed (for example, `1.00×`); press OK or tap it to cycle through speeds. Chapter and edition controls appear when the media provides them.
 - **Input continuity:** remote key ownership and cancellation prevent a released key or queued seek from jumping newly selected media. Temporary long-press speed restores the speed that was active before the gesture; ordinary per-title speed can still be remembered.
 - **Recovery:** switching engines, decode modes, or audio pipelines preserves relevant position, speed, pitch, and pause state. The available fallback still depends on the media and device.
 - **Exo next-episode preparation:** eligible resolved HTTP(S) VOD can preload up to 10 seconds using a bounded media-cache budget. It yields to active buffering/seeking, owns the next item's headers, and can retain prepared same-episode cache across seeks. DRM, unresolved parser-dependent media, and non-HTTP sources are excluded.
@@ -225,6 +228,8 @@ Catchup and timeshift depend on the provider's retained window and replay URL/me
 The TV app can act as a DLNA renderer for compatible senders, with discovery, playback/status reporting, play/pause/stop, seeking, and media replacement. The mobile app can control compatible DLNA devices. Casting sessions and local playback ownership are kept separate so stale casting commands do not resume the wrong media. Sender, receiver, network, codec, and transport capabilities still determine interoperability.
 
 Local files and media push share the existing playback flow. Local and HTTP STRM pointers can resolve a media URL, including the bounded no-filename-header HTTP path; failed or non-pointer responses keep the original source fallback. The local-network service also accepts media, subtitle, and danmaku input and exposes documented playback commands. See [LOCAL.md](docs/LOCAL.md).
+
+The bundled [web companion](docs/web-companion.md) supports search, push, playback controls, remote keys and file management. Open **Settings → App logs** for live logs, text/level filters, pause display, download and sharing. Capture lasts up to one hour; use **Stop capture** to end it. The page follows the companion’s light/dark theme and Simplified Chinese, Traditional Chinese or English preference.
 
 The mobile player additionally offers gesture seeking and temporary speed, rotation/orientation locking, and Android picture-in-picture where the OS permits it.
 
@@ -353,7 +358,7 @@ The ARM node reported `redroid`; it was not physical Samsung hardware. These dat
 
 This fork builds on [FongMi/TV](https://github.com/FongMi/TV) and [CatVod](https://github.com/CatVodTVOfficial/CatVodTVJarLoader), with thanks to their authors and the wider open-source community.
 
-The project is distributed under [GNU GPL v3.0](LICENSE.md). Third-party components retain their own licenses and notices; see [libass](third_party/libass), [MPV](third_party/mpv), [libarchive](third_party/libarchive/NOTICE.md), and [Chicory](third_party/chicory/NOTICE.md).
+The project is distributed under [GNU GPL v3.0](LICENSE.md). Third-party components retain their own licenses and notices; see [libass](third_party/libass), [MPV](third_party/mpv), [apple-like-waves](third_party/apple-like-waves/NOTICE.md), [libarchive](third_party/libarchive/NOTICE.md), and [Chicory](third_party/chicory/NOTICE.md).
 
 Promotional footage includes **Sintel © Blender Foundation, CC BY 3.0**, demonstration photos from Unsplash, and a synthesized soundtrack. See [the complete media credits](docs/media/CREDITS.md).
 

@@ -13,6 +13,7 @@ import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentManager;
 import androidx.fragment.app.FragmentStatePagerAdapter;
 import androidx.leanback.widget.OnChildViewHolderSelectedListener;
+import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.viewbinding.ViewBinding;
 import androidx.viewpager.widget.ViewPager;
@@ -20,9 +21,13 @@ import androidx.viewpager.widget.ViewPager;
 import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.api.config.VodConfig;
 import com.fongmi.android.tv.bean.Class;
+import com.fongmi.android.tv.bean.Cache;
+import com.fongmi.android.tv.bean.Config;
 import com.fongmi.android.tv.bean.Result;
 import com.fongmi.android.tv.databinding.ActivityVodBinding;
 import com.fongmi.android.tv.event.RefreshEvent;
+import com.fongmi.android.tv.model.SiteViewModel;
+import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.ui.adapter.TypeAdapter;
 import com.fongmi.android.tv.ui.base.BaseActivity;
 import com.fongmi.android.tv.ui.fragment.FolderFragment;
@@ -40,16 +45,25 @@ public class VodActivity extends BaseActivity implements TypeAdapter.OnClickList
     private TypeAdapter mAdapter;
     private PageAdapter mPageAdapter;
     private View mOldView;
+    private Config mConfig;
+    private RefreshEvent.HomeContentLoaded mPendingHome;
+    private final Runnable mApplyHome = this::applyHomeContent;
 
     public static void start(Activity activity, Result result) {
-        start(activity, VodConfig.get().getHome().getKey(), result);
+        start(activity, VodConfig.get().getHome().getKey(), result, true);
     }
 
     public static void start(Activity activity, String key, Result result) {
+        start(activity, key, result, false);
+    }
+
+    private static void start(Activity activity, String key, Result result, boolean home) {
         if (result == null || result.getTypes().isEmpty()) return;
         Intent intent = new Intent(activity, VodActivity.class);
         intent.putExtra("key", key);
         intent.putExtra("result", result);
+        intent.putExtra("home", home);
+        intent.putExtra("cid", VodConfig.getCid());
         activity.startActivity(intent);
     }
 
@@ -88,10 +102,22 @@ public class VodActivity extends BaseActivity implements TypeAdapter.OnClickList
 
     @Override
     protected void initView(Bundle savedInstanceState) {
+        mConfig = VodConfig.get().getConfig();
+        if (savedInstanceState != null) {
+            Result restored = savedInstanceState.getParcelable("home_result");
+            if (restored != null) getIntent().putExtra("result", restored);
+            Result pending = savedInstanceState.getParcelable("pending_home_result");
+            if (pending != null && savedInstanceState.getInt("home_cid", -1) == VodConfig.getCid()) {
+                mPendingHome = new RefreshEvent.HomeContentLoaded(mConfig, getKey(), pending);
+            }
+        }
         mBinding.title.setText(VodConfig.get().getSite(getKey()).getName());
         setRecyclerView();
         setTypes();
         setPager();
+        new ViewModelProvider(this).get(SiteViewModel.class).getAction().observe(this, value -> {
+            if (value != null) Notify.show(value.getMsg());
+        });
     }
 
     @Override
@@ -225,6 +251,55 @@ public class VodActivity extends BaseActivity implements TypeAdapter.OnClickList
     }
 
     @Subscribe(threadMode = ThreadMode.MAIN)
+    public void onHomeContentLoaded(RefreshEvent.HomeContentLoaded event) {
+        if (isInactive() || !getIntent().getBooleanExtra("home", false)
+                || getIntent().getIntExtra("cid", -1) != VodConfig.getCid()
+                || mConfig != VodConfig.get().getConfig() || !event.matches(mConfig, getKey())) return;
+        mPendingHome = event;
+        App.removeCallbacks(mApplyHome);
+        App.post(mApplyHome);
+    }
+
+    private void applyHomeContent() {
+        if (mPendingHome == null || isInactive() || !getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
+                || getSupportFragmentManager().isStateSaved()) return;
+        RefreshEvent.HomeContentLoaded event = mPendingHome;
+        mPendingHome = null;
+        if (mConfig != VodConfig.get().getConfig() || !event.matches(mConfig, getKey())
+                || !event.matches(mConfig, VodConfig.get().getHome().getKey())) return;
+        App.removeCallbacks(mRunnable);
+        if (mOldView != null) mOldView.setSelected(false);
+        mOldView = null;
+        mBinding.pager.setAdapter(null);
+        androidx.fragment.app.FragmentTransaction transaction = getSupportFragmentManager().beginTransaction();
+        for (Fragment fragment : getSupportFragmentManager().getFragments()) {
+            if (fragment instanceof FolderFragment && fragment.getId() == mBinding.pager.getId()) transaction.remove(fragment);
+        }
+        transaction.commitNow();
+        getIntent().putExtra("result", event.result());
+        Cache.clear().put(event.result());
+        setTypes();
+        setPager();
+        if (mAdapter.getItemCount() > 0) mBinding.recycler.setSelectedPosition(0);
+    }
+
+    @Override
+    protected void onPostResume() {
+        super.onPostResume();
+        App.post(mApplyHome);
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        outState.putParcelable("home_result", getResult());
+        outState.putInt("home_cid", VodConfig.getCid());
+        if (mPendingHome != null && mPendingHome.matches(VodConfig.get().getConfig(), getKey())) {
+            outState.putParcelable("pending_home_result", mPendingHome.result());
+        }
+        super.onSaveInstanceState(outState);
+    }
+
+    @Subscribe(threadMode = ThreadMode.MAIN)
     public void onRefreshEvent(RefreshEvent event) {
         if (isInactive() || event == null) return;
         if (event.getType() == RefreshEvent.Type.CATEGORY) Optional.ofNullable(getFragment()).ifPresent(FolderFragment::onRefresh);
@@ -302,6 +377,7 @@ public class VodActivity extends BaseActivity implements TypeAdapter.OnClickList
     @Override
     protected void onDestroy() {
         App.removeCallbacks(mRunnable);
+        App.removeCallbacks(mApplyHome);
         super.onDestroy();
     }
 

@@ -1,0 +1,109 @@
+{
+  "unit_tests": {
+    "com.github.catvod.net.NetDeadlineTest": {
+      "tests": 4,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "com.github.catvod.net.NetStreamingTest": {
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "com.github.catvod.net.NetTest": {
+      "tests": 13,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "com.fongmi.android.tv.playback.live.LivePlaybackLineSelectionTest": {
+      "tests": 7,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "com.fongmi.android.tv.ui.home.HomeSourceStateTest": {
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "com.fongmi.android.tv.playback.PlaybackRestoreTest": {
+      "tests": 3,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "com.fongmi.android.tv.event.HomeContentEventTest": {
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "com.fongmi.android.tv.playback.vod.VodPlaybackControllerTest": {
+      "tests": 8,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  },
+  "android": {
+    "com.fongmi.android.tv.service.PlaybackRecreationAndroidTest": [
+      "shouldRetainPausedPlayerPositionAndSpeedAcrossRepeatedRecreation"
+    ],
+    "com.fongmi.android.tv.model.HomeContentRefreshAndroidTest": [
+      "shouldRetainCategoriesOnFailureAndAllowASuccessfulEmptyRefresh",
+      "shouldApplyCrawlerRefreshToTheHomeAndOpenRootCategories",
+      "shouldDiscardTheOldReplyAfterSwitchingSource"
+    ],
+    "com.fongmi.android.tv.service.PlaybackOwnershipAndroidTest": [
+      "shouldDeliverStoppedResultsOnReturnAndDiscardTheirOldGeneration",
+      "shouldKeepLocalBindingSeparateFromBrowserTracking",
+      "shouldResumeOnlyTheSameAutomaticallyPausedMedia",
+      "shouldIgnoreStaleReleaseAndRepeatedClaim",
+      "shouldRejectOldOwnerPauseReleaseAndEndedCallbacks",
+      "shouldReadTheCurrentNativeStateAndHandleEachEndOnce",
+      "shouldRestoreKnownSizeWhenTheControllerConnects",
+      "shouldTransferBindingBeforeNotifyingTheOldOwner",
+      "shouldRestoreBrowserTrackingAcrossUnbindAndRebind",
+      "shouldDeliverCreatedResultsImmediatelyWhenBackgroundPlaybackIsEnabled",
+      "shouldSuppressEndTransitionsWhileBrowserResolutionIsPending"
+    ],
+    "com.fongmi.android.tv.test.FolderFilterNavigationTest": [
+      "cancelledQueuedFilterKeepsTheCurrentFolder",
+      "filterRequestedFromCommitKeepsNestedCategoryAndBackStack",
+      "savedStateDefersFilterAndRefreshUntilResume",
+      "explicitlyEmptyChildFiltersDoNotInheritRootControls",
+      "viewRecreationRetainsNestedNavigationAndQueuedFilter",
+      "inheritedFiltersKeepIndependentSelectionsThroughBackAndViewRecreation"
+    ],
+    "com.fongmi.android.tv.model.SourceActionDialogTest": [
+      "shouldKeepOneLegacyWindowWhenItsConstructorQueriesWindowServiceTwice",
+      "shouldRetainTheOriginWhenAWorkerOutlivesItsPage",
+      "shouldAllowTheSameLegacyFormAfterTheLateCallbackBudgetExpires",
+      "shouldBindLegacyWindowsToConfigurationPageAndIgnoreRepeatedActions",
+      "shouldDiscardDelayedLegacyUiAfterReturningHome",
+      "shouldAllowAnotherLegacyFormAfterTheConfigurationOwnerCloses",
+      "shouldKeepPublicDialogOnItsPageAndRejectASecondWindow",
+      "shouldAllowAnUnrelatedLegacyActionToFinishItsCaller",
+      "shouldCloseVisibleLegacyWindowsWhenTheOwnerPauses",
+      "shouldPreserveSequentialLegacyDialogsFromOneAction"
+    ]
+  },
+  "artifacts": {
+    "app-leanback-arm64_v8a-preview.apk": {
+      "sha256": "6e5a15f59756165e880ee9cfc48e79a38e22a9e880c64a533bf5dcebb7f7f888",
+      "bytes": 117360977
+    },
+    "app-leanback-arm64_v8a-preview-androidTest.apk": {
+      "sha256": "bf5216d97f835cc790ffcc5fb8e119d55d4f7b06d670ccfacd85600a273260ae",
+      "bytes": 2242941
+    },
+    "app-mobile-arm64_v8a-debug.apk": {
+      "sha256": "aa10dbd21d41184f2e6737138d211f85ff28e99a6468e7e81541c2b9b3604cfa",
+      "bytes": 105901778
+    }
+  }
+}

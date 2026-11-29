@@ -36,14 +36,15 @@ import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
-import java.util.concurrent.Executors;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
+import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import javax.net.ssl.SSLException;
 import okhttp3.Call;
@@ -70,11 +71,7 @@ implements AutoCloseable {
     private static final int TEXT_TIMEOUT = 15000;
     private static final Set<String> METHODS = Set.of("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS");
     private static final Set<String> POST_TYPES = Set.of("json", "form", "form-data");
-    static final ScheduledExecutorService DEADLINES = Executors.newSingleThreadScheduledExecutor(runnable -> {
-        Thread thread = new Thread(runnable, "Spider WebSocket timeout");
-        thread.setDaemon(true);
-        return thread;
-    });
+    static final ScheduledExecutorService DEADLINES = deadlines();
     private final Cookies cookies;
     private final OkHttpClient client;
     private final Net parent;
@@ -88,6 +85,16 @@ implements AutoCloseable {
     private final Set<Net> children = new HashSet<>();
     private final NetCache cache;
     private boolean closed;
+
+    private static ScheduledExecutorService deadlines() {
+        ScheduledThreadPoolExecutor executor = new ScheduledThreadPoolExecutor(1, runnable -> {
+            Thread thread = new Thread(runnable, "Spider network deadline");
+            thread.setDaemon(true);
+            return thread;
+        });
+        executor.setRemoveOnCancelPolicy(true);
+        return executor;
+    }
 
     public Net() {
         this(null);
@@ -656,11 +663,7 @@ implements AutoCloseable {
         catch (Exception e) {
             return CompletableFuture.completedFuture(Result.failure(e));
         }
-        future.whenComplete((result, error) -> {
-            if (future.isCancelled()) {
-                call.cancel();
-            }
-        });
+        bindDeadline(call, options, future, () -> future.complete(Result.failure(new SocketTimeoutException())));
         CallTimeout.trackCurrent(future);
         call.enqueue(new Callback(){
 
@@ -715,9 +718,7 @@ implements AutoCloseable {
             return CompletableFutures.failedFuture(error);
         }
         CompletableFuture<StreamResult> future = new CompletableFuture<>();
-        future.whenComplete((result, error) -> {
-            if (future.isCancelled()) call.cancel();
-        });
+        bindDeadline(call, options, future, () -> future.completeExceptionally(new SocketTimeoutException()));
         CallTimeout.trackCurrent(future);
         call.enqueue(new Callback() {
             @Override
@@ -732,6 +733,25 @@ implements AutoCloseable {
             }
         });
         return future;
+    }
+
+    private void bindDeadline(Call call, NetOptions options, CompletableFuture<?> future, BooleanSupplier expire) {
+        int timeout = options.getCallTimeout();
+        ScheduledFuture<?> timer = timeout == 0 ? null : scheduleDeadline(call, timeout, expire);
+        future.whenComplete((result, error) -> {
+            if (timer != null) timer.cancel(false);
+            if (future.isCancelled()) call.cancel();
+        });
+    }
+
+    private ScheduledFuture<?> scheduleDeadline(Call call, int timeout, BooleanSupplier expire) {
+        // OkHttp starts an async call's timeout after the dispatcher queue. Bound that
+        // wait too, and retain the same absolute deadline while a stream body is read.
+        long end = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeout);
+        call.timeout().deadlineNanoTime(end);
+        return DEADLINES.schedule(() -> client.dispatcher().executorService().execute(() -> {
+            if (expire.getAsBoolean()) call.cancel();
+        }), Math.max(0, end - System.nanoTime()), TimeUnit.NANOSECONDS);
     }
 
     private void acceptStream(Call call, Response response, CompletableFuture<StreamResult> future) {

@@ -1,0 +1,10 @@
+{
+  "app/src/main/java/com/fongmi/android/tv/player/audio/AlwaveCapsules.kt": "7947971be71cb29e42cff2e09beea78081d6a4ae9546b396ab3fffdcc7ece769",
+  "app/src/leanback/java/com/fongmi/android/tv/ui/custom/PlaybackSpectrumView.kt": "46253eecd51d3315773fc2d7fa3732ce3f8e86eea83b522ff035c557917383f8",
+  "app/src/leanback/java/com/fongmi/android/tv/ui/custom/JetStreamVodControlView.kt": "abeda625821aae0e5e128673cf799a056c5d70ed8802001a97283ae5b61e06a5",
+  "app/src/test/java/com/fongmi/android/tv/player/audio/AlwaveCapsulesTest.kt": "f6b0e6d10ce3128d89bd476a3ccfe2cce479ac0fddf3d59832a33bea93655e92",
+  "app/src/test/resources/alwave/render-vectors.json": "76de82aee5ace3bb810dafde722b302620f219a4397cdda6e416b9a79398eafa",
+  "app/src/androidTest/java/com/fongmi/android/tv/player/mpv/AlwaveRenderingAndroidTest.kt": "56826f26ea38cddb33a04ace0ebdaf35c71978ed4207659384ba37705f145809",
+  "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvAudioSpectrum.kt": "f3111be5a288014240f087909696f7fbe24ec6a1357032aec84816198915d14a",
+  "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvSpectrumFilter.kt": "13f089a5d5837b2106dedf49d0dbab2786148f7015aa7f948ccbcb5b7befa098"
+}

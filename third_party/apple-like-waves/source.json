@@ -1,0 +1,50 @@
+{
+  "repository": "https://github.com/kmgcc/apple-like-waves",
+  "commit": "a9599c679a7e29429a1fcc556285d9e80b4f77a1",
+  "files": {
+    "LICENSE": {
+      "upstream": "LICENSE",
+      "sha256": "d15560dc08af180aabdde2d5c4c9ddd5c0c81409f03dfdd559ee0925bb4060d4"
+    },
+    "reference/spring.ts": {
+      "upstream": "web/packages/canvas/src/spring.ts",
+      "sha256": "a4f63906fa0ee081d6ded2bd6ec68522bf776e131db0f38fd4f426b767632d37"
+    },
+    "reference/geometry.ts": {
+      "upstream": "web/packages/canvas/src/geometry.ts",
+      "sha256": "a17fe959cb12df56fd2e880c0ea71a6421369f49e76bd4c0a9e1b30bd787df47"
+    },
+    "reference/renderer.ts": {
+      "upstream": "web/packages/canvas/src/renderer.ts",
+      "sha256": "dc561e7713e4b093847ed38a05962f73d516bda98a1c2292219e86b60cc7e5f1"
+    },
+    "reference/default-tuning.json": {
+      "upstream": "spec/default-tuning.json",
+      "sha256": "5e3fcc0dedb167029cb3640124276033576b2e88781d4f5174e99fdcf0d371d4"
+    },
+    "reference/analyzer.ts": {
+      "upstream": "web/packages/core/src/analyzer.ts",
+      "sha256": "b2d3e0edc62b49380b22234800a62415e4bd5b4e3beb72bf3e02229001409ca2"
+    },
+    "reference/fft.ts": {
+      "upstream": "web/packages/core/src/fft.ts",
+      "sha256": "57b3b5fafeae37fbe5c6e4f476c7ea84dc281aac74480b6e6b95290a2308bd90"
+    },
+    "reference/band-layout.ts": {
+      "upstream": "web/packages/core/src/band-layout.ts",
+      "sha256": "81c16d1f5ec48691c33767ae3b54f7d6703dec83ff0876854633e3c56428ea78"
+    },
+    "reference/spectrum-chain.ts": {
+      "upstream": "web/packages/core/src/spectrum-chain.ts",
+      "sha256": "73a55b1eb72b005da78164cc8fddbf83fc69e4e06b75da00da25d2f3dc2568b0"
+    },
+    "reference/ring-buffer.ts": {
+      "upstream": "web/packages/core/src/ring-buffer.ts",
+      "sha256": "d67f5ea67fc39cb3285694ef6ee5fe95924df7a5c7ad488174dcad57ffd5a6e7"
+    },
+    "reference/tuning.ts": {
+      "upstream": "web/packages/core/src/tuning.ts",
+      "sha256": "f4b8430bf9c7c4ab292c332af2bdee13b00b2f5129ec900021645bd747395c5e"
+    }
+  }
+}

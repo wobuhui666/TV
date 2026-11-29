@@ -1,0 +1,62 @@
+INSTRUMENTATION_STATUS: class=com.fongmi.android.tv.player.exo.ExoSpectrumAndroidTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=2
+INSTRUMENTATION_STATUS: stream=
+com.fongmi.android.tv.player.exo.ExoSpectrumAndroidTest:
+INSTRUMENTATION_STATUS: test=shouldFollowOutputPcmThroughMediaControllerAndReleaseWithControls
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.fongmi.android.tv.player.exo.ExoSpectrumAndroidTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=2
+INSTRUMENTATION_STATUS: stack=java.lang.AssertionError: Settings click turns spectrum off
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at com.fongmi.android.tv.player.exo.ExoSpectrumAndroidTest.await(ExoSpectrumAndroidTest.kt:229)
+	at com.fongmi.android.tv.player.exo.ExoSpectrumAndroidTest.disableSpectrumInSettings(ExoSpectrumAndroidTest.kt:262)
+	at com.fongmi.android.tv.player.exo.ExoSpectrumAndroidTest.shouldFollowOutputPcmThroughMediaControllerAndReleaseWithControls(ExoSpectrumAndroidTest.kt:54)
+
+INSTRUMENTATION_STATUS: stream=
+Error in shouldFollowOutputPcmThroughMediaControllerAndReleaseWithControls(com.fongmi.android.tv.player.exo.ExoSpectrumAndroidTest):
+java.lang.AssertionError: Settings click turns spectrum off
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at com.fongmi.android.tv.player.exo.ExoSpectrumAndroidTest.await(ExoSpectrumAndroidTest.kt:229)
+	at com.fongmi.android.tv.player.exo.ExoSpectrumAndroidTest.disableSpectrumInSettings(ExoSpectrumAndroidTest.kt:262)
+	at com.fongmi.android.tv.player.exo.ExoSpectrumAndroidTest.shouldFollowOutputPcmThroughMediaControllerAndReleaseWithControls(ExoSpectrumAndroidTest.kt:54)
+
+INSTRUMENTATION_STATUS: test=shouldFollowOutputPcmThroughMediaControllerAndReleaseWithControls
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_STATUS: class=com.fongmi.android.tv.player.mpv.MpvSpectrumAndroidTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=2
+INSTRUMENTATION_STATUS: stream=
+com.fongmi.android.tv.player.mpv.MpvSpectrumAndroidTest:
+INSTRUMENTATION_STATUS: test=shouldFollowRealBandsAndReleaseAnalysisWithControls
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=com.fongmi.android.tv.player.mpv.MpvSpectrumAndroidTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=2
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=shouldFollowRealBandsAndReleaseAnalysisWithControls
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_RESULT: stream=
+
+Time: 48.717
+There was 1 failure:
+1) shouldFollowOutputPcmThroughMediaControllerAndReleaseWithControls(com.fongmi.android.tv.player.exo.ExoSpectrumAndroidTest)
+java.lang.AssertionError: Settings click turns spectrum off
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at com.fongmi.android.tv.player.exo.ExoSpectrumAndroidTest.await(ExoSpectrumAndroidTest.kt:229)
+	at com.fongmi.android.tv.player.exo.ExoSpectrumAndroidTest.disableSpectrumInSettings(ExoSpectrumAndroidTest.kt:262)
+	at com.fongmi.android.tv.player.exo.ExoSpectrumAndroidTest.shouldFollowOutputPcmThroughMediaControllerAndReleaseWithControls(ExoSpectrumAndroidTest.kt:54)
+
+FAILURES!!!
+Tests run: 2,  Failures: 1
+
+
+INSTRUMENTATION_CODE: -1

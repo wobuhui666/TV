@@ -26,9 +26,12 @@ import androidx.media3.exoplayer.Renderer;
 import androidx.media3.exoplayer.RendererCapabilities;
 import androidx.media3.exoplayer.RenderersFactory;
 import androidx.media3.exoplayer.audio.AudioRendererEventListener;
+import androidx.media3.exoplayer.audio.AudioCapabilities;
+import androidx.media3.exoplayer.audio.AudioOutputProvider;
 import androidx.media3.exoplayer.audio.AudioSink;
 import androidx.media3.exoplayer.audio.AudioTrackAudioOutputProvider;
 import androidx.media3.exoplayer.audio.DefaultAudioSink;
+import androidx.media3.exoplayer.audio.ForwardingAudioSink;
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector;
 import androidx.media3.exoplayer.mediacodec.MediaCodecInfo;
 import androidx.media3.exoplayer.source.MediaSource;
@@ -123,10 +126,14 @@ public class ExoUtil {
     }
 
     static RenderersFactory buildPlaybackRenderersFactory(int audioDecode, int videoDecode) {
+        return buildPlaybackRenderersFactory(audioDecode, videoDecode, null);
+    }
+
+    static RenderersFactory buildPlaybackRenderersFactory(int audioDecode, int videoDecode, ExoAudioSpectrum spectrum) {
         boolean softwareAudio = audioDecode == PlayerEngine.SOFT;
         boolean softwareVideo = videoDecode == PlayerEngine.SOFT;
         return buildRenderersFactory(getRenderMode(softwareAudio || softwareVideo ? PlayerEngine.SOFT : PlayerEngine.HARD),
-                PlayerSetting.isAudioPrefer(), PlayerSetting.isVideoPrefer(), softwareAudio, softwareVideo);
+                PlayerSetting.isAudioPrefer(), PlayerSetting.isVideoPrefer(), softwareAudio, softwareVideo, spectrum);
     }
 
     private static @C.DecodeMode int getDecodeMode(int decode) {
@@ -134,14 +141,14 @@ public class ExoUtil {
     }
 
     static RenderersFactory buildRenderersFactory() {
-        return buildRenderersFactory(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER, PlayerSetting.isAudioPrefer(), PlayerSetting.isVideoPrefer(), false, false);
+        return buildRenderersFactory(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER, PlayerSetting.isAudioPrefer(), PlayerSetting.isVideoPrefer(), false, false, null);
     }
 
-    private static RenderersFactory buildRenderersFactory(int renderMode, boolean audioPrefer, boolean videoPrefer, boolean softwareAudio, boolean softwareVideo) {
+    private static RenderersFactory buildRenderersFactory(int renderMode, boolean audioPrefer, boolean videoPrefer, boolean softwareAudio, boolean softwareVideo, ExoAudioSpectrum spectrum) {
         DefaultRenderersFactory factory = new DefaultRenderersFactory(App.get()) {
             @Override
             protected AudioSink buildAudioSink(@NonNull Context context, boolean enableFloatOutput, boolean enableAudioOutputPlaybackParams) {
-                return ExoUtil.buildAudioSink(context, enableFloatOutput, enableAudioOutputPlaybackParams, softwareAudio);
+                return ExoUtil.buildAudioSink(context, enableFloatOutput, enableAudioOutputPlaybackParams, softwareAudio, spectrum);
             }
 
             @Override
@@ -254,7 +261,7 @@ public class ExoUtil {
         }
     }
 
-    private static AudioSink buildAudioSink(Context context, boolean enableFloatOutput, boolean enableAudioOutputPlaybackParams, boolean softwareOnly) {
+    static AudioSink buildAudioSink(Context context, boolean enableFloatOutput, boolean enableAudioOutputPlaybackParams, boolean softwareOnly, ExoAudioSpectrum spectrum) {
         boolean aiSubtitle = AiSubtitleSettings.isEnabled();
         boolean effects = com.fongmi.android.tv.setting.AudioEffectSetting.enabled();
         DefaultAudioSink.Builder builder = new DefaultAudioSink.Builder(context)
@@ -265,21 +272,36 @@ public class ExoUtil {
         if (aiSubtitle) processors.add(new PcmTapAudioProcessor(AiSubtitleRuntime.get().createPcmSink()));
         if (effects) processors.add(new com.fongmi.android.tv.player.audio.AudioEffectProcessor());
         if (!processors.isEmpty()) builder.setAudioProcessors(processors.toArray(new AudioProcessor[0]));
+        AudioOutputProvider output = null;
         if (aiSubtitle) {
             // Match the reference application's audio-lookahead design: playback starts normally,
             // while the renderer is allowed to fill several seconds of decoded PCM ahead of the
             // AudioTrack play head. ASR works on that future audio and late results are discarded.
             // A null-capabilities provider deliberately disables encoded passthrough for this
             // AI-enabled sink only. Otherwise E-AC3/JOC can bypass AudioProcessors completely.
-            builder.setAudioOutputProvider(new AiAudioOutputProvider(
+            output = new AiAudioOutputProvider(
                     new AudioTrackAudioOutputProvider.Builder(null)
                             .setAudioTrackBufferSizeProvider(new AiAudioTrackBufferSizeProvider())
                             .build(),
-                    AiSubtitleRuntime.get().createAudioClockSink()));
+                    AiSubtitleRuntime.get().createAudioClockSink());
         } else if (softwareOnly || effects || !PlayerSetting.isAudioPassThrough()) {
-            builder.setAudioOutputProvider(new AudioTrackAudioOutputProvider.Builder(null).build());
+            output = new AudioTrackAudioOutputProvider.Builder(null).build();
         }
-        return builder.build();
+        // Observe accepted PCM after processing. Keep the provider's passthrough/offload capabilities.
+        if (spectrum == null) {
+            if (output != null) builder.setAudioOutputProvider(output);
+            return builder.build();
+        }
+        AudioOutputProvider delegate = output != null ? output : new AudioTrackAudioOutputProvider.Builder(context).build();
+        AudioSink sink = builder.setAudioOutputProvider(new SpectrumAudioOutputProvider(delegate, spectrum)).build();
+        // DefaultAudioSink discovers this legacy capability only by instanceof. Keep the original
+        // provider's channel limits available to the platform and IAMF decoders after wrapping it.
+        if (!(delegate instanceof AudioTrackAudioOutputProvider trackOutput)) return sink;
+        return new ForwardingAudioSink(sink) {
+            @Override public AudioCapabilities getAudioCapabilities() {
+                return trackOutput.getAudioCapabilities();
+            }
+        };
     }
 
     private static MediaSource.Factory buildMediaSourceFactory() {

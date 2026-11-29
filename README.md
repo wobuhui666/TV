@@ -10,6 +10,10 @@
 
 [在线观看宣传片](https://customer-nkorbwmhxz04cbfd.cloudflarestream.com/b941aa27d5013806eb8fcab30cce4807/iframe) / [下载 MP4](https://customer-nkorbwmhxz04cbfd.cloudflarestream.com/b941aa27d5013806eb8fcab30cce4807/downloads/default.mp4) · 60 秒 · 1080p · 中文字幕与配乐
 
+**新版 Apple 风格宣传片**（64 秒 · 4K60，最新 Release 实机录制，逐帧真实画面、无插帧）：[下载 4K60](https://github.com/5q68fs6b86-netizen/TV-JetStream-Promo/releases/download/v2.1-apple/TV-JetStream-Promo-4K60.mp4) / [下载 1080p60](https://github.com/5q68fs6b86-netizen/TV-JetStream-Promo/releases/download/v2.1-apple/TV-JetStream-Promo-1080p60.mp4) · [发布页](https://github.com/5q68fs6b86-netizen/TV-JetStream-Promo/releases/tag/v2.1-apple)
+
+[![TV · JetStream 4K60 宣传片](docs/media/TV-promo-cover-4k60.jpg)](https://github.com/5q68fs6b86-netizen/TV-JetStream-Promo/releases/tag/v2.1-apple)
+
 宣传片由模拟器实录制作，使用演示片库展示界面，不提供影片资源或订阅服务。演示片段为 Sintel © Blender Foundation（CC BY 3.0）；完整[素材来源与署名](docs/media/CREDITS.md)。
 
 ## 功能亮点
@@ -23,7 +27,7 @@
 | 首页与推荐 | 来源首页、可选原生海报首页、豆瓣／TMDB 推荐、分类海报棚、继续观看、收藏片单和主视觉轮播控制。 |
 | 海报墙与筛选 | 首页栏目、片库和推荐结果页使用各自的分类／筛选维度；支持根目录筛选、分页、重试、目录导航和筛选状态恢复。 |
 | 搜索与选源 | 跨站搜索、无关结果过滤、严格片名匹配、结果分组、海报详情侧栏选源、智能匹配及按配置保存的来源优先级。 |
-| 追更日历 | TMDB、Trakt 和 Bangumi 排期与艺术标题；支持本地追剧、Trakt 追剧清单和 Bangumi 想看／在看同步。 |
+| 追更日历 | 跟随全局深浅色外观，展示 TMDB、Trakt 和 Bangumi 排期与艺术标题；支持本地追剧、Trakt 追剧清单和 Bangumi 想看／在看同步；Trakt 扫码官网授权、手机配置 Client ID，Bangumi 扫码粘贴令牌连接。 |
 | 媒体库详情 | Compose TV 沉浸背景、统一主题与字体、播放／季集／资源操作、回收卡片列表及稳定焦点恢复。 |
 | 双播放内核 | Exo / Media3 与 MPV；音视频／字幕轨道、清晰度、倍速、缩放、软硬解、章节、标题、选集与续播。 |
 | 播放规格胶囊 | TV 点播／直播开播时显示分辨率、编码、动态范围、声道和明确的年龄分级，配合短时展开／收起动效。 |
@@ -95,7 +99,7 @@
 
 ### 播放、字幕与音效
 
-两种内核共用选集、续播和播放控制。普通倍速可按影片记忆；长按临时加速结束后恢复按下前的速度，触摸取消、松键、切源和离开页面均会结束旧的快进／回退或加速操作。软硬解、音轨和内核重建保留相应播放状态，避免恢复后意外继续播放。
+两种内核共用选集、续播和播放控制。TV 点播、直播和投屏的底部工具栏直接显示当前倍速（如 `1.00×`），按确认键或点击即可循环切换。普通倍速可按影片记忆；长按临时加速结束后恢复按下前的速度，触摸取消、松键、切源和离开页面均会结束旧的快进／回退或加速操作。软硬解、音轨和内核重建保留相应播放状态，避免恢复后意外继续播放。
 
 | 能力 | 使用说明 |
 | --- | --- |
@@ -105,6 +109,7 @@
 | 本地字幕 | USB／本地可访问视频目录中的同名 SRT / SSA / ASS / VTT，以及 `片名.语言.srt` 等变体，会在后台做有界发现；轨道列表标明“本地字幕”，长文件名省略显示。局域网上传入口也接受 VTT。 |
 | STRM | 支持本地和 HTTP(S) STRM 指针，处理 BOM、空白及缺少文件名响应头的情况；非指针响应继续按原地址处理。 |
 | 音频效果 | 对白、夜间、音乐、自定义预设，五段 EQ、中置增强、响度归一化和限幅。Exo 处理 PCM；MPV 使用其滤镜链。开启音效可能需要退出编码直通。 |
+| 播放音浪 | TV 的 Exo／MPV 控制栏显示小尺寸纯白六胶囊音浪，移植 apple-like-waves 的形状与弹簧动效；使用真实音频数据，暂停或隐藏时停止分析，保留原有直通设置。可在「设置 → 播放 → 播放音浪」关闭，默认开启。支持范围见[播放内核说明](docs/player-core-sync.md#control-bar-spectrum)。 |
 | 弹幕控制 | 可选来源弹幕优先、自定义弹幕／Logvar API 和自动匹配；支持字号、透明度、描边／阴影、速度、时间偏移、密度、显示区域和弹幕类型设置。加载能力取决于来源或所配服务。 |
 | 画面与解码 | Exo 提供 MediaCodec／扩展解码和适用的失败恢复；MPV 可设置 GPU Next、Vulkan、HDR、Anime4K 和原生配置。HDR、杜比视界、AV3A、隧道播放及直通取决于内核、媒体和硬件支持。 |
 | 预缓存与下一集 | Exo 提前准备符合条件的已解析 HTTP(S) 下一集，最多预载约 10 秒并在切集时复用；同集寻址保留符合条件的已准备缓存。DRM、仍需解析和非 HTTP 来源排除，MPV 使用自己的当前流缓存。 |
@@ -147,7 +152,7 @@ Forward Widget 仅支持 [配置说明](docs/CONFIG.md) 所列的适配范围，
 
 ### DLNA、一起看与多设备同步
 
-**大屏伴侣网页**随应用内置，手机或电脑打开推送页二维码中的局域网地址即可使用。网页采用 Material 3 Expressive 的配色和形状，支持浅色、深色与跟随系统，默认简体中文，也可切换繁体或英文；搜索、推送、播放控制、方向键遥控、弹幕、配置和文件管理沿用当前设备的接口。文件支持上传、下载、重命名和移动，搜索／推送记录保存在当前浏览器，配置内容不加入记录。使用说明及界面截图见 [大屏伴侣网页](docs/web-companion.md)。
+**大屏伴侣网页**随应用内置，手机或电脑打开推送页二维码中的局域网地址即可使用。网页采用 Material 3 Expressive 的配色和形状，支持浅色、深色与跟随系统，默认简体中文，也可切换繁体或英文；搜索、推送、播放控制、方向键遥控、弹幕、配置和文件管理沿用当前设备的接口。文件支持上传、下载、重命名和移动，搜索／推送记录保存在当前浏览器，配置内容不加入记录。“设置 → 应用日志”支持实时查看、筛选、暂停显示、下载和分享，采集最长一小时。使用说明及界面截图见 [大屏伴侣网页](docs/web-companion.md)。
 
 | 能力 | 用途与前提 |
 | --- | --- |
@@ -306,6 +311,6 @@ TV 正式发布同时提供两种包名，按是否要与 FongMi/TV 同时安装
 
 感谢 [FongMi/TV](https://github.com/FongMi/TV)、[CatVod](https://github.com/CatVodTVOfficial/CatVodTVJarLoader) 以及相关开源项目的作者与贡献者。
 
-项目采用 [GNU GPL v3.0](LICENSE.md)。第三方组件保留各自许可证，详见 [libass 说明](third_party/libass/NOTICE.md)、[MPV 来源与重编说明](third_party/mpv/README.md)、[libarchive 字幕解包说明](third_party/libarchive/NOTICE.md)、[Chicory WASM 说明](third_party/chicory/NOTICE.md) 和[宣传素材署名](docs/media/CREDITS.md)。
+项目采用 [GNU GPL v3.0](LICENSE.md)。第三方组件保留各自许可证，详见 [libass 说明](third_party/libass/NOTICE.md)、[MPV 来源与重编说明](third_party/mpv/README.md)、[apple-like-waves 音浪](third_party/apple-like-waves/NOTICE.md)、[libarchive 字幕解包说明](third_party/libarchive/NOTICE.md)、[Chicory WASM 说明](third_party/chicory/NOTICE.md) 和[宣传素材署名](docs/media/CREDITS.md)。
 
 应用是播放与配置工具，不提供影视资源、订阅或第三方内容的使用权。请自行添加并合法使用有权访问的来源。

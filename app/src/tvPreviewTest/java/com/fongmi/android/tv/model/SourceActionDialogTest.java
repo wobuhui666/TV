@@ -56,7 +56,8 @@ public final class SourceActionDialogTest {
     private final AtomicInteger results = new AtomicInteger();
 
     @Before public void open() {
-        assertEquals("Isolated preview only", "com.fongmi.android.tv.preview", instrumentation.getTargetContext().getPackageName());
+        assertTrue("Isolated preview only", com.fongmi.android.tv.BuildConfig.DEBUG
+                && instrumentation.getTargetContext().getPackageName().endsWith(".preview"));
         Init.setActivity(App::activity);
         main(() -> fixture = HomePreviewFixtures.openCompact(instrumentation.getTargetContext()));
         home = (TvHomePreviewActivity) instrumentation.startActivitySync(new Intent(

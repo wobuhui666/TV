@@ -8,9 +8,81 @@ Media3 source: `release-1.11.0-fongmi`, `3c2cbe8ac742c2fe15eff52f03eeb3b1b648848
 
 - Proxy redirects retain the originating routing policy for CDN/IP hops, honor explicit target rules, drop stale proxy credentials and preserve no-redirect clients. Proxy authentication uses the route's policy. Adapted from the pinned public upstream; OkHttp and MockWebServer move together to 5.5.0.
 - Chaquopy receives the ABI actually selected from the packaged Python libraries.
-- Exo prepares one next episode in the last 45 seconds before the end/credit-skip boundary. Source lookup is cancellable and isolated from the active native extractor. Parsed, DRM and non-HTTP sources are excluded. Results expire after 60 seconds; failures have a 15-second retry cooldown. Media3 preloads up to 10 seconds with a 64 MiB target, yields while the current video buffers, and transfers the prepared source at handoff. Each item owns its request headers and embedded font set. Settings → Preload controls the feature.
+- Exo prepares one next episode in the last 45 seconds before the end/credit-skip boundary. Source lookup is cancellable and isolated from the active native extractor. Parsed, DRM and non-HTTP sources are excluded. Results expire after 60 seconds; failures have a 15-second retry cooldown. Media3 yields while the current video buffers and transfers the prepared source at handoff. Each item owns its request headers and embedded font set.
+- Settings → Preload on TV and mobile offers a next-episode switch (on by default), buffer capacity (16–256 MiB in 16 MiB steps, default 64 MiB), and duration (5–120 seconds in 5-second steps, default 10 seconds). These limits apply to the next episode's in-memory buffer independently of current-video pre-cache settings. The duration is a target, bounded by capacity, available resources and source length. Changing either limit restarts any pending next-episode buffer without rebuilding the foreground player. The 45-second preparation window is unchanged.
 - Exo renders original ASS styles/animation with real libass, including Matroska font attachments and external ASS files. Primary and secondary text streams are independently selected; turning off the primary leaves the secondary active. Advanced subtitle settings offer native Material controls and SAF font import. MPV uses its native secondary-sid, style and font controls. Existing primary track preferences, subtitle offsets and AI overlays remain in place.
 - Audio track settings expose off/dialogue/night/music/custom profiles, five EQ bands, multichannel center gain, loudness normalization and a limiter. Exo processes PCM after the AI tap; enabling effects disables encoded passthrough for that sink, and disabling restores the configured behavior. MPV applies a named lavfi filter chain, preserving other filters and its previous passthrough setting. Settings changes preserve pause and position.
+
+<a id="mpv-control-bar-spectrum"></a>
+
+## Control-bar spectrum
+
+The TV Exo and MPV controls show six pure-white capsules beside the title, using the
+geometry and spring equations ported from [apple-like-waves](https://github.com/kmgcc/apple-like-waves)
+at `a9599c679a7e29429a1fcc556285d9e80b4f77a1`. Capsule width/spacing are 4/3 logical units;
+height reaches 90% of the 36-unit reference height and width expands by up to 14.5%. Playback
+uses duration/damping 0.325/0.83, pause collapse 0.60/1.0, matching upstream.
+The 44 × 36 reference shape scales uniformly into a 28 × 24 dp view with an 8 dp
+gap before the title. It uses display frame callbacks, with upstream's 1/30 s delta
+clamp and 120 Hz physics substeps. Cover artwork mode is not enabled.
+Settings → Playback → Playback spectrum turns the feature on or off (default on).
+The saved setting applies to Exo and MPV in VOD, live and cast controls. Turning
+it off removes the capsules and title gap and stops analysis without restarting
+playback; turning it on resumes while the controls are visible.
+
+Source, license and reference fixture provenance: [apple-like-waves](../third_party/apple-like-waves/NOTICE.md).
+
+The local engine supplies the spectrum separately from the `MediaController`
+used for transport controls. Each player generation owns its source; rebinding
+releases the previous source. Analysis runs only while playback and the visible
+control view are active. It requires no microphone or recording permission.
+
+Exo observes PCM bytes accepted by the existing `AudioOutput`, after audio
+processing. Buffer contents, positions and output configuration are preserved.
+A bounded mono ring keeps the output buffer plus one second of history (at most
+12 seconds, about 2.2 MiB at 48 kHz). A background worker analyses a 2048-sample
+Hann FFT at most 20 times per second, using the pinned upstream band calibration
+and attack response. Windows end at the AudioTrack playout position, including
+when AI subtitles queue future PCM. When controls are first shown, analysis
+waits for newly captured PCM to reach that position; a large AI lookahead buffer
+can delay its first response. The FFT never runs on the audio or UI thread, and
+audio writes skip capture rather than wait for the ring reader.
+
+Exo accepts 8/16/24/32-bit integer and 32-bit float PCM, 1–8 channels, at
+8–192 kHz. Encoded passthrough, offload, tunneling and unsupported configurations
+remain untouched and yield idle capsules. Enabling the visualization never
+forces PCM decoding or disables those output modes. Hiding the view releases
+its history and scheduled work; the worker thread exits after its idle timeout.
+Seeking or replacing the output clears old analysis. This applies to TV VOD,
+cast and live controls; mobile has no spectrum view.
+
+MPV's existing FFmpeg runtime splits a mono analysis branch into six band-pass
+filters, exports RMS metadata through `af-metadata/tv-spectrum`, and routes the
+original channels back to the output. No PCM is copied across JNI. The worker
+reads metadata at most 20 times per second; only the small capsule view redraws
+at the display refresh rate. Pausing, hiding the controls, stopping the
+activity or releasing the player removes this named filter and stops polling.
+Other user filters are retained.
+
+MPV analysis is disabled whenever `audio-spdif` is configured, the output is encoded,
+the channel layout is unknown, a custom audio filter is present, or the native
+filter is unavailable. The app's built-in audio effects remain compatible. It does not
+change passthrough preferences. Supported inputs include mono, stereo and common
+surround layouts up to 7.1, at 8–192 kHz. The analysis branch mixes channels to
+mono; opposing channel phases can cancel. Filter metadata describes decoded
+audio, so output buffering and device latency can make the display lead the
+audible signal. X20 tests measured a 585–594 ms lead relative to the player clock.
+This is a playback visualization, not a sample-synchronized meter. Build, sample
+and device evidence is in the [spectrum verification report](testing/reports/2026-11-29-mpv-spectrum/README.md).
+
+Identical band inputs and frame times reproduce the upstream geometry and motion
+within floating-point tolerance. Exo ports the upstream PCM analyzer; MPV uses
+six band RMS measurements. Their
+frequency boundaries and audio timing differ, so the same song can move
+differently across engines. Both mix channels to mono, allowing phase cancellation.
+The worker cadence and output processing also affect the animated targets.
+Android and browser antialiasing may also differ. Full pixel or end-to-end identity
+is not claimed.
 
 ## Native runtime and bounds
 

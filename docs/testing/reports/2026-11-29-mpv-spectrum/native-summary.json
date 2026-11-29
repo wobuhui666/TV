@@ -1,0 +1,100 @@
+{
+  "device": "X20",
+  "api": 29,
+  "abi": "arm64-v8a",
+  "audioOutput": "null (no speaker path)",
+  "nativeSha256": "b1f2061e4868731236d407fdb7ac494a472d937fa9ce909f982cec82f9b96802",
+  "filterAddSuccess": true,
+  "filterRemoveSuccess": true,
+  "outputFormat": "s16",
+  "detectedBands": [
+    {
+      "band": 1,
+      "firstPlaybackTimeSeconds": 0.033,
+      "sampleLevelsDb": [
+        -9.309868,
+        -15.98849,
+        -24.287476,
+        -32.286974,
+        -40.199289,
+        -47.462752
+      ]
+    },
+    {
+      "band": 2,
+      "firstPlaybackTimeSeconds": 0.669,
+      "sampleLevelsDb": [
+        -16.003445,
+        -9.229329,
+        -15.976967,
+        -24.320379,
+        -32.303599,
+        -39.580232
+      ]
+    },
+    {
+      "band": 3,
+      "firstPlaybackTimeSeconds": 1.607,
+      "sampleLevelsDb": [
+        -24.332484,
+        -15.974943,
+        -9.243462,
+        -15.977971,
+        -24.270604,
+        -31.605397
+      ]
+    },
+    {
+      "band": 4,
+      "firstPlaybackTimeSeconds": 2.544,
+      "sampleLevelsDb": [
+        -32.38954,
+        -24.354273,
+        -15.993756,
+        -9.239207,
+        -15.965364,
+        -23.6216
+      ]
+    },
+    {
+      "band": 5,
+      "firstPlaybackTimeSeconds": 3.588,
+      "sampleLevelsDb": [
+        -40.534928,
+        -32.563223,
+        -24.525177,
+        -16.141559,
+        -9.239681,
+        -15.463278
+      ]
+    },
+    {
+      "band": 6,
+      "firstPlaybackTimeSeconds": 4.629,
+      "sampleLevelsDb": [
+        -49.359833,
+        -41.398149,
+        -33.421459,
+        -25.352607,
+        -16.697799,
+        -9.236624
+      ]
+    }
+  ],
+  "silencePlaybackTimesSeconds": [
+    5.625,
+    5.728,
+    5.831,
+    5.885,
+    5.989,
+    6.042,
+    6.192,
+    6.302,
+    6.405,
+    6.508
+  ],
+  "limitations": [
+    "Native probe uses null audio output, not AudioTrack; underruns observed and audio/video performance is not established.",
+    "Metadata leads the output playback clock."
+  ]
+}

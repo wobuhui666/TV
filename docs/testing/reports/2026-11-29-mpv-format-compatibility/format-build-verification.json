@@ -1,0 +1,44 @@
+{
+  "run": 46230973943,
+  "source": "88ec05d4f84931894e394819087a468cc0f11fcd",
+  "apks": [
+    {
+      "file": "mpv-format-device-tests/outputs/apk/androidTest/leanbackArm64_v8a/debug/app-leanback-arm64_v8a-debug-androidTest.apk",
+      "abi": "arm64-v8a",
+      "size": 1359463,
+      "sha256": "f33e4d8451f5f1774e4d646559b7190f3b0fee00376e3ae369fb30220b81227b",
+      "package": "package: name='com.wobuhui666.android.tv.mpv134verify.test' versionCode='' versionName='' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'"
+    },
+    {
+      "file": "mpv-format-device-tests/outputs/apk/androidTest/leanbackArmeabi_v7a/debug/app-leanback-armeabi_v7a-debug-androidTest.apk",
+      "abi": "armeabi-v7a",
+      "size": 1359519,
+      "sha256": "b8763a71ca4dcf8005573d4cfc73da7a710ca4cec1bef39a89eb262e6ed18e44",
+      "package": "package: name='com.wobuhui666.android.tv.mpv134verify.test' versionCode='' versionName='' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'"
+    },
+    {
+      "file": "mpv-format-device-tests/outputs/apk/leanbackArm64_v8a/debug/app-leanback-arm64_v8a-debug.apk",
+      "abi": "arm64-v8a",
+      "size": 117272256,
+      "sha256": "f4426299c72c7410caa08d2ff137ce6405a4368955d2738080419abc2b0f4d9e",
+      "package": "package: name='com.wobuhui666.android.tv.mpv134verify' versionCode='587' versionName='5.8.7' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'"
+    },
+    {
+      "file": "mpv-format-device-tests/outputs/apk/leanbackArmeabi_v7a/debug/app-leanback-armeabi_v7a-debug.apk",
+      "abi": "armeabi-v7a",
+      "size": 112646464,
+      "sha256": "51b93fbdd027357e1ffd81d890f7a7e676d989f0cdc84fd3dd3c5a7420998caf",
+      "package": "package: name='com.wobuhui666.android.tv.mpv134verify' versionCode='587' versionName='5.8.7' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'"
+    }
+  ],
+  "tests": {
+    "tests": 52,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "signaturesVerified": true,
+  "nativeBytesMatchVerifiedBundle": true,
+  "deviceFixtureArchiveSha256": "38c1a600cefa4a4aa46e87041ad6fc4c5321e8252116e35d44c3e775320f6745",
+  "fixtureMediaMatchBaseline": true
+}

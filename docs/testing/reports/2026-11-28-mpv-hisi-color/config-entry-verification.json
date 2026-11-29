@@ -1,0 +1,48 @@
+{
+  "dateUtc": "2026-11-28",
+  "testedSourceCommit": "ed0b9460fe9155c5e646239db6d408fe291cdfc0",
+  "workflowRun": "46164248943",
+  "versionName": "5.8.7-mpv134.4",
+  "applicationId": "com.wobuhui666.android.tv.mpv134",
+  "device": {
+    "model": "X20",
+    "platform": "ums512",
+    "sdk": 29
+  },
+  "apkSha256": {
+    "arm64-v8a": "c7313cff74605b2cded8c75e4ea526dc1296683729b99e8751e3a21dc4c69a2e",
+    "armeabi-v7a": "001357a5e38abaa0ac253e74f95d5f4a86493ee1cd331ee2332ed4f6da089036"
+  },
+  "checks": [
+    {
+      "abi": "arm64-v8a",
+      "initialState": "fresh install, empty config",
+      "remoteCenterOpensDialog": true,
+      "enterOpensDialog": true,
+      "touchOpensDialog": true,
+      "webSettingFillsDialog": true,
+      "remoteConfirmLoadsFixture": true
+    },
+    {
+      "abi": "armeabi-v7a",
+      "initialState": "in-place ABI switch, existing test config retained",
+      "remoteCenterOpensDialog": true,
+      "remoteLongPressOpensEditDialog": true,
+      "webSettingFillsDialog": true,
+      "remoteConfirmLoadsFixture": true
+    }
+  ],
+  "fixture": {
+    "configSha256": "a50054c9384e0d3617b38022a13ae5504c6e6033e0cb10672cb5908fe6ad7f1a",
+    "responseSha256": "82d1b970fea196a45b82cc91054db1bcd81ff339f98548c2aa746051ecb00d0b",
+    "siteCount": 1,
+    "externalContent": false
+  },
+  "limits": [
+    "Different device, no V55i or its physical remote verified.",
+    "ARMv7 tested after signed in-place ABI switch, not a separate data-clear run.",
+    "Only local fixture config loading, not reporter source, playback or stuttering.",
+    "Web settings fills the visible ConfigDialog; it is not a bypass when the dialog cannot open."
+  ],
+  "v55iFailureReproduced": false
+}

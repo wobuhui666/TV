@@ -168,7 +168,13 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
         PlaybackAction.setPlaybackMode(player(), mBinding.control.action.player, mBinding.control.action.decode);
         PlaybackAction.setSpeedText(player(), mBinding.control.action.speed);
         syncJetStreamControl();
-        checkLive();
+        if (isRestoringPlayback() && mViewModel.live().getValue() != null) {
+            mPlaybackKey = player().getKey();
+            mBinding.control.action.home.setText(LiveConfig.isOnly() ? getString(R.string.live_refresh) : getHome().getName());
+            setGroup(mViewModel.live().getValue());
+            setWidth(mViewModel.live().getValue());
+            discardRestoredPlaybackResults();
+        } else checkLive();
     }
 
     @Override
@@ -320,6 +326,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
         mViewModel.xml().observe(this, this::setEpg);
         observeForever(mViewModel.epg(), mObserveEpg);
         mViewModel.live().observe(this, live -> {
+            if (!isPlaybackReady() || !isBindingOwner()) return;
             mViewModel.parseXml(live);
             setGroup(live);
             setWidth(live);
@@ -364,7 +371,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
         List<Group> items = new ArrayList<>();
         for (Group group : live.getGroups()) (group.isHidden() ? mHides : items).add(group);
         mGroupAdapter.addAll(items);
-        setPosition(LiveConfig.get().findKeepPosition(items));
+        if (!isRestoringPlayback() || !mLive.restorePlayback()) setPosition(LiveConfig.get().findKeepPosition(items));
     }
 
     private void setWidth(Live live) {
@@ -1225,6 +1232,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
         boolean owner = service() != null && isOwner();
         boolean playing = owner && player().isPlaying();
         mBinding.control.jetstream.setPlayer(controller());
+        mBinding.control.jetstream.setSpectrumSource(owner ? player().getSpectrumSource() : null);
         mBinding.control.jetstream.setTimeshiftEnabled(isTimeshiftPlayback());
         mBinding.control.jetstream.setMediaTitle(getJetStreamTitle(), getJetStreamSecondaryText(), getJetStreamTertiaryText());
         mBinding.control.jetstream.setPlaybackState(playing, false);
@@ -1232,7 +1240,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
         mBinding.control.jetstream.setTopInfoSubtitleVisible(true);
         mBinding.control.jetstream.setCommandGroup(JetStreamVodControlView.GROUP_PLAYLIST, R.drawable.msr_live_tv, getString(R.string.setting_live), true, "home", "line", "config");
         mBinding.control.jetstream.setCommandGroup(JetStreamVodControlView.GROUP_CAPTIONS, R.drawable.msr_closed_caption, getString(R.string.play_subtitle), true, "subtitle", "text", "audio", "video");
-        mBinding.control.jetstream.setCommandGroup(JetStreamVodControlView.GROUP_SETTINGS, R.drawable.msr_settings, getString(R.string.setting_section_playback), true, "speed", "scale", "player", "decode", "invert", "across", "change");
+        mBinding.control.jetstream.setCommandGroup(JetStreamVodControlView.GROUP_SETTINGS, R.drawable.msr_settings, getString(R.string.setting_section_playback), true, "scale", "player", "decode", "invert", "across", "change");
         syncJetStreamCommands();
         updateActionFocusBoundary(mBinding.control.action.getRoot());
     }
@@ -1474,7 +1482,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
         cancelPendingSeek();
         if (mSpecs != null) mSpecs.dismiss();
         mClock.release();
-        Source.get().exit();
+        if (!isChangingConfigurations() && isBindingOwner()) Source.get().exit();
         App.removeCallbacks(mR0, mR1, mR2, mR3, mR4, mSeekRunnable);
         super.onDestroy();
     }

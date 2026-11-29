@@ -21,6 +21,7 @@ import androidx.core.content.ContextCompat;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.Lifecycle;
 import androidx.lifecycle.Observer;
+import androidx.lifecycle.ViewModelProvider;
 import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.MediaMetadata;
@@ -28,7 +29,6 @@ import androidx.media3.common.Player;
 import androidx.media3.common.VideoSize;
 import androidx.media3.exoplayer.drm.FrameworkMediaDrm;
 import androidx.media3.session.MediaController;
-import androidx.media3.session.SessionToken;
 import androidx.media3.ui.CaptionStyleCompat;
 import androidx.media3.ui.PlayerSeekView;
 import androidx.media3.ui.PlayerView;
@@ -44,6 +44,7 @@ import com.fongmi.android.tv.player.LiveDanmaku;
 import com.fongmi.android.tv.player.media.PlaySpec;
 import com.fongmi.android.tv.player.util.PlayerHelper;
 import com.fongmi.android.tv.service.PlaybackService;
+import com.fongmi.android.tv.service.PlaybackServiceConnection;
 import com.fongmi.android.tv.setting.DanmakuSetting;
 import com.fongmi.android.tv.setting.PlayerSetting;
 import com.fongmi.android.tv.ui.base.BaseActivity;
@@ -66,6 +67,8 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
     private ListenableFuture<MediaController> mControllerFuture;
     private MediaController mController;
     private PlaybackService mService;
+    private PlaybackServiceConnection serviceConnection;
+    private boolean restoringPlayback;
     private TextView seekPreview;
     private View returnLive;
     private boolean audioOnly;
@@ -73,7 +76,6 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
     private boolean redirect;
     private boolean debugViewVisible;
     private long localPlaybackRequest = -1;
-    private boolean bound;
     private boolean stop;
     private boolean lock;
     private boolean serviceInitialized;
@@ -265,6 +267,17 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
     protected void onServiceConnected() {
     }
 
+    protected boolean isRestoringPlayback() {
+        return restoringPlayback && isOwner() && mService.canApplyLocalPlaybackRequest(localPlaybackRequest);
+    }
+
+    protected void discardRestoredPlaybackResults() {
+        for (PlaybackObserver<?> observer : playbackObservers) {
+            observer.pending = false;
+            observer.value = null;
+        }
+    }
+
     protected void onPrepare() {
     }
 
@@ -360,15 +373,14 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
     }
 
     private void bindPlaybackService() {
-        startService(new Intent(this, PlaybackService.class));
-        bindService(new Intent(this, PlaybackService.class).setAction(PlaybackService.LOCAL_BIND_ACTION), this, BIND_AUTO_CREATE);
-        buildControllerAsync();
-        bound = true;
+        serviceConnection = new ViewModelProvider(this).get(PlaybackServiceConnection.class);
+        localPlaybackRequest = serviceConnection.takePlaybackRequest(getPlaybackKey());
+        restoringPlayback = localPlaybackRequest >= 0;
+        serviceConnection.attach(this);
     }
 
     private void buildControllerAsync() {
-        SessionToken token = new SessionToken(this, new ComponentName(this, PlaybackService.class));
-        ListenableFuture<MediaController> future = new MediaController.Builder(this, token).setListener(this).buildAsync();
+        ListenableFuture<MediaController> future = new MediaController.Builder(this, mService.getSessionToken()).setListener(this).buildAsync();
         mControllerFuture = future;
         future.addListener(() -> onControllerConnected(future), ContextCompat.getMainExecutor(this));
     }
@@ -517,6 +529,8 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
         if (!serviceInitialized) {
             serviceInitialized = true;
             onServiceConnected();
+            updateNavigationKey();
+            restoringPlayback = false;
         } else if (shouldReclaim() && !reclaimRequested) {
             reclaimRequested = true;
             beginPlaybackRequest();
@@ -646,7 +660,10 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
         mService.removePlayerCallback(mPlayerCallback);
         if (!isBindingOwner()) return;
         mService.setNavigationCallback(null, null);
-        if (mService.hasMediaClient() || mService.hasPlayerCallback()) {
+        if (isChangingConfigurations()) {
+            if (owner && serviceConnection != null) serviceConnection.retainPlayback(getPlaybackKey(), localPlaybackRequest);
+            mService.resetSessionActivity();
+        } else if (mService.hasMediaClient() || mService.hasPlayerCallback()) {
             if (owner && !mService.isMediaResolutionPending()) mService.suspend();
             mService.resetSessionActivity();
         } else if (owner) {
@@ -669,13 +686,12 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
     }
 
     private void releaseBinding() {
-        if (!bound) return;
-        bound = false;
         if (mService != null) {
             mService.removePlayerCallback(mPlayerCallback);
             mService.releaseBinding(bindingCallback);
         }
-        unbindService(this);
+        if (serviceConnection != null) serviceConnection.detach(this);
+        serviceConnection = null;
         mService = null;
     }
 
@@ -817,6 +833,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
     public void onServiceConnected(ComponentName name, IBinder binder) {
         mService = ((PlaybackService.LocalBinder) binder).getService();
         mService.addPlayerCallback(mPlayerCallback);
+        if (mControllerFuture == null) buildControllerAsync();
         activateService();
     }
 
@@ -828,7 +845,6 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
         reclaimRequested = false;
         pendingResume = null;
         releaseController();
-        if (bound && !isFinishing() && !isDestroyed()) buildControllerAsync();
     }
 
     @Override

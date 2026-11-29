@@ -43,6 +43,7 @@ public class Action implements Process {
     public Response doResponse(IHTTPSession session, String url, Map<String, String> files) {
         Map<String, String> params = session.getParms();
         String param = params.get("do");
+        if ("refresh".equals(param)) return onRefresh(params);
         if (!TextUtils.isEmpty(param)) doJob(param, params);
         return Nano.ok();
     }
@@ -55,7 +56,6 @@ public class Action implements Process {
             case "sync" -> onSync(params);
             case "search" -> onSearch(params);
             case "setting" -> onSetting(params);
-            case "refresh" -> onRefresh(params);
             case "control" -> onControl(params);
             case "danmaku" -> onDanmaku(params);
         }
@@ -88,12 +88,16 @@ public class Action implements Process {
         ServerEvent.setting(text, name);
     }
 
-    private void onRefresh(Map<String, String> params) {
+    private Response onRefresh(Map<String, String> params) {
         String type = params.get("type");
         String path = params.get("path");
         String json = params.get("json");
-        if (TextUtils.isEmpty(type)) return;
+        if (TextUtils.isEmpty(type)) return Nano.ok();
         switch (type) {
+            case "home" -> {
+                RefreshEvent.homeContent(params.get("siteKey"));
+                return Nano.ok("home");
+            }
             case "live" -> RefreshEvent.live();
             case "detail" -> RefreshEvent.detail();
             case "player" -> RefreshEvent.player();
@@ -102,6 +106,7 @@ public class Action implements Process {
             case "subtitle" -> RefreshEvent.subtitle(path);
             case "vod" -> RefreshEvent.vod(Vod.objectFrom(json));
         }
+        return Nano.ok();
     }
 
     private void onControl(Map<String, String> params) {

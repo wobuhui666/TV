@@ -277,7 +277,10 @@ public class TypeFragment extends BaseFragment implements CustomScroller.Callbac
     public void onItemClick(Vod item) {
         if (!isInteractive() || mViewModel == null || item == null) return;
         if (item.isAction()) {
-            mViewModel.action(requireActivity(), getViewLifecycleOwner(), getKey(), item.getAction(), this::isInteractive);
+            String key = getKey();
+            Site site = getSite();
+            new ViewModelProvider(requireActivity()).get(SiteViewModel.class)
+                    .action(requireActivity(), requireActivity(), key, item.getAction(), () -> VodConfig.get().getSite(key) == site);
         } else if (item.isFolder()) {
             FolderFragment parent = getParent();
             if (parent != null) parent.openFolder(item.getId(), mExtends);

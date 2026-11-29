@@ -7,8 +7,10 @@ import androidx.media3.common.MediaItem;
 import androidx.media3.common.MediaMetadata;
 import androidx.media3.common.Player;
 import androidx.media3.common.PlaybackException;
+import androidx.media3.exoplayer.analytics.PlayerId;
 import androidx.media3.exoplayer.source.MediaSource;
 import androidx.media3.exoplayer.source.preload.DefaultPreloadManager;
+import androidx.media3.exoplayer.source.preload.TargetPreloadStatusControl;
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import com.fongmi.android.tv.player.media.MediaItemFactory;
@@ -17,6 +19,7 @@ import com.fongmi.android.tv.player.subtitle.AdvancedSubtitleController;
 import com.fongmi.android.tv.setting.PreloadSetting;
 import com.fongmi.android.tv.test.CorePlaybackActivity;
 import com.fongmi.android.tv.test.CoreFixtureServer;
+import com.github.catvod.utils.Prefers;
 import org.junit.AfterClass;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -38,15 +41,20 @@ public class NextMediaPreloadTest {
     @Test public void reusesPreparedSourceAcrossSameEpisodeSeekWithIsolatedHeadersAndCancelsOnStopOrDisable() {
         String packageName = instrumentation.getTargetContext().getPackageName();
         assertTrue("Disposable validation package only", packageName.equals("com.fongmi.android.tv.preview")
-                || packageName.equals("com.fongmi.android.tv.sourceprobe"));
+                || packageName.equals("com.fongmi.android.tv.sourceprobe")
+                || packageName.equals("com.fongmi.android.tv.spectrum"));
         CoreFixtureServer.ensureStarted();
         activity = (CorePlaybackActivity) instrumentation.startActivitySync(new Intent(instrumentation.getTargetContext(), CorePlaybackActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         String base = CoreFixtureServer.baseUrl();
         MediaItem first = item(base, "base.mp4"), second = item(base, "styled.mkv");
-        boolean originalNextEpisode = PreloadSetting.isNextEpisode();
+        Object originalNextEpisode = Prefers.getPrefers().getAll().get("preload_next");
+        Object originalSize = Prefers.getPrefers().getAll().get("preload_next_size");
+        Object originalTime = Prefers.getPrefers().getAll().get("preload_next_time");
         try {
             main(() -> {
                 PreloadSetting.putNextEpisode(true);
+                PreloadSetting.putNextEpisodeSizeMb(32);
+                PreloadSetting.putNextEpisodeTimeSeconds(5);
                 subtitles = new AdvancedSubtitleController();
                 coordinator = new PreloadCoordinator();
                 next = new NextMediaPreload(1, 1, new Player.Listener() {
@@ -81,6 +89,18 @@ public class NextMediaPreloadTest {
             AtomicReference<MediaSource> ready = new AtomicReference<>();
             main(() -> {
                 ready.set(preparedSource(second));
+                assertPreloadLimits(ready.get(), 32, 5);
+                PreloadSetting.putNextEpisodeSizeMb(96);
+                PreloadSetting.putNextEpisodeTimeSeconds(15);
+            });
+            await(() -> (boolean) field(next, "completed") && preparedSource(second) != ready.get(),
+                    "changed limits rebuild the pending buffer on the existing player");
+            main(() -> {
+                ready.set(preparedSource(second));
+                assertPreloadLimits(ready.get(), 96, 15);
+                assertTrue("Settings changes retain the current episode", NextMediaPreload.sameMedia(first, next.player.getCurrentMediaItem()));
+                assertEquals(Player.STATE_READY, next.player.getPlaybackState());
+                assertFalse("Changing next-episode limits preserves pause", next.player.getPlayWhenReady());
                 assertNotNull("The completed preload exposes its prepared MediaSource", ready.get());
                 next.player.seekTo(5000);
             });
@@ -122,7 +142,10 @@ public class NextMediaPreloadTest {
                 if (coordinator != null) coordinator.detach();
                 if (next != null) { next.release(); next.player.release(); }
                 if (subtitles != null) subtitles.release();
-                activity.finish(); PreloadSetting.putNextEpisode(originalNextEpisode);
+                activity.finish();
+                if (originalNextEpisode == null) Prefers.remove("preload_next"); else Prefers.put("preload_next", originalNextEpisode);
+                if (originalSize == null) Prefers.remove("preload_next_size"); else Prefers.put("preload_next_size", originalSize);
+                if (originalTime == null) Prefers.remove("preload_next_time"); else Prefers.put("preload_next_time", originalTime);
             });
         }
     }
@@ -135,12 +158,26 @@ public class NextMediaPreloadTest {
     private MediaSource preparedSource(MediaItem item) {
         return ((DefaultPreloadManager) field(next, "manager")).getMediaSource(item);
     }
+    @SuppressWarnings("unchecked")
+    private void assertPreloadLimits(MediaSource source, int sizeMb, int seconds) {
+        assertNotNull(source);
+        Map<?, ?> loadingStates = (Map<?, ?>) field(field(source, "loadControl"), "loadingStates");
+        assertEquals("The real preload allocator uses the selected capacity", sizeMb * 1024 * 1024,
+                field(loadingStates.get(PlayerId.PRELOAD), "targetBufferBytes"));
+        TargetPreloadStatusControl<Integer, DefaultPreloadManager.PreloadStatus> control =
+                (TargetPreloadStatusControl<Integer, DefaultPreloadManager.PreloadStatus>) field(field(next, "manager"), "targetPreloadStatusControl");
+        assertEquals("The manager requests the selected duration", seconds * 1000L, control.getTargetPreloadStatus(0).durationMs);
+    }
     private static Object field(Object owner, String name) {
-        try {
-            Field field = owner.getClass().getDeclaredField(name);
-            field.setAccessible(true);
-            return field.get(owner);
-        } catch (ReflectiveOperationException error) { throw new AssertionError(error); }
+        for (Class<?> type = owner.getClass(); type != null; type = type.getSuperclass()) {
+            try {
+                Field field = type.getDeclaredField(name);
+                field.setAccessible(true);
+                return field.get(owner);
+            } catch (NoSuchFieldException ignored) {
+            } catch (IllegalAccessException error) { throw new AssertionError(error); }
+        }
+        throw new AssertionError("Missing field: " + name);
     }
     private void awaitBudget() {
         await(() -> {

@@ -4,6 +4,7 @@ set -euo pipefail
 out=artifacts/library-detail-handoff
 class=com.fongmi.android.tv.playback.vod.LibraryDetailHandoffAndroidTest
 mkdir -p "$out/unit-tests"
+adb shell settings put secure immersive_mode_confirmations confirmed
 
 python3 - "$out" <<'PY'
 import json, os, pathlib, shutil, subprocess, sys, xml.etree.ElementTree as ET
@@ -91,3 +92,7 @@ print(json.dumps(result, indent=2))
 if not passed:
     raise SystemExit('Require all three library detail handoff Android tests, no failures or skips')
 PY
+
+UPSTREAM_NATIVE_UI_EVIDENCE=false bash .github/scripts/verify-upstream-features.sh \
+    'com.fongmi.android.tv.test.PosterSourceSearchIntegrationTest,com.fongmi.android.tv.ui.home.PosterKeepShelfIntegrationTest' \
+    "$out/x20-source-and-cards" '5,7'

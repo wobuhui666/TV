@@ -60,6 +60,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fongmi.android.tv.R
+import com.fongmi.android.tv.setting.PlayerSetting
 import com.fongmi.android.tv.setting.Setting
 import com.fongmi.android.tv.setting.ThemeMode
 import com.fongmi.android.tv.ui.components.TvActionButton
@@ -547,6 +548,7 @@ class JetStreamSettingView @JvmOverloads constructor(
                     RowSpec(KEY_CAPTION, context.getString(R.string.player_caption)),
                     RowSpec(KEY_BACKGROUND, context.getString(R.string.player_background), toggle = true),
                     RowSpec(KEY_PLAYBACK_CLOCK, context.getString(R.string.player_clock), toggle = true),
+                    RowSpec(KEY_PLAYBACK_SPECTRUM, context.getString(R.string.player_spectrum), toggle = true),
                     RowSpec(KEY_UA, context.getString(R.string.player_ua)),
                     RowSpec(KEY_AI_SUBTITLE, context.getString(R.string.player_ai_subtitle)),
                     RowSpec(KEY_COMMUNITY_SKIP, context.getString(R.string.player_community_skip), toggle = true),
@@ -577,6 +579,8 @@ class JetStreamSettingView @JvmOverloads constructor(
                 label = context.getString(R.string.setting_section_preload),
                 rows = listOf(
                     RowSpec(KEY_PRELOAD_NEXT, context.getString(R.string.preload_next_episode), toggle = true),
+                    RowSpec(KEY_PRELOAD_NEXT_SIZE, context.getString(R.string.preload_next_size)),
+                    RowSpec(KEY_PRELOAD_NEXT_TIME, context.getString(R.string.preload_next_time)),
                     RowSpec(KEY_PRELOAD, context.getString(R.string.player_preload), toggle = true),
                     RowSpec(KEY_PRELOAD_SIZE, context.getString(R.string.player_preload_size)),
                     RowSpec(KEY_PRELOAD_TIME, context.getString(R.string.player_preload_time))
@@ -672,6 +676,7 @@ class JetStreamSettingView @JvmOverloads constructor(
         const val KEY_CAPTION = "caption"
         const val KEY_BACKGROUND = "background"
         const val KEY_PLAYBACK_CLOCK = "playback_clock"
+        const val KEY_PLAYBACK_SPECTRUM = PlayerSetting.KEY_PLAYBACK_SPECTRUM
         const val KEY_UA = "ua"
         const val KEY_AI_SUBTITLE = "ai_subtitle"
         const val KEY_COMMUNITY_SKIP = "community_skip"
@@ -692,6 +697,8 @@ class JetStreamSettingView @JvmOverloads constructor(
         const val KEY_AAC = "aac"
 
         const val KEY_PRELOAD_NEXT = "preload_next"
+        const val KEY_PRELOAD_NEXT_SIZE = "preload_next_size"
+        const val KEY_PRELOAD_NEXT_TIME = "preload_next_time"
         const val KEY_PRELOAD = "preload_switch"
         const val KEY_PRELOAD_SIZE = "preload_size"
         const val KEY_PRELOAD_TIME = "preload_time"

@@ -118,6 +118,10 @@ public class PlayerManager implements ParseCallback, TimeshiftPlayback.Host {
         return player;
     }
 
+    public com.fongmi.android.tv.player.audio.AudioSpectrumSource getSpectrumSource() {
+        return engine == null ? null : engine.getSpectrumSource();
+    }
+
     public PlaybackSpecs getPlaybackSpecs() {
         return engine == null ? PlaybackSpecs.EMPTY : engine.getPlaybackSpecs();
     }
@@ -308,6 +312,9 @@ public class PlayerManager implements ParseCallback, TimeshiftPlayback.Host {
         long position = getPosition();
         reset(); // cancel play-timeout so a slow MPV teardown cannot fire onPlayTimeout → fallback
         restartCurrent(position, false);
+        if (targetEngine == PlayerSetting.ENGINE_MPV && getEngine() != targetEngine) {
+            MpvPlayerEngine.notifyNativeUnavailable();
+        }
     }
 
     public String getPositionTime(long delta) {

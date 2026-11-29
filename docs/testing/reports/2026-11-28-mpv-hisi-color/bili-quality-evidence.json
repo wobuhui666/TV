@@ -1,0 +1,127 @@
+{
+  "date": "2026-11-29",
+  "requestedQuality": 125,
+  "authentication": "none",
+  "media": {
+    "epId": 836727,
+    "avid": 113367389834585,
+    "cid": 26520061287
+  },
+  "responses": {
+    "x/player/playurl": {
+      "code": 0,
+      "quality": 64,
+      "accept_quality": [
+        125,
+        120,
+        112,
+        80,
+        64,
+        32,
+        16
+      ],
+      "video": [
+        {
+          "id": 32,
+          "width": 852,
+          "height": 480,
+          "codecs": "avc1.64001F",
+          "bandwidth": 739321
+        },
+        {
+          "id": 32,
+          "width": 852,
+          "height": 480,
+          "codecs": "hvc1.1.6.L120.90",
+          "bandwidth": 409427
+        },
+        {
+          "id": 32,
+          "width": 852,
+          "height": 480,
+          "codecs": "av01.0.08M.08.0.110.01.01.01.0",
+          "bandwidth": 368939
+        },
+        {
+          "id": 16,
+          "width": 640,
+          "height": 360,
+          "codecs": "hvc1.1.6.L120.90",
+          "bandwidth": 281099
+        },
+        {
+          "id": 16,
+          "width": 640,
+          "height": 360,
+          "codecs": "avc1.64001E",
+          "bandwidth": 400543
+        },
+        {
+          "id": 16,
+          "width": 640,
+          "height": 360,
+          "codecs": "av01.0.08M.08.0.110.01.01.01.0",
+          "bandwidth": 253181
+        }
+      ]
+    },
+    "pgc/player/web/playurl": {
+      "code": 0,
+      "quality": 32,
+      "accept_quality": [
+        125,
+        120,
+        112,
+        80,
+        64,
+        32,
+        16
+      ],
+      "video": [
+        {
+          "id": 32,
+          "width": 852,
+          "height": 480,
+          "codecs": "avc1.64001F",
+          "bandwidth": 739321
+        },
+        {
+          "id": 32,
+          "width": 852,
+          "height": 480,
+          "codecs": "hvc1.1.6.L120.90",
+          "bandwidth": 409427
+        },
+        {
+          "id": 32,
+          "width": 852,
+          "height": 480,
+          "codecs": "av01.0.08M.08.0.110.01.01.01.0",
+          "bandwidth": 368939
+        },
+        {
+          "id": 16,
+          "width": 640,
+          "height": 360,
+          "codecs": "hvc1.1.6.L120.90",
+          "bandwidth": 281099
+        },
+        {
+          "id": 16,
+          "width": 640,
+          "height": 360,
+          "codecs": "avc1.64001E",
+          "bandwidth": 400543
+        },
+        {
+          "id": 16,
+          "width": 640,
+          "height": 360,
+          "codecs": "av01.0.08M.08.0.110.01.01.01.0",
+          "bandwidth": 253181
+        }
+      ]
+    }
+  },
+  "limits": "Host API responses; V55i manifest and authentication state not captured. No media URLs or credentials retained."
+}

@@ -1,0 +1,18 @@
+[
+  {
+    "mode": "baseline",
+    "cpuMs": 228.836
+  },
+  {
+    "mode": "spectrum",
+    "cpuMs": 633.811
+  },
+  {
+    "mode": "baseline",
+    "cpuMs": 237.691
+  },
+  {
+    "mode": "spectrum",
+    "cpuMs": 638.043
+  }
+]

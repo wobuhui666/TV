@@ -31,6 +31,15 @@ public class LivePlaybackController {
         state.reset();
     }
 
+    public boolean restorePlayback() {
+        if (state.getChannel() == null || state.getGroup() == null || state.getResult() == null
+                || state.getPendingRequest() != null) return false;
+        host.renderGroupSelection(state.getGroup());
+        host.renderGroupChannels(state.getGroup());
+        host.renderChannelSelection(state.getChannel());
+        return true;
+    }
+
     public void selectGroup(Group group) {
         state.setGroup(group);
         host.renderGroupSelection(group);

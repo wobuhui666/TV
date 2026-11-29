@@ -1,0 +1,1247 @@
+{
+  "baseline": "3d9a1a1882116509552259c790bd24078c70fa3e",
+  "tips": [
+    {
+      "sha": "31acbdb5840b1195f69e25bb1302839b6dd01600",
+      "refs": [
+        "build/issue119-live-lines-touch-scroll-20261115-051604",
+        "origin/build/issue119-live-lines-touch-scroll-20261115-051604"
+      ],
+      "prs": [],
+      "date": "2026-11-15 06:56:43 +0000",
+      "ahead": 5,
+      "disposition": "previously_integrated_or_superseded",
+      "equivalentSubjects": [],
+      "reason": "Release 193 integration and docs/testing/reports/2026-11-15-live-lines-touch-scroll/README.md retain the later touch/line implementation."
+    },
+    {
+      "sha": "b8f9961c4adc84585d9f60696241d17d5a16504a",
+      "refs": [
+        "diagnostic/home-background-baseline-20261108",
+        "origin/diagnostic/home-background-baseline-20261108"
+      ],
+      "prs": [],
+      "date": "2026-11-08 08:12:17 +0000",
+      "ahead": 1,
+      "disposition": "historical_baseline_control"
+    },
+    {
+      "sha": "759ae6609846971167657f899f5dae02b7c73a71",
+      "refs": [
+        "docs/android-validation-environment",
+        "origin/docs/android-validation-environment"
+      ],
+      "prs": [
+        {
+          "n": 68,
+          "state": "MERGED"
+        }
+      ],
+      "date": "2026-10-08 18:41:02 +0000",
+      "ahead": 2,
+      "disposition": "previously_merged_pr",
+      "evidence": [
+        {
+          "pr": 68,
+          "mergeCommit": {
+            "oid": "72b3e84dc979908f9dd6c931fded3d9782ab17b3"
+          }
+        }
+      ]
+    },
+    {
+      "sha": "4d4a9f766feb4cf7558945269760f9a4c6891b7d",
+      "refs": [
+        "docs/douban-cloud-bridge",
+        "origin/docs/douban-cloud-bridge"
+      ],
+      "prs": [
+        {
+          "n": 96,
+          "state": "MERGED"
+        }
+      ],
+      "date": "2026-11-06 14:54:50 +0000",
+      "ahead": 2,
+      "disposition": "previously_merged_pr",
+      "evidence": [
+        {
+          "pr": 96,
+          "mergeCommit": {
+            "oid": "9cc344ec8669e702c1eaad3093a2ec2610280619"
+          }
+        }
+      ]
+    },
+    {
+      "sha": "30fc1ecd6885a269b361b20d357e4af068c6b330",
+      "refs": [
+        "docs/feature-catalog-cleanup",
+        "origin/docs/feature-catalog-cleanup"
+      ],
+      "prs": [
+        {
+          "n": 93,
+          "state": "MERGED"
+        }
+      ],
+      "date": "2026-11-01 16:17:05 +0000",
+      "ahead": 2,
+      "disposition": "previously_merged_pr",
+      "evidence": [
+        {
+          "pr": 93,
+          "mergeCommit": {
+            "oid": "8be56e629e71c9fd60740f714e079d60e975ec8a"
+          }
+        }
+      ]
+    },
+    {
+      "sha": "ac369c3c601df172f99246a39b9be4f621c27c72",
+      "refs": [
+        "feat/assrt-subtitle-search"
+      ],
+      "prs": [
+        {
+          "n": 98,
+          "state": "MERGED"
+        }
+      ],
+      "date": "2026-11-06 19:16:53 +0000",
+      "ahead": 6,
+      "disposition": "previously_merged_pr",
+      "evidence": [
+        {
+          "pr": 98,
+          "mergeCommit": {
+            "oid": "b2434caaff4cd7b0a614c152acc07b83453d6c8c"
+          }
+        }
+      ]
+    },
+    {
+      "sha": "172387c865157d93bc5f0f6d6e061e78dbf7b3c9",
+      "refs": [
+        "feat/bangumi-phone-20261128",
+        "origin/feat/bangumi-phone-20261128"
+      ],
+      "prs": [],
+      "date": "2026-11-28 15:12:37 +0000",
+      "ahead": 12,
+      "disposition": "integrated"
+    },
+    {
+      "sha": "5df60a10c068afbe0f23af0060995eb8c7a852ad",
+      "refs": [
+        "feat/calendar-phone-20261128",
+        "origin/feat/calendar-phone-20261128"
+      ],
+      "prs": [],
+      "date": "2026-11-28 15:37:34 +0000",
+      "ahead": 14,
+      "disposition": "integrated"
+    },
+    {
+      "sha": "05bffa0ea7e24010f7abcaccef0edeb37a648d8d",
+      "refs": [
+        "feat/community-intro-segments",
+        "origin/feat/community-intro-segments"
+      ],
+      "prs": [
+        {
+          "n": 92,
+          "state": "MERGED"
+        }
+      ],
+      "date": "2026-11-01 15:04:33 +0000",
+      "ahead": 3,
+      "disposition": "previously_merged_pr",
+      "evidence": [
+        {
+          "pr": 92,
+          "mergeCommit": {
+            "oid": "5436ac1ba97748b556dc49ed482e99aabd548222"
+          }
+        }
+      ]
+    },
+    {
+      "sha": "a4f7850c5f611e8e32d35e7e24e84ba913e13228",
+      "refs": [
+        "feat/episode-identity-versions",
+        "origin/feat/episode-identity-versions"
+      ],
+      "prs": [
+        {
+          "n": 97,
+          "state": "MERGED"
+        }
+      ],
+      "date": "2026-11-06 17:04:45 +0000",
+      "ahead": 5,
+      "disposition": "previously_merged_pr",
+      "evidence": [
+        {
+          "pr": 97,
+          "mergeCommit": {
+            "oid": "87ea780e26659a8736db47a2e1c733ce7f936626"
+          }
+        }
+      ]
+    },
+    {
+      "sha": "3207486a242abbb5a0e09e2a567fc1d8ed253dba",
+      "refs": [
+        "feat/fongmi-20261106-stability"
+      ],
+      "prs": [
+        {
+          "n": 99,
+          "state": "MERGED"
+        }
+      ],
+      "date": "2026-11-06 20:44:49 +0000",
+      "ahead": 4,
+      "disposition": "previously_merged_pr",
+      "evidence": [
+        {
+          "pr": 99,
+          "mergeCommit": {
+            "oid": "64b7e1279dd96dfc498979bab34ca748863721d7"
+          }
+        }
+      ]
+    },
+    {
+      "sha": "729bb40d418aae16930cbcaafbaf0e3f1c981c3f",
+      "refs": [
+        "feat/fongmi-5.8.5-stability",
+        "origin/feat/fongmi-5.8.5-stability"
+      ],
+      "prs": [
+        {
+          "n": 90,
+          "state": "MERGED"
+        }
+      ],
+      "date": "2026-10-31 18:55:36 +0000",
+      "ahead": 21,
+      "disposition": "previously_merged_pr",
+      "evidence": [
+        {
+          "pr": 90,
+          "mergeCommit": {
+            "oid": "10676ac29847175eb2f6d12bb9ed1d2ab52d74c3"
+          }
+        }
+      ]
+    },
+    {
+      "sha": "4cfd938c8f85d26614952bf49d99f14f6768c0f6",
+      "refs": [
+        "feat/fongmi-binary-20261025"
+      ],
+      "prs": [],
+      "date": "2026-10-25 17:16:03 +0000",
+      "ahead": 4,
+      "disposition": "previously_integrated_or_superseded",
+      "equivalentSubjects": [
+        {
+          "old": "4cfd938c8f85d26614952bf49d99f14f6768c0f6",
+          "current": "74f105d1aeef3cac68af04c8b158348b72dc7a05",
+          "subject": "test(vod): await visible folder results before capture"
+        },
+        {
+          "old": "ade5358c84a2190ec65ca42b9dd80442bbc4efd2",
+          "current": "3299dd182de3e7fe755b96864ee8ff441efb12d2",
+          "subject": "fix(vod): preserve folder filters across view recreation"
+        },
+        {
+          "old": "4b1fb9d2a1f40f6f84ec8c3b11ba7912d5ca1984",
+          "current": "dd6ae557f3cbd7cce65c53fec14c375f20897420",
+          "subject": "fix(vod): preserve artwork, root filters and episode selection"
+        },
+        {
+          "old": "108be3c641d2c51732624604d4fe71d4bc777fd2",
+          "current": "5fa3f55a48e907ab7c30f4435a2198b286b428ec",
+          "subject": "feat(net): support raw binary HTTP request bodies"
+        }
+      ],
+      "reason": "Four patch-equivalent commits already integrated through PR #85."
+    },
+    {
+      "sha": "1850e371a59843de8146593dda7eb2625e578210",
+      "refs": [
+        "feat/fongmi-dialogs-20261025"
+      ],
+      "prs": [],
+      "date": "2026-10-25 18:36:27 +0000",
+      "ahead": 5,
+      "disposition": "previously_integrated_or_superseded",
+      "equivalentSubjects": [
+        {
+          "old": "1850e371a59843de8146593dda7eb2625e578210",
+          "current": "f87f619f6a8e3c96238e7c56990bdf17d0c6cc41",
+          "subject": "Fix unhandled QuickJS promise rejection on dialog cancellation"
+        },
+        {
+          "old": "e74fcd52c0ed2c5c7138554cc17e3585a56a253c",
+          "current": "00bd811faf7eab71dfcf31da0de9d787b41af890",
+          "subject": "fix(spider): initialize Python only when a Python source is requested"
+        },
+        {
+          "old": "b7a28b6bab0121c2b4e40fbb5c00192f6952a64b",
+          "current": "a75f18828fb06d46b80b2e4bd39fd3a33f69a0bf",
+          "subject": "fix(spider): finish JS cleanup before honoring init cancellation"
+        },
+        {
+          "old": "00fbd14eb93e76e1720363ddf46a41455176573e",
+          "current": "5f9e7788a95e0e5726252814f78df7a4f78bde26",
+          "subject": "fix(spider): scope dialog waits and preserve background compatibility"
+        },
+        {
+          "old": "35eee2dc159121d2c79d5e16b202ebf5c8f3b8dc",
+          "current": "9a89e75f9678185e4fb29e08cb3af0423b7dc078",
+          "subject": "feat(spider): add shared source dialogs with scoped cancellation"
+        }
+      ],
+      "reason": "PR #86 and f87f619f6 contain the dialog implementation and cancellation fix."
+    },
+    {
+      "sha": "6d2d9576eaca0e0850bb549ce814e68144d2af22",
+      "refs": [
+        "feat/fongmi-timeshift-20261025"
+      ],
+      "prs": [],
+      "date": "2026-10-25 17:51:33 +0000",
+      "ahead": 4,
+      "disposition": "previously_integrated_or_superseded",
+      "equivalentSubjects": [
+        {
+          "old": "6d2d9576eaca0e0850bb549ce814e68144d2af22",
+          "current": "a601c597ff7e0022acb168293ce649c829af1a31",
+          "subject": "fix(playback): reject invalid replay sources and cancel removed media"
+        },
+        {
+          "old": "62c62d5c6789ef477d287395cb289917136ba1c2",
+          "current": "50170352bc2dc7bae8a2d98e202c5eaf1505a6ba",
+          "subject": "fix(playback): preserve timeshift retry and live clock state"
+        },
+        {
+          "old": "44450ce61ed90f3180ba6701ea92ec41cb365d40",
+          "current": "a5e6deafa7ed03fb21bb84729057e2c96126e192",
+          "subject": "test(playback): verify timeshift sources on real Exo"
+        },
+        {
+          "old": "9330408a89438249af456a384d3088bf02948cc7",
+          "current": "2fb0ec86f86ba94b7154695ec7737cbbff717bcc",
+          "subject": "feat(playback): add provider-backed live timeshift controls"
+        }
+      ],
+      "reason": "PR #86 and a601c597f contain replay validation and removed-media cancellation."
+    },
+    {
+      "sha": "4bc5038594c2901f25d539f7af9385938bbee04b",
+      "refs": [
+        "feat/issue-113-playback-clock",
+        "origin/feat/issue-113-playback-clock"
+      ],
+      "prs": [
+        {
+          "n": 114,
+          "state": "MERGED"
+        }
+      ],
+      "date": "2026-11-10 15:25:05 +0000",
+      "ahead": 7,
+      "disposition": "previously_merged_pr",
+      "evidence": [
+        {
+          "pr": 114,
+          "mergeCommit": {
+            "oid": "6d6a4a571ad8a6bd362cb05919bbfd8f0fd7a5ec"
+          }
+        }
+      ]
+    },
+    {
+      "sha": "7b96240f96bd55ae0d11d9d5f1929120ee5d5f3c",
+      "refs": [
+        "feat/issue-94-compact-home",
+        "origin/feat/issue-94-compact-home"
+      ],
+      "prs": [
+        {
+          "n": 95,
+          "state": "MERGED"
+        }
+      ],
+      "date": "2026-11-05 22:09:27 +0000",
+      "ahead": 13,
+      "disposition": "previously_merged_pr",
+      "evidence": [
+        {
+          "pr": 95,
+          "mergeCommit": {
+            "oid": "4fc6e687c7266717c0e9692dc4f389ea31873913"
+          }
+        }
+      ]
+    },
+    {
+      "sha": "e21667fffb7a8e0524da0ee68bdb815aecf8ee9f",
+      "refs": [
+        "feat/issue138-playback-speed",
+        "origin/feat/issue138-playback-speed"
+      ],
+      "prs": [],
+      "date": "2026-11-28 07:35:06 +0000",
+      "ahead": 8,
+      "disposition": "integrated"
+    },
+    {
+      "sha": "4053cf4a56b119886f59c23145292d90045738d3",
+      "refs": [
+        "feat/material-web-control",
+        "origin/feat/material-web-control"
+      ],
+      "prs": [
+        {
+          "n": 103,
+          "state": "MERGED"
+        }
+      ],
+      "date": "2026-11-07 19:45:18 +0000",
+      "ahead": 5,
+      "disposition": "previously_merged_pr",
+      "evidence": [
+        {
+          "pr": 103,
+          "mergeCommit": {
+            "oid": "17abcd7453a0ecbdbc9ed40a22f3fd3632158495"
+          }
+        }
+      ]
+    },
+    {
+      "sha": "69e5e2d8c83b555ace1afd786e7e835216290f82",
+      "refs": [
+        "feat/media3-ffmpeg-soft-decode"
+      ],
+      "prs": [],
+      "date": "2026-10-17 15:44:30 +0000",
+      "ahead": 3,
+      "disposition": "previously_integrated_or_superseded",
+      "equivalentSubjects": [
+        {
+          "old": "69e5e2d8c83b555ace1afd786e7e835216290f82",
+          "current": "b6c99e60690a0bfabb9a135f3eb27e17cbeaedfe",
+          "subject": "fix(player): retry a stuck Exo item on the MPV engine"
+        }
+      ],
+      "reason": "7ccf4481f and b6c99e606 already contain the composite FFmpeg decoder and stuck Exo fallback."
+    },
+    {
+      "sha": "9c2875a1fe0c8092c28d6cdf91650a08cc63b641",
+      "refs": [
+        "feat/native-tv-usability",
+        "origin/feat/native-tv-usability"
+      ],
+      "prs": [
+        {
+          "n": 69,
+          "state": "MERGED"
+        }
+      ],
+      "date": "2026-10-08 21:41:21 +0000",
+      "ahead": 4,
+      "disposition": "previously_merged_pr",
+      "evidence": [
+        {
+          "pr": 69,
+          "mergeCommit": {
+            "oid": "488c1040b72d673d67ca300f7dc43397ea757248"
+          }
+        }
+      ]
+    },
+    {
+      "sha": "3cdec26785926d885a58ff839648fe4349d531c5",
+      "refs": [
+        "feat/python-live-upstream-20261107",
+        "origin/feat/python-live-upstream-20261107"
+      ],
+      "prs": [
+        {
+          "n": 102,
+          "state": "MERGED"
+        }
+      ],
+      "date": "2026-11-07 18:08:40 +0000",
+      "ahead": 3,
+      "disposition": "previously_merged_pr",
+      "evidence": [
+        {
+          "pr": 102,
+          "mergeCommit": {
+            "oid": "ecf5ae0f6fb34a96a5800c94e630f521ba96dc34"
+          }
+        }
+      ]
+    },
+    {
+      "sha": "3318924ad05e999f531986186f7d10f13c2a359e",
+      "refs": [
+        "feat/rex-home-section-cards"
+      ],
+      "prs": [
+        {
+          "n": 82,
+          "state": "MERGED"
+        }
+      ],
+      "date": "2026-10-25 02:28:39 +0000",
+      "ahead": 4,
+      "disposition": "previously_merged_pr",
+      "evidence": [
+        {
+          "pr": 82,
+          "mergeCommit": {
+            "oid": "7c7393bbeaa8a8fa49a427bc9b4dc91ecedffbcb"
+          }
+        }
+      ]
+    },
+    {
+      "sha": "acd81ec8d74093c6ee9b2776afcb29d61ee821f2",
+      "refs": [
+        "feat/rex-section-laurels",
+        "origin/feat/rex-section-laurels"
+      ],
+      "prs": [
+        {
+          "n": 83,
+          "state": "MERGED"
+        }
+      ],
+      "date": "2026-10-25 03:08:26 +0000",
+      "ahead": 1,
+      "disposition": "previously_merged_pr",
+      "evidence": [
+        {
+          "pr": 83,
+          "mergeCommit": {
+            "oid": "8ee8a95a5161795c23c99e7478b41bcc61686c4a"
+          }
+        }
+      ]
+    },
+    {
+      "sha": "a52f476693bcdc95f2364dac13557363bd8d56fd",
+      "refs": [
+        "feat/tv-polish-grid-flow",
+        "origin/feat/tv-polish-grid-flow"
+      ],
+      "prs": [
+        {
+          "n": 91,
+          "state": "MERGED"
+        }
+      ],
+      "date": "2026-11-01 04:35:32 +0000",
+      "ahead": 12,
+      "disposition": "previously_merged_pr",
+      "evidence": [
+        {
+          "pr": 91,
+          "mergeCommit": {
+            "oid": "529d3fffc94dd83cbf5d9241db1b45d4a7e7e39f"
+          }
+        }
+      ]
+    },
+    {
+      "sha": "7396cd7bb935c50de10556ec376715a8a64f2ded",
+      "refs": [
+        "feat/tv-touch-light-theme"
+      ],
+      "prs": [],
+      "date": "2026-10-24 01:40:11 +0000",
+      "ahead": 13,
+      "disposition": "previously_integrated_or_superseded",
+      "equivalentSubjects": [],
+      "reason": "Superseded by the merged issue77 implementation in PR #78."
+    },
+    {
+      "sha": "318a50975860a11d98b06214baac2a52da878e96",
+      "refs": [
+        "feat/tv-touch-light-theme-issue77"
+      ],
+      "prs": [
+        {
+          "n": 78,
+          "state": "MERGED"
+        }
+      ],
+      "date": "2026-10-24 05:35:06 +0000",
+      "ahead": 22,
+      "disposition": "previously_merged_pr",
+      "evidence": [
+        {
+          "pr": 78,
+          "mergeCommit": {
+            "oid": "59e5fd375c1c9496657ce48320b4baf0ebe3f801"
+          }
+        }
+      ]
+    },
+    {
+      "sha": "441e8b8c144ac466307e25b26acd203de5e5edc9",
+      "refs": [
+        "feat/variety-episode-identity",
+        "origin/feat/variety-episode-identity"
+      ],
+      "prs": [
+        {
+          "n": 101,
+          "state": "MERGED"
+        }
+      ],
+      "date": "2026-11-07 17:17:11 +0000",
+      "ahead": 4,
+      "disposition": "previously_merged_pr",
+      "evidence": [
+        {
+          "pr": 101,
+          "mergeCommit": {
+            "oid": "a8e331c068bf307175dce168b243c0f9c25d49e0"
+          }
+        }
+      ]
+    },
+    {
+      "sha": "b6bcb36f7f6b838070510f0b6fcf526a752b8da0",
+      "refs": [
+        "feat/wasm-crawler-support"
+      ],
+      "prs": [
+        {
+          "n": 100,
+          "state": "MERGED"
+        }
+      ],
+      "date": "2026-11-07 02:17:36 +0000",
+      "ahead": 4,
+      "disposition": "previously_merged_pr",
+      "evidence": [
+        {
+          "pr": 100,
+          "mergeCommit": {
+            "oid": "b29d32634462a1fd8ab067bf20f17fc5bedf20ee"
+          }
+        }
+      ]
+    },
+    {
+      "sha": "10d60c80866af4b16c7905d1d61aa477b4167607",
+      "refs": [
+        "feat/web-logs-icons-20261128"
+      ],
+      "prs": [
+        {
+          "n": 139,
+          "state": "OPEN"
+        }
+      ],
+      "date": "2026-11-28 13:52:47 +0000",
+      "ahead": 9,
+      "disposition": "integrated"
+    },
+    {
+      "sha": "44f8daa611f3dc7cc6aef2d4286048f1a4864fcd",
+      "refs": [
+        "fix/app-responsiveness-aiwex",
+        "origin/fix/app-responsiveness-aiwex"
+      ],
+      "prs": [],
+      "date": "2026-10-31 16:32:31 +0000",
+      "ahead": 9,
+      "disposition": "previously_integrated_or_superseded",
+      "equivalentSubjects": [],
+      "reason": "Included in the combined stability PR #90, commit 10676ac29."
+    },
+    {
+      "sha": "4eb2e07b9520e48fe7fc645093446dfb16ba6898",
+      "refs": [
+        "fix/history-focus-progress"
+      ],
+      "prs": [
+        {
+          "n": 80,
+          "state": "MERGED"
+        }
+      ],
+      "date": "2026-10-24 14:48:07 +0000",
+      "ahead": 2,
+      "disposition": "previously_merged_pr",
+      "evidence": [
+        {
+          "pr": 80,
+          "mergeCommit": {
+            "oid": "cef8a72b30a5e8f8f7eb2c852eeb12c63ea2cd8e"
+          }
+        }
+      ]
+    },
+    {
+      "sha": "056cdec5012b3bd3322fdff79361a3dd41ba0352",
+      "refs": [
+        "fix/home-history-order-touch"
+      ],
+      "prs": [
+        {
+          "n": 79,
+          "state": "MERGED"
+        }
+      ],
+      "date": "2026-10-24 09:39:21 +0000",
+      "ahead": 6,
+      "disposition": "previously_merged_pr",
+      "evidence": [
+        {
+          "pr": 79,
+          "mergeCommit": {
+            "oid": "f6251ea41acd886ea416d606d3db26e9ed663b1b"
+          }
+        }
+      ]
+    },
+    {
+      "sha": "810392b3b2e633b71d80799199057d541b337e87",
+      "refs": [
+        "fix/issue134-mpv-hisi",
+        "origin/fix/issue134-mpv-hisi"
+      ],
+      "prs": [],
+      "date": "2026-11-29 06:34:20 +0000",
+      "ahead": 34,
+      "disposition": "integrated"
+    },
+    {
+      "sha": "2ac02f441d2970781e3e30cf7f7cc68a3d86d959",
+      "refs": [
+        "fix/ota-download-retry",
+        "origin/fix/ota-download-retry"
+      ],
+      "prs": [
+        {
+          "n": 84,
+          "state": "MERGED"
+        }
+      ],
+      "date": "2026-10-25 14:39:49 +0000",
+      "ahead": 1,
+      "disposition": "previously_merged_pr",
+      "evidence": [
+        {
+          "pr": 84,
+          "mergeCommit": {
+            "oid": "8fe1fd656cbb51073b55ce8a4bb902610356304b"
+          }
+        }
+      ]
+    },
+    {
+      "sha": "347242255992c17cf464d8c0b4c69053d48720bb",
+      "refs": [
+        "fix/pr-87-dlna-review",
+        "origin/fix/pr-87-dlna-review"
+      ],
+      "prs": [
+        {
+          "n": 89,
+          "state": "MERGED"
+        }
+      ],
+      "date": "2026-10-28 16:56:47 +0000",
+      "ahead": 2,
+      "disposition": "previously_merged_pr",
+      "evidence": [
+        {
+          "pr": 89,
+          "mergeCommit": {
+            "oid": "839ec53dea1a01879cbc42d11e7a7a475768c67e"
+          }
+        }
+      ]
+    },
+    {
+      "sha": "2200d65bfe51e1ce1878dde4e89f349f90ce0b79",
+      "refs": [
+        "fix/source-futures-api24-20261025"
+      ],
+      "prs": [],
+      "date": "2026-10-25 18:35:30 +0000",
+      "ahead": 1,
+      "disposition": "previously_integrated_or_superseded",
+      "equivalentSubjects": [
+        {
+          "old": "2200d65bfe51e1ce1878dde4e89f349f90ce0b79",
+          "current": "aebb266f338fd6854c8b238c03bf6b0f15d2c22b",
+          "subject": "fix(spider): keep failed futures compatible with Android 7"
+        }
+      ],
+      "reason": "Patch-equivalent source futures fix already in PR #85 integration."
+    },
+    {
+      "sha": "bb00649763b35c59cac6e95faebb100749e52c43",
+      "refs": [
+        "fix/tv-system-theme-details"
+      ],
+      "prs": [
+        {
+          "n": 81,
+          "state": "MERGED"
+        }
+      ],
+      "date": "2026-10-24 17:04:19 +0000",
+      "ahead": 3,
+      "disposition": "previously_merged_pr",
+      "evidence": [
+        {
+          "pr": 81,
+          "mergeCommit": {
+            "oid": "0885704993d2c287897cb9a333348451d8578b30"
+          }
+        }
+      ]
+    },
+    {
+      "sha": "54bfc76c1974bf5900e3f69c85fa5cdc46107432",
+      "refs": [
+        "integration/three-prs-20261107",
+        "origin/integration/three-prs-20261107"
+      ],
+      "prs": [],
+      "date": "2026-11-07 19:46:20 +0000",
+      "ahead": 18,
+      "disposition": "previously_integrated_or_superseded",
+      "equivalentSubjects": [],
+      "reason": "Temporary integration of PRs #103/#106/#107/#108/#109; current default has 0edbb5165 and 17abcd745."
+    },
+    {
+      "sha": "3cd2a44f15b6d4dd09700ac6a8a15d423638412e",
+      "refs": [
+        "perf/x20-measured-fixes",
+        "origin/perf/x20-measured-fixes"
+      ],
+      "prs": [
+        {
+          "n": 137,
+          "state": "OPEN"
+        }
+      ],
+      "date": "2026-11-27 15:56:24 +0000",
+      "ahead": 7,
+      "disposition": "integrated"
+    },
+    {
+      "sha": "fdf37600975b956c8f59752040ec3d414399d1e1",
+      "refs": [
+        "verify/perf-x20",
+        "origin/verify/perf-x20"
+      ],
+      "prs": [],
+      "date": "2026-11-27 13:36:02 +0000",
+      "ahead": 10,
+      "disposition": "integrated"
+    },
+    {
+      "sha": "9b05d74581b63daf4d60805734158f6c0152cc38",
+      "refs": [
+        "verify/r8-x20-20261128",
+        "origin/verify/r8-x20-20261128"
+      ],
+      "prs": [],
+      "date": "2026-11-28 15:27:22 +0000",
+      "ahead": 11,
+      "disposition": "integrated"
+    },
+    {
+      "sha": "43dba6168fdee14aa70d3eca9fc06e252bf31e17",
+      "refs": [
+        "verify/x20-source-and-cards",
+        "origin/verify/x20-source-and-cards"
+      ],
+      "prs": [],
+      "date": "2026-11-27 14:07:21 +0000",
+      "ahead": 9,
+      "disposition": "integrated"
+    },
+    {
+      "sha": "76289b29ab5fb20fc414a784a434a9b2bfca568d",
+      "refs": [
+        "verify/x20-source-and-cards-base",
+        "origin/verify/x20-source-and-cards-base"
+      ],
+      "prs": [],
+      "date": "2026-11-27 13:31:20 +0000",
+      "ahead": 1,
+      "disposition": "historical_baseline_control"
+    },
+    {
+      "sha": "8b082a19b7471692a3a5fd07ab960bf8defb68d1",
+      "refs": [
+        "origin/1018",
+        "origin/备份"
+      ],
+      "prs": [],
+      "date": "2025-08-07 14:37:07 +0800",
+      "ahead": 2058,
+      "disposition": "legacy_alternative_history"
+    },
+    {
+      "sha": "9ce8c92bf95865afd617fba650a7d870315d68e4",
+      "refs": [
+        "origin/111"
+      ],
+      "prs": [],
+      "date": "2025-10-11 14:01:14 +0000",
+      "ahead": 2062,
+      "disposition": "legacy_alternative_history"
+    },
+    {
+      "sha": "ed7f9246f33dfaa9e4a4fa80e5f4362761b36533",
+      "refs": [
+        "origin/20260101"
+      ],
+      "prs": [],
+      "date": "2026-01-01 10:55:31 +0000",
+      "ahead": 2065,
+      "disposition": "legacy_alternative_history"
+    },
+    {
+      "sha": "3a203a53c2ab44a3ea59664ee59ccd5526fd1061",
+      "refs": [
+        "origin/20260110"
+      ],
+      "prs": [
+        {
+          "n": 11,
+          "state": "MERGED"
+        },
+        {
+          "n": 10,
+          "state": "MERGED"
+        }
+      ],
+      "date": "2026-02-17 14:24:50 +0000",
+      "ahead": 2155,
+      "disposition": "previously_merged_pr",
+      "evidence": [
+        {
+          "pr": 11,
+          "mergeCommit": {
+            "oid": "9efed519abc402bea569fdd13c64191f134fb42e"
+          }
+        },
+        {
+          "pr": 10,
+          "mergeCommit": {
+            "oid": "3ac8375b05e14a4b406e508cf96073a44c47edd0"
+          }
+        }
+      ]
+    },
+    {
+      "sha": "54fdf183493f83f6b287a1b48e92d3fc5660625e",
+      "refs": [
+        "origin/930"
+      ],
+      "prs": [],
+      "date": "2025-10-02 01:59:38 +0000",
+      "ahead": 2060,
+      "disposition": "legacy_alternative_history"
+    },
+    {
+      "sha": "e4d6de6392e7701b2533bfa26d7e861a9c1ffc44",
+      "refs": [
+        "origin/codex/library-source-compat-20261119"
+      ],
+      "prs": [],
+      "date": "2026-11-19 19:58:54 +0000",
+      "ahead": 9,
+      "disposition": "previously_integrated_or_superseded",
+      "equivalentSubjects": [],
+      "reason": "Source compatibility integrated in c36108d26 and later 36dfebda8 fixes; report docs/testing/reports/2026-11-19-library-source-compatibility/README.md."
+    },
+    {
+      "sha": "22255130153ea70e4956ac99c43287e8e8b2224b",
+      "refs": [
+        "origin/cursor/deep-leanback-ui-beautification-with-material-components-cd34"
+      ],
+      "prs": [
+        {
+          "n": 9,
+          "state": "CLOSED"
+        }
+      ],
+      "date": "2025-09-20 17:00:08 +0000",
+      "ahead": 2060,
+      "disposition": "legacy_alternative_history"
+    },
+    {
+      "sha": "3a3b011ff92a0b12c95666ba0d012da79f9d73dc",
+      "refs": [
+        "origin/dev"
+      ],
+      "prs": [],
+      "date": "2025-06-06 03:42:17 +0000",
+      "ahead": 2034,
+      "disposition": "legacy_alternative_history"
+    },
+    {
+      "sha": "28142224cb45ce52efc2661f1832734e11c63e24",
+      "refs": [
+        "origin/dev2"
+      ],
+      "prs": [],
+      "date": "2025-06-22 16:50:07 +0000",
+      "ahead": 2030,
+      "disposition": "legacy_alternative_history"
+    },
+    {
+      "sha": "d82cb9402ad798a951d2d4b0e5cf57b065f0d852",
+      "refs": [
+        "origin/docs/local-notes-backup-20261006"
+      ],
+      "prs": [],
+      "date": "2026-10-06 08:58:08 +0000",
+      "ahead": 1,
+      "disposition": "historical_archive_linked_from_docs"
+    },
+    {
+      "sha": "7506be6cbe414a6b53605c21e0cb15556b3193ac",
+      "refs": [
+        "origin/feat/ciallo-anime-sources"
+      ],
+      "prs": [],
+      "date": "2026-10-06 07:39:50 +0000",
+      "ahead": 3,
+      "disposition": "external_spider_delivery_linked_from_docs"
+    },
+    {
+      "sha": "41e1dd20deb005677ae2aa5f2f94965f8047040d",
+      "refs": [
+        "origin/feat/js-java-upstream-compat-20261108"
+      ],
+      "prs": [
+        {
+          "n": 107,
+          "state": "MERGED"
+        }
+      ],
+      "date": "2026-11-09 23:54:36 +0800",
+      "ahead": 1,
+      "disposition": "previously_merged_pr",
+      "evidence": [
+        {
+          "pr": 107,
+          "mergeCommit": {
+            "oid": "5a11844b695128b5a71363b59f163c89e9714892"
+          }
+        }
+      ]
+    },
+    {
+      "sha": "dded7db3ee4e03ef6b4cb5b34937b89dc4b814e5",
+      "refs": [
+        "origin/feat/web-logs-icons-20261128"
+      ],
+      "prs": [
+        {
+          "n": 139,
+          "state": "OPEN"
+        }
+      ],
+      "date": "2026-11-28 05:51:26 +0000",
+      "ahead": 4,
+      "disposition": "integrated"
+    },
+    {
+      "sha": "c0220605e060b133f06194d3c6463629d0fc5895",
+      "refs": [
+        "origin/feature/md3-refactor"
+      ],
+      "prs": [],
+      "date": "2025-09-13 06:12:55 +0000",
+      "ahead": 2063,
+      "disposition": "legacy_alternative_history"
+    },
+    {
+      "sha": "405354f8c9f02905f422e438c8133f331d6b3915",
+      "refs": [
+        "origin/fix/home-history-order-touch"
+      ],
+      "prs": [
+        {
+          "n": 79,
+          "state": "MERGED"
+        }
+      ],
+      "date": "2026-10-24 09:37:38 +0000",
+      "ahead": 5,
+      "disposition": "previously_merged_pr",
+      "evidence": [
+        {
+          "pr": 79,
+          "mergeCommit": {
+            "oid": "f6251ea41acd886ea416d606d3db26e9ed663b1b"
+          }
+        }
+      ]
+    },
+    {
+      "sha": "2641229929ced9aad70ccef3d6117c1ea7d01ca4",
+      "refs": [
+        "origin/fix/playback-lifecycle-ownership"
+      ],
+      "prs": [
+        {
+          "n": 48,
+          "state": "MERGED"
+        },
+        {
+          "n": 47,
+          "state": "MERGED"
+        }
+      ],
+      "date": "2026-08-14 01:17:54 +0800",
+      "ahead": 1,
+      "disposition": "previously_merged_pr",
+      "evidence": [
+        {
+          "pr": 48,
+          "mergeCommit": {
+            "oid": "68b8ea4d5160d3aa5529239d51b1acb71f937b96"
+          }
+        },
+        {
+          "pr": 47,
+          "mergeCommit": {
+            "oid": "7cd779bd1be978647144899af1e59433e8f4d49e"
+          }
+        }
+      ]
+    },
+    {
+      "sha": "d315a36e36dca0463f7b530241b889e2d2cc7e42",
+      "refs": [
+        "origin/md3"
+      ],
+      "prs": [],
+      "date": "2025-09-13 09:10:04 +0000",
+      "ahead": 2060,
+      "disposition": "legacy_alternative_history"
+    },
+    {
+      "sha": "628bb0e2c189f5207aef1fcddba9cf0c8d172fc1",
+      "refs": [
+        "origin/old1"
+      ],
+      "prs": [],
+      "date": "2025-05-11 21:16:00 +0800",
+      "ahead": 2014,
+      "disposition": "legacy_alternative_history"
+    },
+    {
+      "sha": "2c7083522278a586f826efaec2fe18d730d85aef",
+      "refs": [
+        "origin/release"
+      ],
+      "prs": [],
+      "date": "2025-04-01 23:11:28 +0800",
+      "ahead": 1730,
+      "disposition": "legacy_alternative_history"
+    },
+    {
+      "sha": "660ee280bee6b9823f7a949120562e6b94f2ef8b",
+      "refs": [
+        "origin/verify/base-e81c1364-responsiveness-20261122"
+      ],
+      "prs": [],
+      "date": "2026-11-22 19:49:23 +0000",
+      "ahead": 1,
+      "disposition": "historical_baseline_control"
+    },
+    {
+      "sha": "3c382247edd9dec54be028b5e4698a4081b3fadb",
+      "refs": [
+        "origin/verify/issue-118-airing-calendar-20261118"
+      ],
+      "prs": [],
+      "date": "2026-11-20 15:27:59 +0000",
+      "ahead": 19,
+      "disposition": "previously_integrated_or_superseded",
+      "equivalentSubjects": [],
+      "reason": "Calendar and source implementation integrated in c36108d26; further account fixes released in 4b20f86ac."
+    },
+    {
+      "sha": "4bc6bc2e6d973741979721958c8a96996c944f7d",
+      "refs": [
+        "origin/verify/issue134-search-reuse-control-20261122"
+      ],
+      "prs": [],
+      "date": "2026-11-22 20:42:31 +0000",
+      "ahead": 1,
+      "disposition": "historical_baseline_control"
+    },
+    {
+      "sha": "99337d3edf0e08cfa31901cee385a89a78fbc134",
+      "refs": [
+        "origin/无泛光"
+      ],
+      "prs": [],
+      "date": "2025-05-26 15:21:40 +0000",
+      "ahead": 2017,
+      "disposition": "legacy_alternative_history"
+    },
+    {
+      "sha": "bc030e9927857a8c11ddcf7991a384ac34b046fd",
+      "refs": [
+        "origin/无瞎改"
+      ],
+      "prs": [],
+      "date": "2025-08-10 17:14:09 +0000",
+      "ahead": 2060,
+      "disposition": "legacy_alternative_history"
+    },
+    {
+      "sha": "277bf7c9f9abe6bfcb6b8c857a9fed73c5d94de6",
+      "refs": [
+        "origin/稳定backup"
+      ],
+      "prs": [],
+      "date": "2025-07-23 15:19:32 +0800",
+      "ahead": 2030,
+      "disposition": "legacy_alternative_history"
+    }
+  ],
+  "stashes": [
+    {
+      "ref": "stash@{0}",
+      "disposition": "backup already integrated in 4b20f86ac; retained"
+    },
+    {
+      "ref": "stash@{1}",
+      "disposition": "backup already integrated in c36108d26; retained"
+    }
+  ],
+  "workspaceSnapshots": [
+    "b81fae327",
+    "cc18da9fb"
+  ],
+  "calendarDraft": "379617be4 (newer report retained by merge)",
+  "completedSdkPlans": "d92828147"
+}

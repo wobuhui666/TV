@@ -184,7 +184,8 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
             mPosterHome.setSourceListener(this, this::openLibrary);
         }
         mClock = Clock.create(mBinding.clock);
-        mBinding.progressLayout.showProgress();
+        // The poster home is already browsable while a source configuration loads.
+        if (mPosterHome == null) mBinding.progressLayout.showProgress();
         PermissionUtil.requestNotify(this);
         DLNARendererService.start(this);
         Updater.create().start(this);
@@ -197,8 +198,6 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
         initConfig();
         setTitle();
         setLogo();
-        // The discovery wall can be browsed before a playback source has been configured.
-        if (mPosterHome != null) mBinding.progressLayout.showContent();
     }
 
     @Override
@@ -306,7 +305,9 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
                     && mRefreshFocusCid == VodConfig.getCid() && canRestoreHistoryFocus();
             boolean keepTop = !mTouchBrowsing && !restoreFocus && (mInitialFocusPending || mBinding.toolbar.hasFocus());
             mRestoreRefreshFocus = false;
-            mAdapter.remove("progress");
+            removeFeatured();
+            int recommendIndex = getRecommendIndex();
+            if (mAdapter.size() > recommendIndex) mAdapter.removeItems(recommendIndex, mAdapter.size() - recommendIndex);
             addVideo(mResult = result);
             Cache.clear().put(result);
             if (restoreFocus) requestRecyclerFocus(mRefreshFeaturedFocus ? firstFocusableRowIndex() : getRecommendIndex());
@@ -736,7 +737,7 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
             return;
         }
         if (!mResult.getTypes().isEmpty()) {
-            VodActivity.start(this, getHome().getKey(), mResult);
+            VodActivity.start(this, mResult);
             return;
         }
         new MaterialAlertDialogBuilder(this).setMessage(R.string.home_compact_library_empty)
@@ -952,6 +953,13 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
                 LiveActivity.start(this);
                 break;
         }
+    }
+
+    @Subscribe(threadMode = ThreadMode.MAIN)
+    public void onHomeContent(RefreshEvent.HomeContent event) {
+        if (isFinishing() || isDestroyed()) return;
+        Site site = getHome();
+        if (event.matches(VodConfig.get().getConfig(), site.getKey())) mViewModel.refreshHomeContent(site);
     }
 
     @Subscribe(threadMode = ThreadMode.MAIN)

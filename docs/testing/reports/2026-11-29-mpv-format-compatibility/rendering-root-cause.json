@@ -1,0 +1,54 @@
+{
+  "device": "X20",
+  "gpu": "Mali-G52",
+  "glVersion": "OpenGL ES 3.2 v1.r21p0-01rel0.9068cba0431d00ef2fe56763b32bda05",
+  "baseline": {
+    "result": "draws=1544 sample=0,0,0,0 error=0x505",
+    "exitCode": 1
+  },
+  "injectedFlushControl": {
+    "result": "draws=1544 sample=0,219,0,255 error=0x0",
+    "exitCode": 0
+  },
+  "standaloneSourceSha256": "62a4787ad9889f6c5d56ed2ca930dac49f8cabbef78f8715a3aa4ee56da4d4a9",
+  "fixedLibraryTested": true,
+  "scope": "Actual libmpv with EGL pbuffer, offscreen-to-default raster rendering; software decode; no Android UI or audio output",
+  "baselineLibrarySha256": "b1f2061e4868731236d407fdb7ac494a472d937fa9ce909f982cec82f9b96802",
+  "fixtureSha256": "c6f6e8252755f43f2f35668ffd3902cc9ea03db3acfd5698258f6bb75fe3733d",
+  "fixtureStreams": [
+    {
+      "codec_name": "hevc",
+      "codec_type": "video",
+      "width": 1280,
+      "height": 720,
+      "pix_fmt": "yuv420p10le"
+    },
+    {
+      "codec_name": "flac",
+      "codec_type": "audio"
+    }
+  ],
+  "dependencyValidation": {
+    "rejectedRun": "46228959206",
+    "reason": "libplacebo API 373 would remove pl_log_create_375 and disable existing raw external YUV compile paths",
+    "requiredLibplaceboCommit": "b694a21bf2dc176c1e98b8a13c6421a0de5f3da5",
+    "requiredLibplaceboVersion": "7.375.0",
+    "packagingRejectsWithoutMutation": true
+  },
+  "nativeBuildRun": "46230055423",
+  "fixed": {
+    "arm64-v8a": {
+      "result": "draws=1548 sample=0,219,0,255 error=0x0",
+      "exitCode": 0,
+      "librarySha256": "a06d27f3d69d2f610138af9bda52750c6657ab561eb0945295c26f817e994d21",
+      "deviceSha256Verified": true
+    },
+    "armeabi-v7a": {
+      "result": "draws=1528 sample=46,217,41,255 error=0x0",
+      "exitCode": 0,
+      "librarySha256": "d7659775c81ff7299be3c1035358da01f00dab473b034d332c757b6c037e9855",
+      "deviceSha256Verified": true
+    }
+  },
+  "nativeElfAlignment": "16 KiB on both ARM ABIs"
+}

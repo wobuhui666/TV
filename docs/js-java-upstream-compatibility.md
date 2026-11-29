@@ -40,6 +40,27 @@ player ownership checks. Stop removes the emitter before queued callbacks run;
 source destruction and a cancelled asynchronous start release subscriptions.
 Ordinary HTTP/XML comments and Logvar continue their existing paths.
 
+## Request deadlines and home categories
+
+An explicit network `callTimeout` includes time spent in OkHttp's asynchronous
+queue, for both ordinary requests and `openStream`. The same deadline bounds
+the stream body after its headers arrive. `callTimeout: 0` leaves the total
+duration unlimited; connect/read timeouts and the enclosing source task's
+cancellation still apply.
+
+Sources can request refreshed home categories through
+`/action?do=refresh&type=home&siteKey=<source-key>`. The optional `siteKey`
+restricts the request to that current source; omitting it refreshes the current
+source. The response body is `home`, acknowledging the request rather than
+completion. A successful reply replaces the home content and its open root
+category page, including filter definitions. Empty successful lists are valid.
+Failed refreshes preserve existing content. Replies from another subscription,
+source or superseded request are discarded. Separately opened folder pages do
+not receive the root category replacement.
+
+These paths adapt FongMi commits `3a74b0a55` and `cd4475f4e` while retaining the
+local source-action dialog ownership and task cancellation rules.
+
 ## Verification
 
 Host JS tests check new class and old factory/object/eval-return formats, method

@@ -10,8 +10,10 @@ import com.fongmi.android.tv.Constant;
 import com.fongmi.android.tv.api.SiteApi;
 import com.fongmi.android.tv.api.config.VodConfig;
 import com.fongmi.android.tv.bean.Result;
+import com.fongmi.android.tv.bean.Config;
 import com.fongmi.android.tv.bean.Site;
 import com.fongmi.android.tv.exception.ExtractException;
+import com.fongmi.android.tv.event.RefreshEvent;
 import com.fongmi.android.tv.player.extractor.Source;
 import com.fongmi.android.tv.source.health.SourceHealthManager;
 import com.fongmi.android.tv.ui.dialog.SourceActionUi;
@@ -35,6 +37,10 @@ public class SiteViewModel extends ViewModel {
     private final ViewModelTaskRunner<TaskType> tasks;
     private final ViewModelSearchRunner searches;
     private SourceActionUi actionUi;
+    private Consumer<Result> homeOutput;
+    private Config homeConfig;
+    private Site homeSite;
+    private boolean loadingHome;
 
     public SiteViewModel() {
         result = new MutableLiveData<>();
@@ -62,6 +68,10 @@ public class SiteViewModel extends ViewModel {
     }
 
     public SiteViewModel init() {
+        homeOutput = null;
+        homeConfig = null;
+        homeSite = null;
+        loadingHome = false;
         cancelAction();
         searches.stop();
         tasks.cancelAll();
@@ -73,13 +83,50 @@ public class SiteViewModel extends ViewModel {
     }
 
     public void homeContent() {
-        Site site = VodConfig.get().getHome();
-        execute(TaskType.RESULT, result, () -> SiteApi.homeContent(site));
+        homeContent(VodConfig.get().getHome(), result::setValue);
     }
 
     /** Captures the selected source before dispatch, so a later switch cannot change this request. */
     public void homeContent(Site site, Consumer<Result> onResult) {
-        execute(TaskType.RESULT, onResult, () -> SiteApi.homeContent(site));
+        homeConfig = VodConfig.get().getConfig();
+        homeSite = site;
+        homeOutput = onResult;
+        loadingHome = true;
+        loadHomeContent(false);
+    }
+
+    public void refreshHomeContent(Site site) {
+        if (site.isEmpty()) return;
+        if (homeOutput == null || homeSite != site || homeConfig != VodConfig.get().getConfig()) {
+            homeConfig = VodConfig.get().getConfig();
+            homeSite = site;
+            homeOutput = result::setValue;
+            loadingHome = true;
+        }
+        loadHomeContent(true);
+    }
+
+    private void loadHomeContent(boolean notifyCategories) {
+        Config config = homeConfig;
+        Site site = homeSite;
+        Consumer<Result> output = homeOutput;
+        BooleanSupplier current = () -> config == VodConfig.get().getConfig()
+                && (site == VodConfig.get().getHome() || site.isEmpty() && VodConfig.get().getHome().isEmpty())
+                && (site.isEmpty() || site == VodConfig.get().getSite(site.getKey()));
+        tasks.execute(TaskType.RESULT, Constant.TIMEOUT_VOD, () -> SiteApi.homeContent(site), value -> {
+            if (!current.getAsBoolean()) return;
+            boolean success = value != null && value.getCode() == 0;
+            if (!loadingHome && !success) return;
+            loadingHome = false;
+            output.accept(value == null ? Result.empty() : value);
+            if (notifyCategories && success && current.getAsBoolean()) RefreshEvent.homeContentLoaded(config, site.getKey(), value);
+        }, error -> {
+            if (!current.getAsBoolean()) return;
+            // A failed background refresh must leave the last usable categories intact.
+            if (loadingHome) output.accept(error instanceof ExtractException ? Result.error(error.getMessage()) : Result.empty());
+            loadingHome = false;
+            error.printStackTrace();
+        });
     }
 
     public void categoryContent(String key, String tid, String page, boolean filter, HashMap<String, String> extend) {
@@ -223,6 +270,7 @@ public class SiteViewModel extends ViewModel {
 
     @Override
     protected void onCleared() {
+        homeOutput = null;
         cancelAction();
         stopSearch();
         tasks.cancelAll();

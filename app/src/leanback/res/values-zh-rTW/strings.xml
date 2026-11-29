@@ -80,6 +80,7 @@
     <!-- Setting -->
     <string name="setting_section_source">來源</string>
     <string name="setting_section_playback">播放</string>
+    <string name="player_spectrum">播放音浪</string>
     <string name="setting_section_decode">解碼</string>
     <string name="setting_section_preload">預載</string>
     <string name="setting_section_danmaku">彈幕</string>

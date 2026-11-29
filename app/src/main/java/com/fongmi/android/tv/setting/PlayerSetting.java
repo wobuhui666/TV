@@ -8,6 +8,8 @@ import com.github.catvod.utils.Prefers;
 
 public class PlayerSetting {
 
+    public static final String KEY_PLAYBACK_SPECTRUM = "playback_spectrum";
+
     public static final int ENGINE_EXO = 0;
     public static final int ENGINE_MPV = 1;
     public static final int RENDER_SURFACE = 0;
@@ -132,6 +134,14 @@ public class PlayerSetting {
 
     public static void putPlaybackClock(boolean visible) {
         Prefers.put("playback_clock", visible);
+    }
+
+    public static boolean isPlaybackSpectrum() {
+        return Prefers.getBoolean(KEY_PLAYBACK_SPECTRUM, true);
+    }
+
+    public static void putPlaybackSpectrum(boolean visible) {
+        Prefers.put(KEY_PLAYBACK_SPECTRUM, visible);
     }
 
     public static boolean isBackgroundOff() {

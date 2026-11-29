@@ -14,4 +14,6 @@
     <string name="subtitle_font_added">字型已匯入</string>
     <string name="subtitle_font_invalid">無法讀取字型，請選擇 TTF、OTF 或 TTC 檔案（不超過 24 MB）</string>
     <string name="preload_next_episode">預載下一集</string>
+    <string name="preload_next_size">下一集預載容量</string>
+    <string name="preload_next_time">下一集預載時長</string>
 </resources>

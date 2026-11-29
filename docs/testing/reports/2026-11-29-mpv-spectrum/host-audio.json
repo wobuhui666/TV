@@ -1,0 +1,223 @@
+{
+  "pcm": [
+    {
+      "layout": "mono",
+      "format": "s16le",
+      "bytes": 38400,
+      "sha256": "3974fa0a81028751d5dc28310edfafa3354da573c9c56ecf03d2c195d1f47c01",
+      "identical": true
+    },
+    {
+      "layout": "mono",
+      "format": "s32le",
+      "bytes": 76800,
+      "sha256": "5fbfa5e569824ddf91114d0834b71ea1c5dc857f8ab20f71ecbd22dad233d06a",
+      "identical": true
+    },
+    {
+      "layout": "mono",
+      "format": "f32le",
+      "bytes": 76800,
+      "sha256": "fd26d97a1d11e4bdb84f16dbfad9d91331e5359096b4c4629e1a23172e94f110",
+      "identical": true
+    },
+    {
+      "layout": "mono",
+      "format": "f64le",
+      "bytes": 153600,
+      "sha256": "d3178d4034c181f433452dd869b3a24f74e690dcf6cd9eb6a02e6277a6f01f7c",
+      "identical": true
+    },
+    {
+      "layout": "stereo",
+      "format": "s16le",
+      "bytes": 76800,
+      "sha256": "fa9027c68b054ae657b965779d449563e8f737b751639c91c35563ad2dc8e6fa",
+      "identical": true
+    },
+    {
+      "layout": "stereo",
+      "format": "s32le",
+      "bytes": 153600,
+      "sha256": "014c44d8bac077e871fb4b23f3239163725352265cced6b84572e1b2221377a6",
+      "identical": true
+    },
+    {
+      "layout": "stereo",
+      "format": "f32le",
+      "bytes": 153600,
+      "sha256": "604569733121a2f932f5522ef3707f75e5e4ec4fe08b60af041f6bf23566fa5c",
+      "identical": true
+    },
+    {
+      "layout": "stereo",
+      "format": "f64le",
+      "bytes": 307200,
+      "sha256": "1e17930037a0972de8223108cc087c3987805288d1d0ebad8b9d47f80bc63c48",
+      "identical": true
+    },
+    {
+      "layout": "5.1",
+      "format": "s16le",
+      "bytes": 230400,
+      "sha256": "4beaca57229139eb59d3ac9304be9f544058cd8dee7dff0961565cee276d7691",
+      "identical": true
+    },
+    {
+      "layout": "5.1",
+      "format": "s32le",
+      "bytes": 460800,
+      "sha256": "8a1182ae2ca257bca48da2f297037d73d633a334636c23565e4c652bc69e4a04",
+      "identical": true
+    },
+    {
+      "layout": "5.1",
+      "format": "f32le",
+      "bytes": 460800,
+      "sha256": "0e795969f0a9596dd3a53c96048b3afdecc03e46fa9e5fc19f629a9525147acb",
+      "identical": true
+    },
+    {
+      "layout": "5.1",
+      "format": "f64le",
+      "bytes": 921600,
+      "sha256": "cc854655d4f38d33c3e082d10e4f913559c3999599c0664c8b98b239d60797b0",
+      "identical": true
+    },
+    {
+      "layout": "5.1(side)",
+      "format": "s16le",
+      "bytes": 230400,
+      "sha256": "4beaca57229139eb59d3ac9304be9f544058cd8dee7dff0961565cee276d7691",
+      "identical": true
+    },
+    {
+      "layout": "5.1(side)",
+      "format": "s32le",
+      "bytes": 460800,
+      "sha256": "8a1182ae2ca257bca48da2f297037d73d633a334636c23565e4c652bc69e4a04",
+      "identical": true
+    },
+    {
+      "layout": "5.1(side)",
+      "format": "f32le",
+      "bytes": 460800,
+      "sha256": "0e795969f0a9596dd3a53c96048b3afdecc03e46fa9e5fc19f629a9525147acb",
+      "identical": true
+    },
+    {
+      "layout": "5.1(side)",
+      "format": "f64le",
+      "bytes": 921600,
+      "sha256": "cc854655d4f38d33c3e082d10e4f913559c3999599c0664c8b98b239d60797b0",
+      "identical": true
+    },
+    {
+      "layout": "7.1",
+      "format": "s16le",
+      "bytes": 307200,
+      "sha256": "f21c448acff276b9cb862db34b87b62c36e613ad635a424c7e5eb9899f15d245",
+      "identical": true
+    },
+    {
+      "layout": "7.1",
+      "format": "s32le",
+      "bytes": 614400,
+      "sha256": "b82b63a517fae7cbf4a4f47eeab65a9b1c9dfc10d721cf27a7726c9bed01ceb0",
+      "identical": true
+    },
+    {
+      "layout": "7.1",
+      "format": "f32le",
+      "bytes": 614400,
+      "sha256": "ae9b5921ddbbea8faaf0d36bdc8bb0287a9536a6c39e03e5d4065a0065cfcea7",
+      "identical": true
+    },
+    {
+      "layout": "7.1",
+      "format": "f64le",
+      "bytes": 1228800,
+      "sha256": "495df457ea77ed9f7cdb07eb0bc73e5bd6cb5c29b7c7d2767548d1a0fcfc22c2",
+      "identical": true
+    }
+  ],
+  "tones": [
+    {
+      "frequencyHz": 80,
+      "levelsDb": [
+        -20.970355,
+        -28.337666,
+        -36.460863,
+        -44.367316,
+        -52.240483,
+        -59.488623
+      ]
+    },
+    {
+      "frequencyHz": 200,
+      "levelsDb": [
+        -27.6336,
+        -21.132719,
+        -27.950225,
+        -36.168509,
+        -44.104707,
+        -51.364159
+      ]
+    },
+    {
+      "frequencyHz": 500,
+      "levelsDb": [
+        -36.179459,
+        -27.825592,
+        -21.074054,
+        -27.808051,
+        -36.10884,
+        -43.446427
+      ]
+    },
+    {
+      "frequencyHz": 1250,
+      "levelsDb": [
+        -44.229048,
+        -36.194766,
+        -27.836014,
+        -21.074031,
+        -27.798998,
+        -35.458274
+      ]
+    },
+    {
+      "frequencyHz": 3150,
+      "levelsDb": [
+        -52.382172,
+        -44.410206,
+        -36.371164,
+        -27.982774,
+        -21.065952,
+        -27.307607
+      ]
+    },
+    {
+      "frequencyHz": 8000,
+      "levelsDb": [
+        -61.196079,
+        -53.234422,
+        -45.257804,
+        -37.189145,
+        -28.534922,
+        -21.073912
+      ]
+    },
+    {
+      "frequencyHz": 0,
+      "levelsDb": [
+        "-inf",
+        "-inf",
+        "-inf",
+        "-inf",
+        "-inf",
+        "-inf"
+      ]
+    }
+  ]
+}
