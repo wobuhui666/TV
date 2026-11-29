@@ -75,7 +75,7 @@ const Intro: React.FC = () => {
     const screenIn = ramp(f, 186, 300);
     return <AbsoluteFill style={{background: '#07090b'}}>
         <Stage/>
-        <div style={{position: 'absolute', top: 96, left: 116, opacity: ramp(f, 8, 45)}}><Brand small/></div>
+        <div style={{position: 'absolute', top: 96, left: 116, opacity: ramp(f, 8, 45) * (1 - ramp(f, 180, 230))}}><Brand small/></div>
         <div style={{position: 'absolute', top: 360, left: 116, opacity: 1 - ramp(f, 180, 230)}}>
             <Type at={12} size={122}>为每一次打开，</Type>
             <Type at={38} size={122} color={CYAN}>留一点期待。</Type>
