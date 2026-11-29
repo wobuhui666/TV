@@ -1,38 +1,11 @@
-# 素材来源与署名
+# 宣传片 v2.1 素材来源与署名
 
-## 项目与画面
+本页对应 [Apple 风格宣传片 v2.1](https://github.com/5q68fs6b86-netizen/TV-JetStream-Promo/releases/tag/v2.1-apple)。
 
-- 应用与图标：[wobuhui666/TV](https://github.com/wobuhui666/TV/tree/ui/apple-tv-redesign)。
-- 应用画面：Codespace Android 模拟器实际采集；影片标题、剧集与来源名称使用本地演示数据。
-- 片头、片尾、封面和字幕排版：本次宣传片制作。
+- 应用界面：[wobuhui666/TV](https://github.com/wobuhui666/TV) 的 GitHub Actions Android 模拟器录屏；展示录制时的版本。
+- 海报与演职员信息：录制时应用展示的 TMDB 数据，版权归各自权利人。
+- 演示影片：© Blender Foundation / Blender Studio，按各作品的 CC BY 许可使用。具体作品及许可来源见[制作工程的素材说明](https://github.com/5q68fs6b86-netizen/TV-JetStream-Promo#素材与版权)。
+- 配乐：宣传片工程原创合成，钢琴与鼓点；脚本为 `scripts/make_music.py`。
+- 字体：Inter Display（SIL OFL 1.1）、MiSans；来源见制作工程。
 
-## 播放演示影片
-
-**Sintel © Blender Foundation · CC BY 3.0**
-
-- 原作品：[sintel.org](https://www.sintel.org/)
-- 许可证：[Creative Commons Attribution 3.0](https://creativecommons.org/licenses/by/3.0/)
-- 所用片段来源：[test-videos.co.uk](https://test-videos.co.uk/vids/sintel/mp4/h264/1080/Sintel_1080_10s_30MB.mp4)
-- 处理：片段缩放至 720p 并循环作为 fixture 播放素材；宣传片收录该素材在应用内播放的录屏，加上应用界面、字幕与背景音乐。原片音频未混入成片。
-- 署名与许可证地址同时出现在片尾。
-
-## 演示片库照片
-
-来源为 Unsplash；按演示画幅裁切、缩放。适用 [Unsplash License](https://unsplash.com/license)。原始图片地址：
-
-- https://images.unsplash.com/photo-1464822759023-fed622ff2c3b
-- https://images.unsplash.com/photo-1470770841072-f978cf4d019e
-- https://images.unsplash.com/photo-1480714378408-67cf0d13bc1b
-- https://images.unsplash.com/photo-1441974231531-c6227db76b6e
-- https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05
-- https://images.unsplash.com/photo-1506905925346-21bda4d32df4
-- https://images.unsplash.com/photo-1519681393784-d120267933ba
-- https://images.unsplash.com/photo-1501785888041-af3ef285b470
-
-推荐页海报为应用当时显示的页面内容，随 UI 一并截取；不作为独立图库提供。
-
-## 音乐与字体
-
-- 配乐：既有 `work/make_music.py` 合成的 96 秒立体声氛围曲，成片使用前 90 秒并做响度处理与淡出。没有使用外部录音。
-- 中文字体：文泉驿正黑（WenQuanYi Zen Hei）。版权和许可证见 `licenses/wqy-copyright.txt`。
-- 标题英文字体：DejaVu Sans。版权和许可证见 `licenses/dejavu-copyright.txt`。
+60／90 秒旧版的 Sintel、Unsplash 照片、配乐及字体许可随素材保留在[归档署名](../archive/promotional-videos/CREDITS.md)。

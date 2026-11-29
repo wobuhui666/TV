@@ -4,17 +4,13 @@
 
 面向 Android TV、电视盒子的影音应用，同时保留独立的 Android 手机版界面与构建变体。基于 [FongMi/TV](https://github.com/FongMi/TV) 与 [CatVod](https://github.com/CatVodTVOfficial/CatVodTVJarLoader)，围绕首页、片库、搜索、播放和设置，持续完善 JetStream 大屏界面与播放内核。
 
-[![TV · 点击观看 60 秒界面宣传片](docs/media/TV-promo-cover-60s.jpg)](https://customer-nkorbwmhxz04cbfd.cloudflarestream.com/b941aa27d5013806eb8fcab30cce4807/iframe)
+[![TV · JetStream 4K60 宣传片](docs/media/TV-promo-cover-4k60.jpg)](https://github.com/5q68fs6b86-netizen/TV-JetStream-Promo/releases/tag/v2.1-apple)
 
 [下载安装](#下载安装) · [功能亮点](#功能亮点) · [功能详解](#功能详解) · [近期更新](#近期已合入功能) · [构建指南](LOCAL_BUILD_ENV.md) · [内核验证](docs/player-core-sync.md) · [反馈问题](https://github.com/wobuhui666/TV/issues) · [English](README.en.md)
 
-[在线观看宣传片](https://customer-nkorbwmhxz04cbfd.cloudflarestream.com/b941aa27d5013806eb8fcab30cce4807/iframe) / [下载 MP4](https://customer-nkorbwmhxz04cbfd.cloudflarestream.com/b941aa27d5013806eb8fcab30cce4807/downloads/default.mp4) · 60 秒 · 1080p · 中文字幕与配乐
+**Apple 风格宣传片 v2.1**（64 秒 · 4K60，模拟器实录、无运动插帧）：[下载 4K60](https://github.com/5q68fs6b86-netizen/TV-JetStream-Promo/releases/download/v2.1-apple/TV-JetStream-Promo-4K60.mp4) / [下载 1080p60](https://github.com/5q68fs6b86-netizen/TV-JetStream-Promo/releases/download/v2.1-apple/TV-JetStream-Promo-1080p60.mp4) · [发布页](https://github.com/5q68fs6b86-netizen/TV-JetStream-Promo/releases/tag/v2.1-apple) · [旧版归档](docs/archive/promotional-videos/README.md)
 
-**新版 Apple 风格宣传片**（64 秒 · 4K60，最新 Release 实机录制，逐帧真实画面、无插帧）：[下载 4K60](https://github.com/5q68fs6b86-netizen/TV-JetStream-Promo/releases/download/v2.1-apple/TV-JetStream-Promo-4K60.mp4) / [下载 1080p60](https://github.com/5q68fs6b86-netizen/TV-JetStream-Promo/releases/download/v2.1-apple/TV-JetStream-Promo-1080p60.mp4) · [发布页](https://github.com/5q68fs6b86-netizen/TV-JetStream-Promo/releases/tag/v2.1-apple)
-
-[![TV · JetStream 4K60 宣传片](docs/media/TV-promo-cover-4k60.jpg)](https://github.com/5q68fs6b86-netizen/TV-JetStream-Promo/releases/tag/v2.1-apple)
-
-宣传片由模拟器实录制作，使用演示片库展示界面，不提供影片资源或订阅服务。演示片段为 Sintel © Blender Foundation（CC BY 3.0）；完整[素材来源与署名](docs/media/CREDITS.md)。
+宣传片使用演示片库展示录制时的界面，不提供影片资源或订阅服务。演示片段 © Blender Foundation / Blender Studio；[素材来源与署名](docs/media/CREDITS.md)。
 
 ## 功能亮点
 
@@ -51,11 +47,7 @@
 来源需要 WASM 时可直接使用内置解释器，无需额外安装组件。支持数值函数、同步函数导入、线性内存及超时取消；[WASM 接口与示例](docs/spider-wasm.md) 说明具体范围和旧来源兼容方式。
 
 <details>
-<summary>展开界面预览：从首页到播放与设置</summary>
-
-![TV 宣传片分镜总览：首页、片库、推荐、搜索、详情、播放、直播与主题设置](docs/media/TV-promo-contact.jpg)
-
-分镜图取自上一版 90 秒宣传片，展示录制时的界面版本；界面细节以当前应用为准。
+<summary>展开播放设置与海报墙截图</summary>
 
 2026-11-01 播放设置中的社区跳过开关：
 

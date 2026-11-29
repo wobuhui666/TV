@@ -241,8 +241,8 @@
 | `/home/ubuntu/TV-ui-redesign/docs/LOCAL.md` | [查看](../../LOCAL.md) |
 | `/home/ubuntu/TV-ui-redesign/docs/SPIDER.md` | [查看](../../SPIDER.md) |
 | `/home/ubuntu/TV-ui-redesign/docs/ech-validation.md` | [查看](../../ech-validation.md) |
-| `/home/ubuntu/TV-ui-redesign/docs/media/CREDITS.md` | [查看](../../media/CREDITS.md) |
-| `/home/ubuntu/TV-ui-redesign/docs/media/README.md` | [查看](../../media/README.md) |
+| `/home/ubuntu/TV-ui-redesign/docs/media/CREDITS.md` | [查看](../promotional-videos/CREDITS.md) |
+| `/home/ubuntu/TV-ui-redesign/docs/media/README.md` | [旧版宣传片归档](../promotional-videos/README.md) |
 | `/home/ubuntu/TV-ui-redesign/docs/player-core-sync.md` | [查看](../../player-core-sync.md) |
 | `/home/ubuntu/TV-ui-redesign/docs/spider-api-compatibility.md` | [查看](../../spider-api-compatibility.md) |
 | `/home/ubuntu/TV-ui-redesign/docs/testing/source-validation.md` | [查看](../../testing/source-validation.md) |

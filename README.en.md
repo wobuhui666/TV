@@ -4,15 +4,13 @@
 
 TV brings an Apple TV–inspired JetStream interface to Android TV, with a separate mobile interface for Android phones and tablets. Browse configured libraries, resume a series, discover titles, watch live channels, and manage playback and subtitles in one app.
 
-[![TV — watch the 60-second interface tour](docs/media/TV-promo-cover-60s.jpg)](https://customer-nkorbwmhxz04cbfd.cloudflarestream.com/b941aa27d5013806eb8fcab30cce4807/iframe)
-
-**New Apple-style promo** (64 s · 4K60, recorded on the latest release — every frame is a real captured frame, no interpolation): [4K60 MP4](https://github.com/5q68fs6b86-netizen/TV-JetStream-Promo/releases/download/v2.1-apple/TV-JetStream-Promo-4K60.mp4) · [1080p60 MP4](https://github.com/5q68fs6b86-netizen/TV-JetStream-Promo/releases/download/v2.1-apple/TV-JetStream-Promo-1080p60.mp4) · [release page](https://github.com/5q68fs6b86-netizen/TV-JetStream-Promo/releases/tag/v2.1-apple)
+[![TV · JetStream 4K60 promo](docs/media/TV-promo-cover-4k60.jpg)](https://github.com/5q68fs6b86-netizen/TV-JetStream-Promo/releases/tag/v2.1-apple)
 
 [Download APKs](https://github.com/wobuhui666/TV/releases) · [Getting started](#getting-started) · [Playback core](docs/player-core-sync.md) · [Report an issue](https://github.com/wobuhui666/TV/issues) · [简体中文](README.md)
 
-[Watch online](https://customer-nkorbwmhxz04cbfd.cloudflarestream.com/b941aa27d5013806eb8fcab30cce4807/iframe) · [download the MP4](https://customer-nkorbwmhxz04cbfd.cloudflarestream.com/b941aa27d5013806eb8fcab30cce4807/downloads/default.mp4) · 60 seconds · 1080p · H.264/AAC
+**Apple-style promo v2.1** (64 s · 4K60, emulator recordings without motion interpolation): [4K60 MP4](https://github.com/5q68fs6b86-netizen/TV-JetStream-Promo/releases/download/v2.1-apple/TV-JetStream-Promo-4K60.mp4) · [1080p60 MP4](https://github.com/5q68fs6b86-netizen/TV-JetStream-Promo/releases/download/v2.1-apple/TV-JetStream-Promo-1080p60.mp4) · [release page](https://github.com/5q68fs6b86-netizen/TV-JetStream-Promo/releases/tag/v2.1-apple) · [Earlier videos](docs/archive/promotional-videos/README.md)
 
-The tour uses emulator recordings and a demonstration library. The displayed titles and sources are examples, not a supplied content service. See [media credits](docs/media/CREDITS.md) for footage, images, music, and fonts.
+The promo shows the interface at the time of recording using a demonstration library. The displayed titles and sources are examples, not a supplied content service. Demo footage © Blender Foundation / Blender Studio; see [media credits](docs/media/CREDITS.md).
 
 ## At a glance
 
@@ -49,15 +47,6 @@ The development version uses FongMi **5.8.7** as its version baseline (`versionC
 Java and QuickJS sources can use the built-in WASM interpreter without installing another runtime. It supports scalar exports, synchronous host functions, linear memory, execution deadlines and cancellation. See [the WASM API guide](docs/spider-wasm.md) for examples and compatibility limits.
 
 ## A closer look
-
-<details>
-<summary>Open the interface overview</summary>
-
-![TV interface overview: home, library, discovery, search, playback, live TV, and settings](docs/media/TV-promo-contact.jpg)
-
-Frames from the earlier 90-second cut of the tour, showing the interface as recorded. Interface details may differ slightly from the current app.
-
-</details>
 
 The home screen puts featured artwork and continued viewing within reach. Library and discovery pages lead into search results, title details, and episode selection. Playback controls and settings use the same remote-friendly interaction patterns.
 
@@ -360,6 +349,6 @@ This fork builds on [FongMi/TV](https://github.com/FongMi/TV) and [CatVod](https
 
 The project is distributed under [GNU GPL v3.0](LICENSE.md). Third-party components retain their own licenses and notices; see [libass](third_party/libass), [MPV](third_party/mpv), [apple-like-waves](third_party/apple-like-waves/NOTICE.md), [libarchive](third_party/libarchive/NOTICE.md), and [Chicory](third_party/chicory/NOTICE.md).
 
-Promotional footage includes **Sintel © Blender Foundation, CC BY 3.0**, demonstration photos from Unsplash, and a synthesized soundtrack. See [the complete media credits](docs/media/CREDITS.md).
+Promotional footage includes Blender Foundation / Blender Studio films and a synthesized soundtrack. See [the media credits](docs/media/CREDITS.md) and the [earlier videos' credits](docs/archive/promotional-videos/CREDITS.md).
 
 TV is a media application, not a content provider. It does not supply media catalogs, subscriptions, or rights to third-party content. Add and use external sources only when you have the necessary permission.

@@ -702,7 +702,7 @@
     },
     {
       "source": "/home/ubuntu/TV-ui-redesign/docs/media/CREDITS.md",
-      "destination": "docs/media/CREDITS.md",
+      "destination": "docs/archive/promotional-videos/CREDITS.md",
       "disposition": "existing-identical",
       "sourceSha256": "72b39b42abe579d3990a5bf45a85337f8abd7100451b89c449cb83ce6a23b328"
     },

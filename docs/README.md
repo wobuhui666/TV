@@ -25,7 +25,7 @@
 | 一起看 | [Syncplay 服务端、房间、TLS 与同步行为](syncplay.md) |
 | 多设备同步 | [WebDAV 收藏、观看进度与冲突处理](webdav-sync.md) |
 | 本地构建环境 | [工具链与构建说明](../LOCAL_BUILD_ENV.md) |
-| 宣传素材 | [视频、封面与来源](media/README.md) |
+| 宣传素材 | [v2.1 视频、封面与来源](media/README.md) · [旧版归档](archive/promotional-videos/README.md) |
 
 ## 实现与验证
 
