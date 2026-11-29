@@ -1,0 +1,14 @@
+[
+  {
+    "abi": "arm64-v8a",
+    "featureSet": "aaudio android android-media-ndk audiotrack build-date clone cplugins dvbin dvdnav egl-android ffmpeg gl glibc-thread-name gpl iconv libarchive libass libavdevice libbluray libcurl libdl libplacebo linux-fstatfs lua memrchr opensles posix ppoll pthread-condattr-setclock rubberband rubberband-3 uchardet vector vt.h vulkan zlib",
+    "matchesBaselineFeatureSet": true,
+    "librarySha256": "a06d27f3d69d2f610138af9bda52750c6657ab561eb0945295c26f817e994d21"
+  },
+  {
+    "abi": "armeabi-v7a",
+    "featureSet": "aaudio android android-media-ndk audiotrack build-date clone cplugins dvbin dvdnav egl-android ffmpeg gl glibc-thread-name gpl iconv libarchive libass libavdevice libbluray libcurl libdl libplacebo linux-fstatfs lua memrchr opensles posix ppoll pthread-condattr-setclock rubberband rubberband-3 uchardet vector vt.h vulkan zlib",
+    "matchesBaselineFeatureSet": true,
+    "librarySha256": "d7659775c81ff7299be3c1035358da01f00dab473b034d332c757b6c037e9855"
+  }
+]

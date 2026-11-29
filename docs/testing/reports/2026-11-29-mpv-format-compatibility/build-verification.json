@@ -1,0 +1,42 @@
+{
+  "run": 46217811178,
+  "source": "604c2c574a24ebe9a438a541c3f141a1ba465994",
+  "apks": [
+    {
+      "file": "outputs/apk/androidTest/leanbackArm64_v8a/debug/app-leanback-arm64_v8a-debug-androidTest.apk",
+      "sha256": "9ac5f5de9258cabc4b11f16bbcc7f2356c523b2a1e12f1c78fa9cac27027bbfc",
+      "size": 1359539,
+      "abi": "arm64-v8a",
+      "package": "package: name='com.wobuhui666.android.tv.mpv134verify.test' versionCode='' versionName='' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'"
+    },
+    {
+      "file": "outputs/apk/androidTest/leanbackArmeabi_v7a/debug/app-leanback-armeabi_v7a-debug-androidTest.apk",
+      "sha256": "3b22a0e2aba87454bf05541d2c64bf927293e64dc02ce6bff16748eadd4f2822",
+      "size": 1359599,
+      "abi": "armeabi-v7a",
+      "package": "package: name='com.wobuhui666.android.tv.mpv134verify.test' versionCode='' versionName='' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'"
+    },
+    {
+      "file": "outputs/apk/leanbackArm64_v8a/debug/app-leanback-arm64_v8a-debug.apk",
+      "sha256": "679edecb169575da7c5f49cbdad57be0d142e3d597fcaa3e37a4d41e13668ba6",
+      "size": 117269984,
+      "abi": "arm64-v8a",
+      "package": "package: name='com.wobuhui666.android.tv.mpv134verify' versionCode='587' versionName='5.8.7' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'"
+    },
+    {
+      "file": "outputs/apk/leanbackArmeabi_v7a/debug/app-leanback-armeabi_v7a-debug.apk",
+      "sha256": "74156d08fabf8afb20a9859235594bd71fb635b671aec1451bcaf6b0200ac6bb",
+      "size": 112644144,
+      "abi": "armeabi-v7a",
+      "package": "package: name='com.wobuhui666.android.tv.mpv134verify' versionCode='587' versionName='5.8.7' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'"
+    }
+  ],
+  "tests": {
+    "tests": 49,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "suites": 8,
+  "nativeBytesMatchRelease6": true
+}

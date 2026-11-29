@@ -1,0 +1,42 @@
+{
+  "version": "5.8.7-mpv134.6",
+  "applicationId": "com.wobuhui666.android.tv.mpv134",
+  "abi": "armeabi-v7a",
+  "sha256": "1e26ad2d6d8c5a63a81bb75ddd749af169b6e762d295c58b7c5619585ebcf56d",
+  "videoOnly": true,
+  "results": [
+    {
+      "file": "avc.mp4",
+      "decoderPath": "视频链路: codec=h264 size=1280x720 hwdec=mediacodec requested=mediacodec,mediacodec-copy format=mediacodec hw-format=? matrix=bt.709 levels=limited primaries=bt.709 transfer=bt.1886 vo=gpu context=android dolby-vision=no"
+    },
+    {
+      "file": "hevc.mp4",
+      "decoderPath": "视频链路: codec=hevc size=1280x720 hwdec=mediacodec requested=mediacodec,mediacodec-copy format=mediacodec hw-format=? matrix=bt.709 levels=limited primaries=bt.709 transfer=bt.1886 vo=gpu context=android dolby-vision=no"
+    },
+    {
+      "file": "avc.mkv",
+      "decoderPath": "视频链路: codec=h264 size=1280x720 hwdec=mediacodec requested=mediacodec,mediacodec-copy format=mediacodec hw-format=? matrix=bt.709 levels=limited primaries=bt.709 transfer=bt.1886 vo=gpu context=android dolby-vision=no"
+    },
+    {
+      "file": "avc.ts",
+      "decoderPath": "视频链路: codec=h264 size=1280x720 hwdec=mediacodec requested=mediacodec,mediacodec-copy format=mediacodec hw-format=? matrix=bt.709 levels=limited primaries=bt.709 transfer=bt.1886 vo=gpu context=android dolby-vision=no"
+    },
+    {
+      "file": "avc.flv",
+      "decoderPath": "视频链路: codec=h264 size=1280x720 hwdec=mediacodec requested=mediacodec,mediacodec-copy format=mediacodec hw-format=? matrix=bt.709 levels=limited primaries=bt.709 transfer=bt.1886 vo=gpu context=android dolby-vision=no"
+    },
+    {
+      "file": "mpeg4.avi",
+      "decoderPath": "视频链路: codec=mpeg4 size=640x360 hwdec=mediacodec requested=mediacodec,mediacodec-copy format=mediacodec hw-format=? matrix=bt.601 levels=limited primaries=bt.601-525 transfer=bt.1886 vo=gpu context=android dolby-vision=no"
+    },
+    {
+      "file": "vp9.webm",
+      "decoderPath": "视频链路: codec=vp9 size=640x360 hwdec=mediacodec requested=mediacodec,mediacodec-copy format=mediacodec hw-format=? matrix=bt.601 levels=limited primaries=bt.601-525 transfer=bt.1886 vo=gpu context=android dolby-vision=no"
+    },
+    {
+      "file": "av1.mp4",
+      "decoderPath": "视频链路: codec=av1 size=640x360 hwdec=no requested=mediacodec,mediacodec-copy format=yuv420p hw-format=? matrix=auto levels=limited primaries=auto transfer=auto vo=gpu context=android dolby-vision=no"
+    }
+  ],
+  "limits": "Full VideoActivity. Native path and actual screen checked. Seek, audio and sequential reuse are covered by separate matrix."
+}

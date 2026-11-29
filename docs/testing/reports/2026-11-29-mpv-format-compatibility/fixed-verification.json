@@ -1,0 +1,54 @@
+{
+  "source": "88ec05d4f84931894e394819087a468cc0f11fcd",
+  "baselineSource": "912ae9ada51605c886b34c94622df3b37864aca8",
+  "nativeRun": "46230055423",
+  "formatRun": "46230973943",
+  "signedRun": "46230973848",
+  "unitTests": 52,
+  "abiResults": {
+    "arm64": {
+      "matrixCases": 43,
+      "expectedPlay": 38,
+      "played": 38,
+      "expectedReject": 5,
+      "allPassed": true,
+      "repeatedPlaybackChecks": 20,
+      "repeatedPassed": 20
+    },
+    "armv7": {
+      "matrixCases": 43,
+      "expectedPlay": 38,
+      "played": 38,
+      "expectedReject": 5,
+      "allPassed": true,
+      "repeatedPlaybackChecks": 20,
+      "repeatedPassed": 20
+    }
+  },
+  "interruptedAttempt": {
+    "abi": "arm64",
+    "test": "repeated switching",
+    "passedBeforeSleep": 12,
+    "pixelFailuresAfterScreenTimeout": 8,
+    "preserved": true
+  },
+  "limits": [
+    "X20 only; not V55i 4K validation",
+    "18-second synthetic SDR clips",
+    "Audio muted; initialization only",
+    "No HDR, Dolby Vision or long-duration stability coverage"
+  ],
+  "signedReleaseSmoke": {
+    "abi": "armeabi-v7a",
+    "versionName": "5.8.7-mpv134.7",
+    "cases": 4,
+    "actualMpvDefaultGpu": true,
+    "screenshotsReviewed": true
+  },
+  "cleanup": {
+    "temporaryApplicationsUninstalled": true,
+    "fixtureServerStopped": true,
+    "deviceSettingsRestored": true,
+    "issueWatcherActive": true
+  }
+}

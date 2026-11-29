@@ -1,0 +1,25 @@
+{
+  "sourceCommit": "912ae9ada51605c886b34c94622df3b37864aca8",
+  "workflowRun": "46209969001",
+  "applicationId": "com.wobuhui666.android.tv.mpv134",
+  "versionName": "5.8.7-mpv134.6",
+  "signingCertificateSha256": "d02c97644246b64be6d3971c7a6604f95b06232d7c33a4333f9b00660a8f7d28",
+  "nativeBuildRun": "46163185605",
+  "nativeArchiveSha256": "1ae1a5e55e3e96e3047cf37d3c464852ee8c0ceb2922e59d063a575b07a47022",
+  "bridgeArchiveSha256": "5be68fb11ba3b22df1f2804f0da88bc4887a5945b5bea5a6f80836618951a87c",
+  "files": [
+    {
+      "file": "TV-MPV134-arm64-v8a-coexist.apk",
+      "sha256": "dec12bfe3f32f5d6c9237db4cc528df5dab8c749b3ba5d3d2d1b2c091214771b",
+      "size": 105128281,
+      "abi": "arm64-v8a"
+    },
+    {
+      "file": "TV-MPV134-armeabi-v7a-coexist.apk",
+      "sha256": "1e26ad2d6d8c5a63a81bb75ddd749af169b6e762d295c58b7c5619585ebcf56d",
+      "size": 101447173,
+      "abi": "armeabi-v7a"
+    }
+  ],
+  "v55iTested": false
+}

@@ -1,0 +1,77 @@
+{
+  "sourceCommit": "912ae9ada51605c886b34c94622df3b37864aca8",
+  "workflowRun": "46209969001",
+  "versionName": "5.8.7-mpv134.6",
+  "device": {
+    "model": "X20",
+    "sdk": 29,
+    "abi": "arm64-v8a"
+  },
+  "appPackage": "com.wobuhui666.android.tv.mpv134verify",
+  "apkSha256": {
+    "app-leanback-arm64_v8a-debug.apk": "9cae355e79c83125d351d3d824e1c9a84f00fac23214fbd30a4ecaf60947a10a",
+    "app-leanback-arm64_v8a-debug-androidTest.apk": "d322efdee0710b617b0eb3ed9a670a6443b90b3b3ba73afc9486c7869dd43c23"
+  },
+  "tests": [
+    {
+      "class": "MpvCacheLeaseTest",
+      "tests": 3,
+      "passed": 3,
+      "elapsedSeconds": 6.447,
+      "coverage": [
+        "native ownership after failed second create and repeated release",
+        "ordered phase export across player release and native recreation",
+        "injected stall: retained ownership, unavailable native, watchdog phase, eventual completion"
+      ]
+    },
+    {
+      "class": "MpvManifestFormatTest",
+      "tests": 1,
+      "passed": 1,
+      "elapsedSeconds": 9.916,
+      "coverage": [
+        "same server HLS body misdetected as PNG without MIME hint",
+        "declared HLS: production PlaySpec -> MediaItem -> MpvPlayer -> native, 1080p time advance and colored pixels",
+        "same instance next MP4: native file format restored and 1080p colored pixels"
+      ]
+    }
+  ],
+  "logExcerpts": [
+    "[2026-11-29 09:28:29.295] MpvPlayer: 可用视频轨: id=1 selected=yes codec=hevc size=1920x1080 bitrate=630013 albumart=no",
+    "[2026-11-29 09:28:29.371] MpvPlayer: 视频链路: codec=hevc size=1920x1080 hwdec=mediacodec requested=mediacodec,mediacodec-copy format=mediacodec hw-format=? matrix=bt.709 levels=limited primaries=bt.709 transfer=bt.1886 vo=gpu context=android dolby-vision=no",
+    "[2026-11-29 09:28:30.450] MpvNative: destroy-stage=wake-event-thread",
+    "[2026-11-29 09:28:30.451] MpvNative: destroy-stage=join-event-thread",
+    "[2026-11-29 09:28:30.452] MpvNative: destroy-stage=terminate-core",
+    "[2026-11-29 09:28:30.561] MpvNative: destroy-stage=complete"
+  ],
+  "limits": [
+    "X20, not V55i",
+    "Timeout is a deliberate diagnostic callback stall, not reproduction of the V55i driver/root cause",
+    "Debug host with production MpvPlayer, not full VideoActivity interaction",
+    "Video-only synthetic HTTP fixtures; no V55i 4K performance or Bilibili authentication validation"
+  ],
+  "releaseArmv7Smoke": {
+    "package": "com.wobuhui666.android.tv.mpv134",
+    "version": "5.8.7-mpv134.6",
+    "apkSha256": "1e26ad2d6d8c5a63a81bb75ddd749af169b6e762d295c58b7c5619585ebcf56d",
+    "abi": "armeabi-v7a",
+    "result": "HEVC 1920x1080 direct hardware playback, visible synthetic motion, phase logging and successful release",
+    "logExcerpts": [
+      "[2026-11-29 09:31:48.981] MpvPlayer: 可用视频轨: id=1 selected=yes codec=hevc size=1920x1080 bitrate=630013 albumart=no",
+      "[2026-11-29 09:31:49.030] MpvPlayer: 视频链路: codec=hevc size=1920x1080 hwdec=mediacodec requested=mediacodec,mediacodec-copy format=mediacodec hw-format=? matrix=bt.709 levels=limited primaries=bt.709 transfer=bt.1886 vo=gpu context=android dolby-vision=no",
+      "[2026-11-29 09:32:32.616] MpvNative: destroy-stage=wake-event-thread",
+      "[2026-11-29 09:32:32.617] MpvNative: destroy-stage=join-event-thread",
+      "[2026-11-29 09:32:32.619] MpvNative: destroy-stage=terminate-core",
+      "[2026-11-29 09:32:32.623] MpvNative: destroy-stage=complete",
+      "[2026-11-29 09:32:32.624] MpvPlayer: destroy 完成, reason=release elapsedMs=15",
+      "[2026-11-29 09:32:56.406] MpvPlayer: 诊断版本: app=5.8.7-mpv134.6 package=com.wobuhui666.android.tv.mpv134 sdk=29 manufacturer=incar model=X20 hardware=ums512_1h10 board=ums512_1h10 process64=false abis=arm64-v8a,armeabi-v7a,armeabi",
+      "[2026-11-29 09:32:58.865] MpvPlayer: 可用视频轨: id=1 selected=yes codec=hevc size=1920x1080 bitrate=630013 albumart=no",
+      "[2026-11-29 09:32:58.909] MpvPlayer: 视频链路: codec=hevc size=1920x1080 hwdec=mediacodec requested=mediacodec,mediacodec-copy format=mediacodec hw-format=? matrix=bt.709 levels=limited primaries=bt.709 transfer=bt.1886 vo=gpu context=android dolby-vision=no",
+      "[2026-11-29 09:33:10.254] MpvNative: destroy-stage=wake-event-thread",
+      "[2026-11-29 09:33:10.256] MpvNative: destroy-stage=join-event-thread",
+      "[2026-11-29 09:33:10.257] MpvNative: destroy-stage=terminate-core",
+      "[2026-11-29 09:33:10.259] MpvNative: destroy-stage=complete",
+      "[2026-11-29 09:33:10.260] MpvPlayer: destroy 完成, reason=release elapsedMs=8"
+    ]
+  }
+}

@@ -3,7 +3,9 @@ package com.fongmi.android.tv.player.mpv;
 import android.content.Context;
 import android.graphics.Rect;
 import android.graphics.SurfaceTexture;
+import android.os.Build;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.text.TextUtils;
 import android.view.Surface;
 import android.view.SurfaceHolder;
@@ -29,6 +31,8 @@ import androidx.media3.common.util.UnstableApi;
 import androidx.media3.common.util.Util;
 
 import com.fongmi.android.tv.App;
+import com.fongmi.android.tv.BuildConfig;
+import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.bean.Sub;
 import com.fongmi.android.tv.cache.CacheLease;
 import com.fongmi.android.tv.player.PlaybackSpecs;
@@ -38,6 +42,7 @@ import com.fongmi.android.tv.player.media.MediaItemFactory;
 import com.fongmi.android.tv.player.media.PlaySpec;
 import com.fongmi.android.tv.setting.PlayerSetting;
 import com.fongmi.android.tv.utils.MpvLogCollector;
+import com.fongmi.android.tv.utils.Notify;
 import com.github.catvod.utils.Path;
 import com.github.catvod.crawler.diagnostics.DiagnosticLog;
 import com.google.common.collect.ImmutableList;
@@ -68,6 +73,16 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
     private static final long DESTROY_TIMEOUT_MS = 5_000L;
     private static NativeState nativeState = NativeState.IDLE;
     private static long nativeGeneration;
+    private static long nativeDestroyStartedAtMs;
+    private static volatile String nativeDestroyStage = "not-started";
+    private static boolean nativeLogObserverRegistered;
+    // Outlives the released player. It only records bridge phases, never reads
+    // native properties or posts work against the handle being destroyed.
+    private static final MPVLib.LogObserver NATIVE_LOG_OBSERVER = (prefix, level, text) -> {
+        if (!"bridge-lifecycle".equals(prefix)) return;
+        nativeDestroyStage = text;
+        MpvLogCollector.log("MpvNative", "destroy-stage=" + text);
+    };
     // MPV writes shader/ICC cache files while native destruction runs after Player.release().
     // This belongs to the native generation, not to any one Java PlayerManager instance.
     private static CacheLease nativeCacheLease;
@@ -88,6 +103,7 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
     private boolean outputReloadPending;
     private boolean awaitingOutputStart;
     private boolean recoveryHasVideo;
+    private int audioUnderruns;
 
     private PlaybackParameters playbackParameters;
     private TrackSelectionParameters trackSelectionParameters;
@@ -115,7 +131,7 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
     private boolean newlyRenderedFirstFrame;
     private long positionMs;
     private long durationMs;
-    private long bufferedPositionMs;
+    private double cachedDurationSeconds = Double.NaN;
     private long pendingStartPositionMs;
     private long pendingSeekAfterLoadMs;
     private long pendingResumeSeekMs = C.TIME_UNSET;
@@ -153,7 +169,6 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
         this.tracks = Tracks.EMPTY;
         this.positionMs = 0;
         this.durationMs = C.TIME_UNSET;
-        this.bufferedPositionMs = C.TIME_UNSET;
         this.pendingStartPositionMs = C.TIME_UNSET;
         this.pendingSeekAfterLoadMs = C.TIME_UNSET;
         this.volume = 1f;
@@ -264,6 +279,21 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
         }
     }
 
+    static void notifyNativeUnavailable() {
+        int message;
+        String details;
+        synchronized (NATIVE_LOCK) {
+            if (nativeState != NativeState.CREATING && nativeState != NativeState.DESTROYING) return;
+            long elapsed = nativeState == NativeState.DESTROYING
+                    ? SystemClock.elapsedRealtime() - nativeDestroyStartedAtMs : 0;
+            message = elapsed >= DESTROY_TIMEOUT_MS ? R.string.error_mpv_restart : R.string.error_mpv_busy;
+            details = "state=" + nativeState + " generation=" + nativeGeneration
+                    + " elapsedMs=" + elapsed + " destroy-stage=" + nativeDestroyStage;
+        }
+        MpvLogCollector.logError("MpvPlayer", "MPV 切换不可用: " + details);
+        App.post(() -> Notify.show(message));
+    }
+
     @Override
     protected State getState() {
         State.Builder builder = new State.Builder()
@@ -283,10 +313,13 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
                 .setTextOffsetMs(textOffsetMs);
         newlyRenderedFirstFrame = false;
         if (mediaItem == null) return builder.build();
+        long bufferedPositionMs = getBufferedPositionMs();
         builder.setPlaylist(ImmutableList.of(buildMediaItemData()))
                 .setCurrentMediaItemIndex(0)
                 .setContentPositionMs(Math.max(0, positionMs))
-                .setContentBufferedPositionMs(PositionSupplier.getConstant(getBufferedPositionMs()));
+                .setContentBufferedPositionMs(PositionSupplier.getConstant(bufferedPositionMs))
+                .setTotalBufferedDurationMs(PositionSupplier.getConstant(
+                        Math.max(0, bufferedPositionMs - Math.max(0, positionMs))));
         return builder.build();
     }
 
@@ -307,6 +340,7 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
     @Override
     protected ListenableFuture<?> handleStop() {
         spectrum.setLoaded(false);
+        reportPlaybackDiagnostics("stop", 0);
         beginVideoOutputPlayback();
         command("stop");
         pendingUrl = null;
@@ -324,6 +358,7 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
     @Override
     protected ListenableFuture<?> handleRelease() {
         if (closed) return Futures.immediateVoidFuture();
+        reportPlaybackDiagnostics("release", 0);
         closed = true;
         spectrum.close();
         MpvLogCollector.log("MpvPlayer", "handleRelease: stop + async destroy");
@@ -437,6 +472,7 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
         long targetMs = positionMs == C.TIME_UNSET ? 0 : Math.max(0, positionMs);
         if (durationMs > 0) targetMs = Math.min(targetMs, durationMs);
         this.positionMs = targetMs;
+        cachedDurationSeconds = Double.NaN;
         if (playbackState == Player.STATE_ENDED && mediaItem != null && mediaItem.localConfiguration != null) {
             // At EOF libmpv has closed the file. Reopen it to make replay seekable.
             beginVideoOutputPlayback();
@@ -461,6 +497,11 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
     @Override
     public void eventProperty(String property) {
         if ("track-list".equals(property)) refreshTracksOnApplicationThread();
+        else if ("demuxer-cache-duration".equals(property)) runForPlayback(() -> {
+            if (outputReloadPending) return;
+            readBufferedDuration();
+            invalidateState();
+        });
     }
 
     @Override
@@ -485,6 +526,9 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
                 }
                 case "paused-for-cache", "seeking" -> {
                     if (fileLoaded) updateBufferingState();
+                    if ("paused-for-cache".equals(property)) {
+                        reportPlaybackDiagnostics(value ? "cache-paused" : "cache-resumed", 0);
+                    }
                 }
             }
             invalidateState();
@@ -547,10 +591,16 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
     public void logMessage(String prefix, int level, String text) {
         if (TextUtils.isEmpty(text)) return;
         if (level > MpvLogLevel.MPV_LOG_LEVEL_WARN
-                && !MpvVideoPath.isDecoderConfiguration(prefix, text)) return;
+                && !MpvVideoPath.isNativeDiagnostics(prefix, text)) return;
         String message = (TextUtils.isEmpty(prefix) ? "" : prefix + ": ") + text.trim();
         if (level <= MpvLogLevel.MPV_LOG_LEVEL_ERROR) MpvLogCollector.logError("MPV", message);
         else MpvLogCollector.log("MPV", message);
+        if ("cplayer".equals(prefix) && text.contains("Audio device underrun detected.")) {
+            runForPlayback(() -> {
+                audioUnderruns++;
+                reportPlaybackDiagnostics("audio-underrun", 2_000);
+            });
+        }
         if (level <= MpvLogLevel.MPV_LOG_LEVEL_ERROR && MpvVideoOutputRecovery.isContextFailure(prefix, text)) {
             long observedGeneration = videoOutputRecovery.generation();
             runForPlayback(() -> {
@@ -560,6 +610,12 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
     }
 
     private void initialize() {
+        MpvLogCollector.log("MpvPlayer", "诊断版本: app=" + BuildConfig.VERSION_NAME
+                + " package=" + BuildConfig.APPLICATION_ID + " sdk=" + Build.VERSION.SDK_INT
+                + " manufacturer=" + Build.MANUFACTURER + " model=" + Build.MODEL
+                + " hardware=" + Build.HARDWARE + " board=" + Build.BOARD
+                + " process64=" + android.os.Process.is64Bit()
+                + " abis=" + String.join(",", Build.SUPPORTED_ABIS));
         MpvLogCollector.log("MpvPlayer", "initialize 开始 decode=" + (decode == PlayerEngine.HARD ? "硬解" : "软解")
                 + " vulkan=" + PlayerSetting.isMpvVulkan()
                 + " hdr=" + PlayerSetting.getMpvHdr());
@@ -578,6 +634,8 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
                     + " vulkan=" + PlayerSetting.isMpvVulkan()
                     + " gpu-next=" + PlayerSetting.isMpvGpuNext());
             MpvOptions.applyPostInit(configDir);
+            MpvLogCollector.log("MpvPlayer", "原生版本: mpv=" + propString("mpv-version", "?")
+                    + " ffmpeg=" + propString("ffmpeg-version", "?"));
             MPVLib.addObserver(this);
             observeProperties();
             initialized = true;
@@ -591,6 +649,10 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
         synchronized (NATIVE_LOCK) {
             if (nativeState != NativeState.IDLE) {
                 throw new IllegalStateException("MPV native 当前不可创建: " + nativeState);
+            }
+            if (!nativeLogObserverRegistered) {
+                MPVLib.addLogObserver(NATIVE_LOG_OBSERVER);
+                nativeLogObserverRegistered = true;
             }
             // acquire() leaves the cache gate before we enter any blocking native call.
             nativeCacheLease = CacheLease.acquire(Path.mpvCache());
@@ -638,14 +700,18 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
                 return;
             }
             nativeState = NativeState.DESTROYING;
+            nativeDestroyStartedAtMs = SystemClock.elapsedRealtime();
+            nativeDestroyStage = "scheduled";
             generation = nativeGeneration;
         }
         Thread destroy = new Thread(() -> {
             boolean destroyed = false;
             try {
+                nativeDestroyStage = "jni-enter";
                 MPVLib.INSTANCE.destroy();
                 destroyed = true;
-                MpvLogCollector.log("MpvPlayer", "destroy 完成, reason=" + reason);
+                MpvLogCollector.log("MpvPlayer", "destroy 完成, reason=" + reason
+                        + " elapsedMs=" + (SystemClock.elapsedRealtime() - nativeDestroyStartedAtMs));
             } catch (Throwable e) {
                 MpvLogCollector.logError("MpvPlayer", "destroy 异常, MPV 保持不可用: " + e.getMessage());
                 DiagnosticLog.record("mpv-cache", "Native destroy failed; cache ownership retained until process exit");
@@ -675,7 +741,9 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
             }
             synchronized (NATIVE_LOCK) {
                 if (destroy.isAlive() && nativeGeneration == generation && nativeState == NativeState.DESTROYING) {
-                    MpvLogCollector.logError("MpvPlayer", "destroy 超时, MPV 保持不可用, reason=" + reason);
+                    MpvLogCollector.logError("MpvPlayer", "destroy 超时, MPV 保持不可用, reason=" + reason
+                            + " generation=" + generation + " destroy-stage=" + nativeDestroyStage
+                            + " elapsedMs=" + (SystemClock.elapsedRealtime() - nativeDestroyStartedAtMs));
                 }
             }
         }, "mpv-destroy-watchdog");
@@ -732,7 +800,6 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
         this.mediaItem = MediaItemFactory.from(spec);
         this.positionMs = startPositionMs == C.TIME_UNSET ? 0 : Math.max(0, startPositionMs);
         this.durationMs = C.TIME_UNSET;
-        this.bufferedPositionMs = C.TIME_UNSET;
         this.videoSize = VideoSize.UNKNOWN;
         this.tracks = Tracks.EMPTY;
         this.trackIdsByGroupId.clear();
@@ -767,7 +834,6 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
         this.mediaItem = item;
         this.positionMs = startPositionMs == C.TIME_UNSET ? 0 : Math.max(0, startPositionMs);
         this.durationMs = C.TIME_UNSET;
-        this.bufferedPositionMs = C.TIME_UNSET;
         this.tracks = Tracks.EMPTY;
         this.trackIdsByGroupId.clear();
         this.pendingUrl = null;
@@ -786,6 +852,7 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
     }
 
     private void clearPlaylist() {
+        reportPlaybackDiagnostics("clear-playlist", 0);
         beginVideoOutputPlayback();
         command("stop");
         restoreSeekPreroll();
@@ -793,7 +860,6 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
         spec = null;
         positionMs = 0;
         durationMs = C.TIME_UNSET;
-        bufferedPositionMs = C.TIME_UNSET;
         tracks = Tracks.EMPTY;
         trackIdsByGroupId.clear();
         pendingUrl = null;
@@ -840,7 +906,11 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
                 ? startPositionMs : C.TIME_UNSET;
         pendingResumeSeekMs = C.TIME_UNSET;
         awaitingOutputStart = true;
-        command(MpvLoadFile.command(url, startPositionMs));
+        String mimeType = mediaItem != null && mediaItem.localConfiguration != null
+                ? mediaItem.localConfiguration.mimeType : null;
+        String manifestFormat = MpvLoadFile.manifestFormat(mimeType);
+        if (!manifestFormat.isEmpty()) MpvLogCollector.log("MpvPlayer", "来源声明 " + manifestFormat + "，由内容探测实际格式");
+        command(MpvLoadFile.command(url, startPositionMs, mimeType));
         command("set", "pause", playWhenReady ? "no" : "yes");
     }
 
@@ -860,6 +930,7 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
             }
             case MpvEvent.MPV_EVENT_FILE_LOADED -> {
                 if (recoverVideoOutputIfNeeded()) return;
+                if (rejectStandaloneImage()) return;
                 restorePlaybackControls();
                 fileLoaded = true;
                 loading = false;
@@ -875,6 +946,7 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
                 applyAudioEffects();
                 spectrum.setLoaded(true);
                 updateBufferingState();
+                reportPlaybackDiagnostics("file-loaded", 0);
                 invalidateState();
             }
             case MpvEvent.MPV_EVENT_AUDIO_RECONFIG -> {
@@ -921,6 +993,7 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
         if (closed || awaitingOutputStart) return;
         spectrum.setLoaded(false);
         if (recoverVideoOutputIfNeeded()) return;
+        reportPlaybackDiagnostics("end-file-" + reason, 0);
         loading = false;
         fileLoaded = false;
         boolean isError = reason == MpvEndFile.REASON_ERROR || error != 0
@@ -973,6 +1046,24 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
         invalidateState();
     }
 
+    private boolean rejectStandaloneImage() {
+        int count = Math.min(propInt("track-list/count", 0), 64);
+        boolean image = false;
+        for (int i = 0; i < count; i++) {
+            String prefix = "track-list/" + i + "/";
+            String type = propString(prefix + "type", "");
+            if ("audio".equals(type)) return false; // Audio with cover art is playable.
+            if (!"video".equals(type)) continue;
+            if (!propBoolean(prefix + "image")) return false;
+            image = true;
+        }
+        if (!image) return false;
+        command("stop");
+        fail(new PlaybackException("播放地址返回图片，无法作为视频播放", null,
+                PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED));
+        return true;
+    }
+
     private void seekAfterLoadIfNeeded() {
         if (!fileLoaded || pendingSeekAfterLoadMs == C.TIME_UNSET) return;
         long seekMs = Math.max(0, pendingSeekAfterLoadMs);
@@ -1002,6 +1093,7 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
         // Property notifications can be queued before a reload or seek completes.
         // Read the current native clock rather than publishing their stale payload.
         readPosition();
+        reportPlaybackDiagnostics("playing", 5_000);
     }
 
     private void updateBufferingState() {
@@ -1037,6 +1129,7 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
     private void readRuntimeState() {
         readPosition();
         readDuration();
+        readBufferedDuration();
         readVideoSize();
         readTracks();
         if (!canReadPosition()) return;
@@ -1065,7 +1158,11 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
         Double value = MPVLib.INSTANCE.getPropertyDouble("duration/full");
         if (value == null) value = MPVLib.INSTANCE.getPropertyDouble("duration");
         durationMs = value == null ? C.TIME_UNSET : secondsToMs(value, C.TIME_UNSET);
-        bufferedPositionMs = durationMs;
+    }
+
+    private void readBufferedDuration() {
+        cachedDurationSeconds = canReadPosition() && !propBoolean("seeking")
+                ? propDouble("demuxer-cache-duration", Double.NaN) : Double.NaN;
     }
 
     private void readVideoSize() {
@@ -1092,6 +1189,13 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
     private void reportVideoPath() {
         String line = videoPath.changed(MpvVideoPath.describe(name -> propString(name, null), selectedVideoDolbyProfile()));
         if (line != null) MpvLogCollector.log("MpvPlayer", "视频链路: " + line);
+    }
+
+    private void reportPlaybackDiagnostics(String reason, long intervalMs) {
+        if (closed || !fileLoaded || (!MpvLogCollector.isEnabled() && !DiagnosticLog.isEnabled())) return;
+        if (!videoPath.takeSample(SystemClock.elapsedRealtime(), intervalMs)) return;
+        MpvLogCollector.log("MpvPlayer", "播放采样: reason=" + reason + " "
+                + MpvVideoPath.performance(name -> propString(name, null), audioUnderruns));
     }
 
     PlaybackSpecs getPlaybackSpecs() {
@@ -1167,6 +1271,8 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
                 idsByGroupId.put(groupId, id);
             }
             tracks = groups.isEmpty() ? Tracks.EMPTY : new Tracks(groups);
+            String videoTracks = videoPath.changedTracks(MpvVideoPath.videoTracks(name -> propString(name, null)));
+            if (videoTracks != null) MpvLogCollector.log("MpvPlayer", "可用视频轨: " + videoTracks);
             trackIdsByGroupId.clear();
             trackIdsByGroupId.putAll(idsByGroupId);
             applySecondaryTrack();
@@ -1341,6 +1447,8 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
         MPVLib.INSTANCE.observeProperty("duration", MpvFormat.MPV_FORMAT_DOUBLE);
         MPVLib.INSTANCE.observeProperty("pause", MpvFormat.MPV_FORMAT_FLAG);
         MPVLib.INSTANCE.observeProperty("paused-for-cache", MpvFormat.MPV_FORMAT_FLAG);
+        // NONE also reports unavailable values, clearing an earlier buffer estimate.
+        MPVLib.INSTANCE.observeProperty("demuxer-cache-duration", MpvFormat.MPV_FORMAT_NONE);
         MPVLib.INSTANCE.observeProperty("speed", MpvFormat.MPV_FORMAT_DOUBLE);
         MPVLib.INSTANCE.observeProperty("audio-delay", MpvFormat.MPV_FORMAT_DOUBLE);
         MPVLib.INSTANCE.observeProperty("sub-delay", MpvFormat.MPV_FORMAT_DOUBLE);
@@ -1397,6 +1505,8 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
     private void beginVideoOutputPlayback() {
         videoOutputRecovery.beginPlayback();
         videoPath.reset();
+        audioUnderruns = 0;
+        cachedDurationSeconds = Double.NaN;
         pendingResumeSeekMs = C.TIME_UNSET;
         outputReloadPending = false;
         awaitingOutputStart = false;
@@ -1782,9 +1892,8 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
     }
 
     private long getBufferedPositionMs() {
-        if (bufferedPositionMs != C.TIME_UNSET) return bufferedPositionMs;
-        if (durationMs != C.TIME_UNSET) return durationMs;
-        return Math.max(0, positionMs);
+        double cache = canReadPosition() && !outputReloadPending ? cachedDurationSeconds : Double.NaN;
+        return MpvBuffering.bufferedPositionMs(positionMs, durationMs, cache);
     }
 
     private int getInt(String property, int fallback) {

@@ -260,6 +260,8 @@
     <string name="error_play_flag">暫無線路資料</string>
     <string name="error_play_timeout">連線逾時</string>
     <string name="error_play_timeout_mpv">Exo 播放逾時，已改用 MPV 內核重試</string>
+    <string name="error_mpv_busy">MPV 正忙，請稍後再試</string>
+    <string name="error_mpv_restart">MPV 結束未完成，請在系統設定中強制停止本應用程式後重新開啟</string>
     <string name="error_dolby_fallback">已切換杜比視界平台解碼器</string>
     <string name="error_tunnel_fallback">隧道播放失敗，已關閉並重試</string>
     <string name="error_decode_fallback">硬解失敗，已切換軟解</string>

@@ -1,0 +1,38 @@
+{
+  "sourceCommit": "912ae9ada51605c886b34c94622df3b37864aca8",
+  "probeSha256": "c48325ae98766efc8d2b859acbba40eb6d80f2901828cf9ae2d98f25e5c64b1d",
+  "device": "X20 / API 29 / ARM64",
+  "results": [
+    {
+      "case": "manifest-hls",
+      "firstFrameMs": 3798,
+      "textureUpdates": 136,
+      "elapsedMs": 8300,
+      "firstHwdec": "mediacodec",
+      "firstPixelFormat": "mediacodec",
+      "error": null,
+      "video-format": "hevc",
+      "video-dec-params/w": "1920",
+      "video-dec-params/h": "1080",
+      "time-pos": "4.600000",
+      "frame-drop-count": "0",
+      "decoder-frame-drop-count": "0"
+    },
+    {
+      "case": "manifest-dash",
+      "firstFrameMs": 6440,
+      "textureUpdates": 146,
+      "elapsedMs": 12461,
+      "firstHwdec": "no",
+      "firstPixelFormat": "yuv420p",
+      "error": null,
+      "video-format": "hevc",
+      "video-dec-params/w": "3840",
+      "video-dec-params/h": "2160",
+      "time-pos": "6.083333",
+      "frame-drop-count": "0",
+      "decoder-frame-drop-count": "0"
+    }
+  ],
+  "scope": "Standalone native probe using production MpvLoadFile and native libraries; does not cover full application MediaItem MIME propagation."
+}

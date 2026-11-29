@@ -1,0 +1,22 @@
+[
+  {
+    "file": "hevc10.mkv",
+    "pid": "32263",
+    "videoPath": "11-29 14:30:53.826 32263 32263 D MpvLogCollector: [2026-11-29 14:30:53.826] MpvPlayer: 视频链路: codec=hevc size=1280x720 hwdec=no requested=mediacodec,mediacodec-copy format=yuv420p10 hw-format=? matrix=auto levels=limited primaries=auto transfer=auto vo=gpu context=android dolby-vision=no"
+  },
+  {
+    "file": "avc.ts",
+    "pid": "32263",
+    "videoPath": "11-29 14:31:07.070 32263 32263 D MpvLogCollector: [2026-11-29 14:31:07.069] MpvPlayer: 视频链路: codec=h264 size=1280x720 hwdec=mediacodec requested=mediacodec,mediacodec-copy format=mediacodec hw-format=? matrix=bt.709 levels=limited primaries=bt.709 transfer=bt.1886 vo=gpu context=android dolby-vision=no"
+  },
+  {
+    "file": "hls-wrong.php",
+    "pid": "32263",
+    "videoPath": "11-29 14:31:20.639 32263 32263 D MpvLogCollector: [2026-11-29 14:31:20.638] MpvPlayer: 视频链路: codec=h264 size=1280x720 hwdec=mediacodec requested=mediacodec,mediacodec-copy format=mediacodec hw-format=? matrix=bt.709 levels=limited primaries=bt.709 transfer=bt.1886 vo=gpu context=android dolby-vision=no"
+  },
+  {
+    "file": "avc.mp4",
+    "pid": "32263",
+    "videoPath": "11-29 14:31:59.625 32263 32263 D MpvLogCollector: [2026-11-29 14:31:59.625] MpvPlayer: 视频链路: codec=h264 size=1280x720 hwdec=mediacodec requested=mediacodec,mediacodec-copy format=mediacodec hw-format=? matrix=bt.709 levels=limited primaries=bt.709 transfer=bt.1886 vo=gpu context=android dolby-vision=no"
+  }
+]

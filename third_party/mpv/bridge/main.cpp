@@ -36,6 +36,26 @@ std::atomic<bool> g_event_thread_request_exit(false);
 static pthread_t event_thread_id;
 static jobject global_appctx;
 
+// Send teardown phases directly: the event thread is being stopped and the
+// released player's observers have already been removed. No mpv calls here.
+static void log_destroy_stage(JNIEnv *env, const char *stage) {
+    ALOGI("destroy-stage=%s", stage);
+    if (env->ExceptionCheck() || !mpv_MPVLib || !mpv_MPVLib_logMessage_SiS)
+        return;
+    jstring prefix = env->NewStringUTF("bridge-lifecycle");
+    jstring message = prefix ? env->NewStringUTF(stage) : NULL;
+    if (prefix && message)
+        env->CallStaticVoidMethod(mpv_MPVLib, mpv_MPVLib_logMessage_SiS,
+                                 prefix, (jint) MPV_LOG_LEVEL_INFO, message);
+    if (env->ExceptionCheck()) {
+        // A diagnostic observer must never prevent native cleanup.
+        env->ExceptionClear();
+        ALOGE("Unable to forward MPV teardown diagnostic");
+    }
+    if (prefix) env->DeleteLocalRef(prefix);
+    if (message) env->DeleteLocalRef(message);
+}
+
 static void prepare_environment(JNIEnv *env, jobject appctx) {
     setlocale(LC_NUMERIC, "C");
 
@@ -91,11 +111,15 @@ jni_func(void, destroy) {
 
     // poke event thread and wait for it to exit
     g_event_thread_request_exit = true;
+    log_destroy_stage(env, "wake-event-thread");
     mpv_wakeup(g_mpv);
+    log_destroy_stage(env, "join-event-thread");
     pthread_join(event_thread_id, NULL);
 
+    log_destroy_stage(env, "terminate-core");
     mpv_terminate_destroy(g_mpv);
     g_mpv = NULL;
+    log_destroy_stage(env, "complete");
 }
 
 jni_func(void, command, jobjectArray jarray) {

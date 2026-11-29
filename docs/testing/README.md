@@ -7,7 +7,8 @@
 | 2026-11-29 | [FongMi 三项稳定性适配](reports/2026-11-29-fongmi-stability/README.md) | 网络排队超时、首页分类刷新和播放页重建；构建与设备覆盖以报告为准 |
 | 2026-11-29 | [Exo／MPV 控制栏真实音浪](reports/2026-11-29-mpv-spectrum/README.md) | 新增「设置 → 播放 → 播放音浪」开关，默认开启；完整 ARM64 构建、X20 遥控设置及双内核开关回归通过。先前 15 项 JUnit、输出 PCM／FFT 与渲染验证保留；覆盖边界见报告 |
 | 2026-11-28 | [Trakt / Bangumi 手机扫码连接](reports/2026-11-28-bangumi-phone/README.md) | GHA：28 项网页、40 项专项与 1,389 项完整应用单测、24 项 API 34 检查及 Preview 构建通过；含 Trakt 官网授权／手机 Client ID，真实账号未覆盖 |
-| 2026-11-28 | [MPV 海思偏色与卡顿](reports/2026-11-28-mpv-hisi-color/README.md) | 两张现场照片对照、FFmpeg NV21 映射冲突、原函数补丁前后回归及日志补全；候选补丁未替换原生库，V55i 未实测 |
+| 2026-11-29 | [X20 MPV 格式兼容与根因修复](reports/2026-11-29-mpv-format-compatibility/README.md) | Mali framebuffer 提交与 HLS 内容探测修复；52 项单测，两 ARM 各 43 项矩阵、20 次连续播放／跳播通过；保留旧缺陷及 ARM64 熄屏中断证据，X20 不替代 V55i |
+| 2026-11-28 | [MPV 海思偏色与卡顿](reports/2026-11-28-mpv-hisi-color/README.md) | NV21／裁剪修复、39 项回归及新版共存 APK 通过；X20 运动片段未复现持续欠载，4K 回退软解；两个 ARM 包配置入口通过；11-29 V55i 确认 720p 颜色正常，原 4K 未验收；退出超时与 HDR 实际 480p 分别追踪，HLS 误识别修正已由 GHA、44 单测与 X20 4 项设备回归通过，发布 `.6` 共存包 |
 | 2026-11-28 | [WEX 自建源迁移与 X20 实测](reports/2026-11-28-wex-x20/README.md) | 16 个点播源、3 个电视直播源；Kazumi Android 10／API 9 与上游同步、MP4 并发及双向拖动、斗鱼直连对照、哔哩 4K 抽测及直播帧证据；18 处引用迁至 zhhshss、9 处解析地址替换；Wex 官方入口同步、旧 JAR 清理和 MyPan 分类验证；23 处 jsdmirror 引用、自建 JAR 改后缀与 X20 加载验证；不覆盖全部频道与 MPV |
 | 2026-11-28 | [TV 播放器倍速工具栏](reports/2026-11-28-playback-speed/README.md) | GHA：Preview 构建、1,373 项单测与 API 34 六种布局／主题组合通过；含触摸、遥控确认和截图，未验证真实播放或实体电视 |
 | 2026-11-28 | [网页日志与图标对齐](reports/2026-11-28-web-logs/README.md) | GHA：18 项网页、10 项专项与 1,373 项完整应用单测、17 项 API34 回归及 Preview 构建通过；含真实 logcat → HTTP |
