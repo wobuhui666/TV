@@ -51,6 +51,18 @@ def main():
             codec = work / "current" / abi / "libavcodec.so"
             if b"HiSilicon NV21 workaround applied:" not in codec.read_bytes():
                 raise SystemExit(f"HiSilicon fix is absent from {abi}")
+            compat = manifest.get("mpvCompatibility")
+            if compat:
+                patch = hashlib.sha256((ROOT / "patches/mpv-format-compat.patch").read_bytes()).hexdigest()
+                library = work / "current" / abi / "libmpv.so"
+                if patch != compat["patchSha256"] or hashlib.sha256(library.read_bytes()).hexdigest() != compat["builds"][abi]["librarySha256"]:
+                    raise SystemExit(f"MPV compatibility build does not match source: {abi}")
+                before = symbols(args.readelf, work / "original" / abi / "libmpv.so")[1]
+                after = symbols(args.readelf, library)[1]
+                if before - after:
+                    raise SystemExit(f"Lost MPV exported ABI: {abi}: {sorted(before - after)}")
+                if b"Mali framebuffer submission synchronization enabled." not in library.read_bytes():
+                    raise SystemExit(f"MPV renderer correction missing: {abi}")
             print(f"{abi}: 7 FFmpeg libraries retain exported ABI; all versioned media imports resolve; compiled NV21 fix present")
 
 

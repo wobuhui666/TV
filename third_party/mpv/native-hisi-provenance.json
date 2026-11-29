@@ -1,6 +1,6 @@
 {
   "originalArchiveSha256": "d3f22c64ab90a1476b489c2b4f06de8296672497f2998161efb4d906f9a4a66c",
-  "archiveSha256": "1ae1a5e55e3e96e3047cf37d3c464852ee8c0ceb2922e59d063a575b07a47022",
+  "archiveSha256": "d93e4f9239c100166208fc0709dc8308d1c33ed6cabe277a62831cba632e9785",
   "nativeBuildRun": "46163185605",
   "patchSha256": "a0358aceeef4e58bcca0d706c011eacb496865d4f4c9f9aa1d10bf9744cc3a77",
   "originalLibraries": {
@@ -166,5 +166,89 @@
     "armeabi-v7a/libswscale.so": [
       "149de3310b092191d81dad7e15b99a9d43246d6d25a87bdfd785d4b92a2f482e"
     ]
+  },
+  "mpvCompatibility": {
+    "nativeBuildRun": "46230055423",
+    "patchSha256": "ec21e348da964dd68ff213eaf779ee1d9b51aa55c4467827e59dd925ea9eb536",
+    "previousLibraries": {
+      "arm64-v8a/libmpv.so": "b1f2061e4868731236d407fdb7ac494a472d937fa9ce909f982cec82f9b96802",
+      "armeabi-v7a/libmpv.so": "a1251ce2b22160cbc218889231ab990a68047a5264ebc650b5cc9abec0d4b237"
+    },
+    "builds": {
+      "arm64-v8a": {
+        "mpvCommit": "cca559b41ceb0bb7731cf6ef2e1f33276cd30c42",
+        "libassCommit": "3087d2b2ffda76602a17f9b09d25cb8addc8d313",
+        "libplaceboCommit": "b694a21bf2dc176c1e98b8a13c6421a0de5f3da5",
+        "abi": "arm64-v8a",
+        "ndk": "29.0.14206865",
+        "sourceTreesSha256": {
+          "bzip2": "3a8326371056bac5f2d247f1d5145da35e6c18e134e1f2e9f8960135da263caf",
+          "curl": "b8e2b0bc197b8eb5ab7d9ba4c5fefb40bfc48d6f60ea53662abf23183fa28295",
+          "dav1d": "dbf48b84d03bc6ecd6aee2cb577b7e05458c2ea1f6bfeda334b301b779d8414e",
+          "ffmpeg": "8ff6f704dca45437b8454cbcc2bb421430fe0baf20667da5bae34f29aff455f5",
+          "fontconfig": "f31f122535edaf31883704e094cf2a2211b2383c7d555786056fe6e3d2e5dc33",
+          "freetype2": "5047d65ffede054246ba6cda460ca8bf974eab623841a844b69467f042b0baf0",
+          "fribidi": "f82bc600db3d6b170abdce5fe21db20dd939d109532e74d28dfa62544e0fbf9c",
+          "harfbuzz": "350a72362b413cd4edc438a29e5d913b4bc289dbe224faf8e67e5c00a0b7a8a5",
+          "libarchive": "3914dccc457bd8113d4b2e8f12fd88b4fa758c15dcb8fdee77ea575468caf2f9",
+          "libaribcaption": "db1a77af668901bae60ef87fb310c4c1be4dc54a83376c5d81ba2d591c45e673",
+          "libass": "7e522ac7b06e5a2c5076964bcfa78f8d5260abdba6d076722074c2f8ccde1b4a",
+          "libbluray": "25d10bb5f2c2ec4b94ac5540db2507ca267d5b4126450711836d141035abdeea",
+          "libdvdnav": "88044086416af67642c36c63520c9036895abd69a66a88a0c5befe9781ad3847",
+          "libdvdread": "3bf450385bf8e6497513bb888597c4f766e0630931c373139d5a2d55994a0573",
+          "libiconv": "4d4f019af82e5a3b3e13ab47a5959ab953966e1fc0582fcecd22e5cbc20e00a4",
+          "libplacebo": "4126a59ee93942d309bd586d8d28548c91ab40350fda39cf067086546767290a",
+          "libxml2": "fe141eac733a793b2ce6bf39f6470fbc4f96416d4a3799bbade8bd5cf674ff3b",
+          "lua": "bec263fdcd5a9de2f2c9974f6091d615b602304350e1d821370d20c660f1259e",
+          "mbedtls": "71ceb4c0d69ab7547845cabf7083d0f37f6e0965aed7b65615fc3110b34b5877",
+          "mpv": "f5701ac03e259bcb074b1097e4ef1ac37722afafb01646f538c3c53281864055",
+          "rubberband": "bae8127d1f8059d82d7e77805fc7e3bc0fb7c5c22f248bcccd2809a86c5a2cb2",
+          "shaderc": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "uchardet": "9cf661857da6c16c99c90f3d450bedfb29894c0499a3958e5774e066a9ac3633",
+          "unibreak": "0878bcf55f80a8973df20ea36f27618709a0f52f44eff5ea4686e6c64aa681a9",
+          "xz": "9856f1a36381bfaaa17597f45194dad81364722d6f000aa6f28095cdb917f7ef",
+          "zstd": "8dbc66cab0f33ffd1945679f7fe93b177f16c8478bbe87abd7adc6ea056a1613"
+        },
+        "patchSha256": "ec21e348da964dd68ff213eaf779ee1d9b51aa55c4467827e59dd925ea9eb536",
+        "librarySha256": "a06d27f3d69d2f610138af9bda52750c6657ab561eb0945295c26f817e994d21"
+      },
+      "armeabi-v7a": {
+        "mpvCommit": "cca559b41ceb0bb7731cf6ef2e1f33276cd30c42",
+        "libassCommit": "3087d2b2ffda76602a17f9b09d25cb8addc8d313",
+        "libplaceboCommit": "b694a21bf2dc176c1e98b8a13c6421a0de5f3da5",
+        "abi": "armeabi-v7a",
+        "ndk": "29.0.14206865",
+        "sourceTreesSha256": {
+          "bzip2": "3a8326371056bac5f2d247f1d5145da35e6c18e134e1f2e9f8960135da263caf",
+          "curl": "b8e2b0bc197b8eb5ab7d9ba4c5fefb40bfc48d6f60ea53662abf23183fa28295",
+          "dav1d": "dbf48b84d03bc6ecd6aee2cb577b7e05458c2ea1f6bfeda334b301b779d8414e",
+          "ffmpeg": "8ff6f704dca45437b8454cbcc2bb421430fe0baf20667da5bae34f29aff455f5",
+          "fontconfig": "f31f122535edaf31883704e094cf2a2211b2383c7d555786056fe6e3d2e5dc33",
+          "freetype2": "5047d65ffede054246ba6cda460ca8bf974eab623841a844b69467f042b0baf0",
+          "fribidi": "f82bc600db3d6b170abdce5fe21db20dd939d109532e74d28dfa62544e0fbf9c",
+          "harfbuzz": "350a72362b413cd4edc438a29e5d913b4bc289dbe224faf8e67e5c00a0b7a8a5",
+          "libarchive": "3914dccc457bd8113d4b2e8f12fd88b4fa758c15dcb8fdee77ea575468caf2f9",
+          "libaribcaption": "db1a77af668901bae60ef87fb310c4c1be4dc54a83376c5d81ba2d591c45e673",
+          "libass": "7e522ac7b06e5a2c5076964bcfa78f8d5260abdba6d076722074c2f8ccde1b4a",
+          "libbluray": "25d10bb5f2c2ec4b94ac5540db2507ca267d5b4126450711836d141035abdeea",
+          "libdvdnav": "88044086416af67642c36c63520c9036895abd69a66a88a0c5befe9781ad3847",
+          "libdvdread": "3bf450385bf8e6497513bb888597c4f766e0630931c373139d5a2d55994a0573",
+          "libiconv": "4d4f019af82e5a3b3e13ab47a5959ab953966e1fc0582fcecd22e5cbc20e00a4",
+          "libplacebo": "4126a59ee93942d309bd586d8d28548c91ab40350fda39cf067086546767290a",
+          "libxml2": "fe141eac733a793b2ce6bf39f6470fbc4f96416d4a3799bbade8bd5cf674ff3b",
+          "lua": "bec263fdcd5a9de2f2c9974f6091d615b602304350e1d821370d20c660f1259e",
+          "mbedtls": "71ceb4c0d69ab7547845cabf7083d0f37f6e0965aed7b65615fc3110b34b5877",
+          "mpv": "f5701ac03e259bcb074b1097e4ef1ac37722afafb01646f538c3c53281864055",
+          "rubberband": "bae8127d1f8059d82d7e77805fc7e3bc0fb7c5c22f248bcccd2809a86c5a2cb2",
+          "shaderc": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "uchardet": "9cf661857da6c16c99c90f3d450bedfb29894c0499a3958e5774e066a9ac3633",
+          "unibreak": "0878bcf55f80a8973df20ea36f27618709a0f52f44eff5ea4686e6c64aa681a9",
+          "xz": "9856f1a36381bfaaa17597f45194dad81364722d6f000aa6f28095cdb917f7ef",
+          "zstd": "8dbc66cab0f33ffd1945679f7fe93b177f16c8478bbe87abd7adc6ea056a1613"
+        },
+        "patchSha256": "ec21e348da964dd68ff213eaf779ee1d9b51aa55c4467827e59dd925ea9eb536",
+        "librarySha256": "d7659775c81ff7299be3c1035358da01f00dab473b034d332c757b6c037e9855"
+      }
+    }
   }
 }

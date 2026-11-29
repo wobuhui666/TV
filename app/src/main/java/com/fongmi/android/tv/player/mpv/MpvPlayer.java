@@ -894,7 +894,7 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
         String mimeType = mediaItem != null && mediaItem.localConfiguration != null
                 ? mediaItem.localConfiguration.mimeType : null;
         String manifestFormat = MpvLoadFile.manifestFormat(mimeType);
-        if (!manifestFormat.isEmpty()) MpvLogCollector.log("MpvPlayer", "按来源声明加载格式: " + manifestFormat);
+        if (!manifestFormat.isEmpty()) MpvLogCollector.log("MpvPlayer", "来源声明 " + manifestFormat + "，由内容探测实际格式");
         command(MpvLoadFile.command(url, startPositionMs, mimeType));
         command("set", "pause", playWhenReady ? "no" : "yes");
     }
@@ -914,6 +914,7 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
             }
             case MpvEvent.MPV_EVENT_FILE_LOADED -> {
                 if (recoverVideoOutputIfNeeded()) return;
+                if (rejectStandaloneImage()) return;
                 restorePlaybackControls();
                 fileLoaded = true;
                 loading = false;
@@ -1025,6 +1026,24 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
         else if (reason == MpvEndFile.REASON_STOP && mediaItem == null) playbackState = Player.STATE_IDLE;
         else if (reason == MpvEndFile.REASON_QUIT) playbackState = Player.STATE_IDLE;
         invalidateState();
+    }
+
+    private boolean rejectStandaloneImage() {
+        int count = Math.min(propInt("track-list/count", 0), 64);
+        boolean image = false;
+        for (int i = 0; i < count; i++) {
+            String prefix = "track-list/" + i + "/";
+            String type = propString(prefix + "type", "");
+            if ("audio".equals(type)) return false; // Audio with cover art is playable.
+            if (!"video".equals(type)) continue;
+            if (!propBoolean(prefix + "image")) return false;
+            image = true;
+        }
+        if (!image) return false;
+        command("stop");
+        fail(new PlaybackException("播放地址返回图片，无法作为视频播放", null,
+                PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED));
+        return true;
     }
 
     private void seekAfterLoadIfNeeded() {

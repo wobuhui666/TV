@@ -8,14 +8,19 @@ public class MpvLoadFileTest {
     @Test public void explicitHlsHintWorksWithMisleadingExtensionAndKeepsDeferredSeek() {
         String url = "https://media.test/cover.php?token=fixture";
         for (String mime : new String[]{"application/x-mpegURL", " APPLICATION/VND.APPLE.MPEGURL ; charset=utf-8", "audio/x-mpegurl"}) {
-            assertArrayEquals(new String[]{"loadfile", url, "replace", "-1", "demuxer=lavf,demuxer-lavf-format=hls"},
+            assertArrayEquals(new String[]{"loadfile", url, "replace", "-1", "demuxer=lavf"},
                     MpvLoadFile.command(url, 8_000, mime));
         }
     }
     @Test public void explicitDashAndLocalStartShareThePerFileOptionsArgument() {
         assertArrayEquals(new String[]{"loadfile", "/cache/manifest.data", "replace", "-1",
-                        "demuxer=lavf,demuxer-lavf-format=dash,start=8.125"},
+                        "demuxer=lavf,start=8.125"},
                 MpvLoadFile.command("/cache/manifest.data", 8_125, "application/dash+xml"));
+    }
+    @Test public void incorrectManifestHintMustNotForceAContainer() {
+        String[] command = MpvLoadFile.command("https://media.test/video.mp4", 0, "application/x-mpegURL");
+        assertEquals("demuxer=lavf", command[4]);
+        assertFalse(String.join(" ", command).contains("demuxer-lavf-format"));
     }
     @Test public void unknownMimeAndNextFileDoNotInheritOrInjectDemuxerOptions() {
         MpvLoadFile.command("https://media.test/data", 0, "application/x-mpegURL");

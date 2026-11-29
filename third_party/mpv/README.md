@@ -1,14 +1,16 @@
 # FongMi MPV native bundle
 
-`mpv-android-ffmpeg9-native.zip` retains MPV and libc++ from
-`FongMi/mpv-android` workflow run `31346106984` at commit `99a60ad214`.
+`mpv-android-ffmpeg9-native.zip` starts from `FongMi/mpv-android` workflow run
+`31346106984` at commit `99a60ad214` and retains its libc++ runtime.
+MPV is rebuilt from the same `cca559b41` revision with the format and Mali
+rendering corrections described below; the JNI bridge is packaged separately.
 Its seven FFmpeg libraries were rebuilt for issue #134 in
 [GHA run 46163185605](https://github.com/wobuhui666/TV/actions/runs/46163185605),
 using the original producer recipes and exact FFmpeg commit recorded by Media3.
 
 - FFmpeg commit: `04482c8d13ac27b2a9fe93f5d388929eef8af5f4` (`release-9.0-fongmi`)
 - Architectures: `arm64-v8a`, `armeabi-v7a`
-- Archive SHA-256: `1ae1a5e55e3e96e3047cf37d3c464852ee8c0ceb2922e59d063a575b07a47022`
+- Archive SHA-256: `d93e4f9239c100166208fc0709dc8308d1c33ed6cabe277a62831cba632e9785`
 - Original archive SHA-256: `d3f22c64ab90a1476b489c2b4f06de8296672497f2998161efb4d906f9a4a66c`
 - The app keeps `classes.jar` and assets from
   `app/libs/mpv-android-lib-v0.0.3.aar`.
@@ -87,7 +89,8 @@ patched source passes the two crop cases and the existing mapping/copy tests.
 The patch is compiled into both bundled ARM ABIs. The codec logs its original
 layout and an explicit `HiSilicon NV21 workaround applied` line when it matches.
 The 2026-11-29 V55i log confirms the raw format and NV21 branch on H.264
-852×480. Colour comparison and the original 4K HEVC validation remain pending. The correction does not fix direct MediaCodec initialization or promise
+720p in the later playback report, with normal colours reported by the user.
+The original 4K HEVC validation remains pending. The correction does not fix direct MediaCodec initialization or promise
 to remove 4K copy-decoding stutter.
 
 `settings.gradle` runs [sync_media3_runtime.py](sync_media3_runtime.py) for the
@@ -129,3 +132,56 @@ The script checks source hashes, extracts the actual mapping and semi-planar
 copy functions, and compares the original and patched results. It is a host
 regression, not a MediaCodec or complete FFmpeg build. Source links, photo
 comparison and device coverage are in the [#134 investigation](../../docs/testing/reports/2026-11-28-mpv-hisi-color/README.md).
+
+## MPV format detection and Mali rendering
+
+[patches/mpv-format-compat.patch](patches/mpv-format-compat.patch) targets the
+same MPV commit as the original runtime. It changes two paths:
+
+- FFmpeg 9's HLS probe requires a matching extension or MIME even when the
+  bytes contain HLS tags. The lavf probe derives an HLS MIME hint from a bounded
+  `#EXTM3U` header and a line beginning with an HLS playlist tag. It still probes
+  the actual bytes; an incorrect source HLS declaration no longer forces MP4
+  through the HLS demuxer. Explicit HLS/DASH declarations can pass the app's
+  image-extension guard, while MPV rejects standalone image tracks after loading.
+  Audio with cover art remains allowed.
+- On Mali GLES, pending offscreen raster passes are submitted with `glFlush`
+  before the default framebuffer consumes them. X20's Mali-G52 r21 driver
+  produced black pixels and `GL_OUT_OF_MEMORY` in this transition even though
+  the intermediate pixels were correct. The flush submits work without waiting
+  for GPU completion. The default `gpu` renderer, decoded pixel depth and
+  single-pass path are retained.
+
+The build retains libplacebo 7.375.0 at
+`b694a21bf2dc176c1e98b8a13c6421a0de5f3da5`, including raw external YUV
+sampling used by the existing AImageReader path. Packaging rejects a build
+with different MPV, libplacebo or libass source revisions.
+
+Rebuild with NDK r29, Python 3.12, Meson 1.11.1 and the tools installed by the
+[compatibility workflow](../../.github/workflows/mpv-native-compat.yml):
+
+```bash
+python3 third_party/mpv/build_compat_mpv.py --ndk /path/to/android-ndk-r29 \
+  --abi arm64-v8a --work /tmp/mpv-compat-arm64 --output /tmp/mpv-compat/arm64
+# Repeat with armeabi-v7a and a fresh work/output directory.
+python3 third_party/mpv/package_compat_mpv.py /tmp/mpv-compat --run-id BUILD_ID
+python3 third_party/mpv/verify_hisi_runtime.py --original /path/to/original-native.zip
+python3 third_party/mpv/verify_bridge.py
+```
+
+The package step replaces only the two `libmpv.so` files, retaining the already
+verified FFmpeg colour/crop fixes. The provenance records source revisions,
+source tree and patch hashes, and each output library hash. Build failures are
+propagated through dependency scripts and the workflow's logging pipe.
+
+The host HLS boundary check uses AddressSanitizer/UBSan:
+
+```bash
+python3 third_party/mpv/verify_format_probe.py --mpv-source /path/to/unmodified-mpv
+```
+
+[mpv-gles-submission.c](../../tools/testing/mpv-gles-submission.c) reproduces
+the framebuffer defect with actual libmpv and EGL on X20. It checks the final
+pixel and GL error, with an optional diagnostic flush for comparison against
+the original library. Device results and limitations belong to the
+[format compatibility report](../../docs/testing/reports/2026-11-29-mpv-format-compatibility/README.md).

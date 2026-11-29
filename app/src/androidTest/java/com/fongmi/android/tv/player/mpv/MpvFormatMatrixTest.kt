@@ -54,6 +54,8 @@ class MpvFormatMatrixTest {
         val cases = try { JSONArray(connection.inputStream.bufferedReader().use { it.readText() }) }
             finally { connection.disconnect() }
         val selection = InstrumentationRegistry.getArguments().getString("mpv_format_cases", "")!!.split(',').filter { it.isNotBlank() }
+        val repeats = InstrumentationRegistry.getArguments().getString("mpv_format_repeat", "1")!!.toInt()
+        assertTrue(repeats in 1..20)
         val saved = HashMap(Prefers.getPrefers().all)
         val settings = mapOf("player_engine" to PlayerSetting.ENGINE_MPV, "mpv_gpu_next" to false,
             "mpv_vulkan" to false, "mpv_hdr" to 2, "mpv_anime4k" to 0, "mpv_log_enabled" to true,
@@ -81,14 +83,15 @@ class MpvFormatMatrixTest {
                 assertTrue(manager.player is MpvPlayer)
                 manager.player.volume = 0f
             }
-            for (i in 0 until cases.length()) {
-                val input = cases.getJSONObject(i)
+            for (i in 0 until cases.length() * repeats) {
+                val input = cases.getJSONObject(i % cases.length())
                 val name = input.getString("id")
                 if (selection.isNotEmpty() && name !in selection) continue
                 assertTrue(name.matches(Regex("[a-z0-9_-]+")))
                 val path = input.getString("path")
                 assertTrue(path.startsWith('/') && !path.contains(".."))
                 val row = JSONObject().put("id", name).put("expected", input.getString("expected"))
+                    .put("iteration", i / cases.length() + 1)
                 rows.put(row)
                 val started = SystemClock.elapsedRealtime()
                 main { MpvLogCollector.clear(); callbackError = null }
@@ -106,6 +109,7 @@ class MpvFormatMatrixTest {
                             (manager.player.playbackState == Player.STATE_READY && manager.player.currentPosition > 1_200)
                     } }
                     val error = main { manager.player.playerError?.toString() ?: callbackError }
+                    row.put("rejectedByPlayer", error != null)
                     if (error != null) throw AssertionError(error)
                     assertTrue("Actual MPV must remain selected", main { manager.player is MpvPlayer })
                     assertEquals(input.getInt("width"), main { manager.player.videoSize.width })
@@ -141,7 +145,8 @@ class MpvFormatMatrixTest {
                 } finally {
                     val expected = input.getString("expected")
                     val played = row.optBoolean("played")
-                    val passed = expected == "probe" || (expected == "play" && played) || (expected == "reject" && !played)
+                    val passed = expected == "probe" || (expected == "play" && played) ||
+                        (expected == "reject" && !played && row.optBoolean("rejectedByPlayer"))
                     row.put("passedExpectation", passed).put("elapsedMs", SystemClock.elapsedRealtime() - started)
                     row.put("diagnostics", JSONArray(MpvLogCollector.getLogs().takeLast(24)))
                     if (!passed) failures++
@@ -174,6 +179,7 @@ class MpvFormatMatrixTest {
 
     private fun snapshot(row: JSONObject) = main {
         for (name in listOf("file-format", "video-format", "hwdec-current", "video-dec-params/w", "video-dec-params/h",
+            "video-dec-params/pixelformat", "current-vo", "options/gpu-dumb-mode",
             "audio-codec-name", "audio-params/samplerate", "audio-params/channels", "current-ao", "time-pos",
             "frame-drop-count", "decoder-frame-drop-count", "options/demuxer-lavf-format")) {
             row.put(name, MPVLib.getPropertyString(name) ?: JSONObject.NULL)

@@ -50,17 +50,18 @@ class MpvManifestFormatTest {
                 spec.setFormat(mime)
                 engine!!.start(spec, C.TIME_UNSET)
             }
-            // The same installed app reproduces the old behavior without the source hint.
+            // Content probing must work even when both HTTP MIME and extension are wrong.
             play(url, null)
-            await(20_000) { main { engine!!.player.playerError != null } }
+            awaitVideo(engine!!, activity)
+            assertEquals("hls", main { MPVLib.getPropertyString("file-format") })
 
             play(url, "application/x-mpegURL")
             awaitVideo(engine!!, activity)
             assertEquals("hls", main { MPVLib.getPropertyString("file-format") })
-            assertEquals("hls", main { MPVLib.getPropertyString("options/demuxer-lavf-format") })
+            assertNotEquals("hls", main { MPVLib.getPropertyString("options/demuxer-lavf-format") })
 
             // Loading plain MP4 in the same native instance must restore auto detection.
-            play("$origin/long-motion.mp4", null)
+            play("$origin/long-motion.mp4", "application/x-mpegURL")
             awaitVideo(engine!!, activity)
             assertTrue(main { MPVLib.getPropertyString("file-format") }.orEmpty().contains("mp4"))
             assertNotEquals("hls", main { MPVLib.getPropertyString("options/demuxer-lavf-format") })

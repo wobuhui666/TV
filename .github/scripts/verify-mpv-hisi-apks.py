@@ -44,7 +44,7 @@ with zipfile.ZipFile(root / "third_party/mpv/mpv-android-ffmpeg9-native.zip") as
                 if hashlib.sha256(bundle.read(f"lib/{abi}/{library}")).hexdigest() != expected:
                     raise SystemExit(f"APK contains stale FFmpeg: {abi}/{library}")
             if bundle.read(f"lib/{abi}/libmpv.so") != runtime.read(f"{abi}/libmpv.so"):
-                raise SystemExit("The test unexpectedly changed libmpv")
+                raise SystemExit("APK libmpv does not match the verified runtime")
             if bundle.read(f"lib/{abi}/libplayer.so") != bridge.read(f"{abi}/libplayer.so"):
                 raise SystemExit("The test unexpectedly changed the extended JNI bridge")
         target = destination / f"TV-MPV134-{abi}-coexist.apk"
@@ -57,6 +57,7 @@ report = {"sourceCommit": os.environ["GITHUB_SHA"], "workflowRun": os.environ["G
           "applicationId": package, "versionName": os.environ["TV_VERSION_NAME"],
           "signingCertificateSha256": next(iter(certificates)),
           "nativeBuildRun": native["nativeBuildRun"], "nativeArchiveSha256": native["archiveSha256"],
+          "mpvCompatibilityBuildRun": native.get("mpvCompatibility", {}).get("nativeBuildRun"),
           "bridgeArchiveSha256": hashlib.sha256((root / "third_party/mpv/mpv-android-ffmpeg9-bridge.zip").read_bytes()).hexdigest(),
           "files": results, "v55iTested": False}
 (destination / "build-verification.json").write_text(json.dumps(report, indent=2) + "\n")

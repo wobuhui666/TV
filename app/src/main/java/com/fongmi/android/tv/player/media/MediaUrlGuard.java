@@ -20,7 +20,19 @@ public final class MediaUrlGuard {
     }
 
     public static boolean shouldReject(String url, String format) {
-        return isImageFormat(format) || isImageUrl(url);
+        if (isImageFormat(format)) return true;
+        // A manifest may legitimately be served under a CDN's image path.
+        // The player still validates its actual content when opening it.
+        return !isManifestFormat(format) && isImageUrl(url);
+    }
+
+    private static boolean isManifestFormat(String format) {
+        if (format == null) return false;
+        return switch (format.split(";", 2)[0].trim().toLowerCase(Locale.ROOT)) {
+            case "application/x-mpegurl", "application/vnd.apple.mpegurl",
+                    "audio/mpegurl", "audio/x-mpegurl", "application/dash+xml" -> true;
+            default -> false;
+        };
     }
 
     private static boolean isImageFormat(String format) {

@@ -8,6 +8,22 @@ import static org.junit.Assert.assertTrue;
 public class MediaUrlGuardTest {
 
     @Test
+    public void shouldAllowExplicitManifestAtImagePath() {
+        for (String format : new String[]{"application/x-mpegURL", "APPLICATION/VND.APPLE.MPEGURL; charset=utf-8",
+                "audio/mpegurl", "audio/x-mpegurl", "application/dash+xml"}) {
+            assertFalse(MediaUrlGuard.shouldReject("https://example.com/playlist.PNG?token=abc", format));
+        }
+    }
+
+    @Test
+    public void shouldStillRejectImagesWithUnrecognizedOrImageDeclarations() {
+        for (String format : new String[]{null, "", "application/octet-stream", "hls,script=bad", "image/png"}) {
+            assertTrue(MediaUrlGuard.shouldReject("https://example.com/poster.png", format));
+        }
+        assertTrue(MediaUrlGuard.shouldReject("https://example.com/stream.m3u8", "image/png"));
+    }
+
+    @Test
     public void shouldRejectTplvImageResource() {
         String url = "https://p3-dcd-sign.byteimg.com/tos-cn-i-f042mdwyw7/44de9796e7ae4a38bb374d4573fd50fe~tplv-f042mdwyw7-image.image?lk3s=13ddc783";
 

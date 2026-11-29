@@ -18,7 +18,9 @@ final class MpvLoadFile {
 
     static String[] command(String url, long startPositionMs, String mimeType) {
         String format = manifestFormat(mimeType);
-        String options = format.isEmpty() ? "" : "demuxer=lavf,demuxer-lavf-format=" + format;
+        // The bundled lavf probe recognizes HLS from its content. A source MIME
+        // chooses the demuxer family, never overrides MP4/DASH/etc. signatures.
+        String options = format.isEmpty() ? "" : "demuxer=lavf";
         if (startPositionMs > 0 && !deferInitialSeek(url)) {
             if (!options.isEmpty()) options += ",";
             options += "start=" + String.format(Locale.US, "%.3f", startPositionMs / 1000.0);
