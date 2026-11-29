@@ -3,6 +3,10 @@ name: Build isolated TV validation APKs
 on:
   workflow_dispatch:
     inputs:
+      spectrum:
+        description: Build the isolated spectrum package for Exo and MPV device regression
+        type: boolean
+        default: false
       configuration_dialog:
         description: Build configuration dialog verification in its dedicated Android package
         type: boolean
@@ -49,7 +53,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        package: ${{ fromJSON(inputs.configuration_dialog && '["sourceprobe"]' || '["sourceprobe","preview"]') }}
+        package: ${{ fromJSON(inputs.spectrum && '["spectrum"]' || inputs.configuration_dialog && '["sourceprobe"]' || '["sourceprobe","preview"]') }}
     env:
       VALIDATION_PACKAGE: ${{ inputs.configuration_dialog && matrix.package == 'sourceprobe' && 'sourceprobe.wexdialog' || matrix.package }}
       MEDIA3_SOURCE_DIR: ${{ github.workspace }}/.media3
