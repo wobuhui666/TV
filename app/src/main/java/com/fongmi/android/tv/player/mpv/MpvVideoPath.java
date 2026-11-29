@@ -5,10 +5,12 @@ import java.util.function.UnaryOperator;
 /** One log line naming the decoder path and colour signalling of the video being shown. */
 final class MpvVideoPath {
     private String reported = "";
+    private String reportedTracks = "";
     private long lastSampleMs = Long.MIN_VALUE;
 
     void reset() {
         reported = "";
+        reportedTracks = "";
         lastSampleMs = Long.MIN_VALUE;
     }
 
@@ -21,6 +23,32 @@ final class MpvVideoPath {
         if (line == null || line.isEmpty() || line.equals(reported)) return null;
         reported = line;
         return line;
+    }
+
+    String changedTracks(String line) {
+        if (line == null || line.isEmpty() || line.equals(reportedTracks)) return null;
+        reportedTracks = line;
+        return line;
+    }
+
+    /** Shows what the demuxer offered and selected, without titles, URLs or headers. */
+    static String videoTracks(UnaryOperator<String> property) {
+        StringBuilder result = new StringBuilder();
+        for (int i = 0; i < 64; i++) {
+            String prefix = "track-list/" + i + "/";
+            String type = read(property, prefix + "type");
+            if (type.isEmpty()) break;
+            if (!"video".equals(type)) continue;
+            if (result.length() > 0) result.append("; ");
+            result.append("id=").append(shown(read(property, prefix + "id")))
+                    .append(" selected=").append(shown(read(property, prefix + "selected")))
+                    .append(" codec=").append(shown(read(property, prefix + "codec")))
+                    .append(" size=").append(shown(read(property, prefix + "demux-w")))
+                    .append('x').append(shown(read(property, prefix + "demux-h")))
+                    .append(" bitrate=").append(shown(read(property, prefix + "demux-bitrate")))
+                    .append(" albumart=").append(shown(read(property, prefix + "albumart")));
+        }
+        return result.toString();
     }
 
     /** Native buffer layout is needed to distinguish NV12/NV21 and stride/crop errors. */

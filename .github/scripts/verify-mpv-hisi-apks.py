@@ -57,6 +57,7 @@ report = {"sourceCommit": os.environ["GITHUB_SHA"], "workflowRun": os.environ["G
           "applicationId": package, "versionName": os.environ["TV_VERSION_NAME"],
           "signingCertificateSha256": next(iter(certificates)),
           "nativeBuildRun": native["nativeBuildRun"], "nativeArchiveSha256": native["archiveSha256"],
+          "bridgeArchiveSha256": hashlib.sha256((root / "third_party/mpv/mpv-android-ffmpeg9-bridge.zip").read_bytes()).hexdigest(),
           "files": results, "v55iTested": False}
 (destination / "build-verification.json").write_text(json.dumps(report, indent=2) + "\n")
 (destination / "SHA256SUMS").write_text("".join(f"{row['sha256']}  {row['file']}\n" for row in results))

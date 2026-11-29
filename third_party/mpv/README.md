@@ -35,9 +35,11 @@ APIs and is excluded by `mpv/build.gradle`.
 
 - Bridge source: [Aryan447/mpvlibAndroid v0.0.3](https://github.com/Aryan447/mpvlibAndroid/tree/5d658fe77b607db7f6e4141770fe7861c888b1e0/app/src/main/jni),
   commit `5d658fe77b607db7f6e4141770fe7861c888b1e0`.
-  The `.cpp` and `.h` files in `bridge/` are unchanged except for trailing
-  whitespace normalization; the local Android
-  makefiles link them against the bundled runtime. See `bridge/LICENSE` (MIT).
+  The local bridge adds four teardown phase messages in `main.cpp`, forwarded
+  directly to a process-wide log observer after the player observer is removed.
+  The release order and native ownership guard are retained. Other imported
+  code only has trailing whitespace normalization; the local Android makefiles
+  link it against the bundled runtime. See `bridge/LICENSE` (MIT).
 - FFmpeg 9 public headers: `FongMi/FFmpeg` commit
   `03d9533176e98bb9fbf569c1f34968e73e948dd9` on `release-9.0-fongmi`,
   preceding the runtime build; libavcodec/libavformat 63, libavutil 61,
@@ -48,7 +50,7 @@ APIs and is excluded by `mpv/build.gradle`.
 - Toolchain: official Android NDK r29 (`29.0.14206865`), Android API 24,
   shared libc++, with 16 KiB page alignment for arm64.
 - Bridge archive SHA-256:
-  `29b1ef4c8d0b48475c1b5dba464d46157d7ec2e13ce913a67fcca93e4b2c20d6`.
+  `5be68fb11ba3b22df1f2804f0da88bc4887a5945b5bea5a6f80836618951a87c`.
 
 Rebuild on Linux with Python 3, Make, tar, and NDK r29:
 
@@ -84,8 +86,8 @@ patched source passes the two crop cases and the existing mapping/copy tests.
 
 The patch is compiled into both bundled ARM ABIs. The codec logs its original
 layout and an explicit `HiSilicon NV21 workaround applied` line when it matches.
-V55i device validation remains pending; the original log lacks the raw format
-value. The correction does not fix direct MediaCodec initialization or promise
+The 2026-11-29 V55i log confirms the raw format and NV21 branch on H.264
+852×480. Colour comparison and the original 4K HEVC validation remain pending. The correction does not fix direct MediaCodec initialization or promise
 to remove 4K copy-decoding stutter.
 
 `settings.gradle` runs [sync_media3_runtime.py](sync_media3_runtime.py) for the

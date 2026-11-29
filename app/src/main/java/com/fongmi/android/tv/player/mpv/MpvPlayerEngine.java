@@ -48,6 +48,14 @@ public class MpvPlayerEngine implements PlayerEngine {
         }
     }
 
+    public static void notifyNativeUnavailable() {
+        try {
+            MpvPlayer.notifyNativeUnavailable();
+        } catch (Throwable e) {
+            MpvLogCollector.logError("MpvPlayerEngine", "无法读取 MPV 状态: " + e);
+        }
+    }
+
     @Override
     public Type getType() {
         return Type.MPV;

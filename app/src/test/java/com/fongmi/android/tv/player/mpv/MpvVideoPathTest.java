@@ -12,6 +12,49 @@ import static org.junit.Assert.assertTrue;
 
 public class MpvVideoPathTest {
     @Test
+    public void distinguishesOfferedHighResolutionFromSelectedLowResolutionWithoutReadingUrls() {
+        Map<String, String> values = new HashMap<>();
+        values.put("track-list/0/type", "audio");
+        values.put("track-list/1/type", "video");
+        values.put("track-list/1/id", "1");
+        values.put("track-list/1/selected", "yes");
+        values.put("track-list/1/codec", "h264");
+        values.put("track-list/1/demux-w", "852");
+        values.put("track-list/1/demux-h", "480");
+        values.put("track-list/2/type", "video");
+        values.put("track-list/2/id", "2");
+        values.put("track-list/2/selected", "no");
+        values.put("track-list/2/codec", "hevc");
+        values.put("track-list/2/demux-w", "3840");
+        values.put("track-list/2/demux-h", "2160");
+        String line = MpvVideoPath.videoTracks(name -> {
+            assertTrue(name.matches("track-list/[0-9]+/(type|id|selected|codec|demux-w|demux-h|demux-bitrate|albumart)"));
+            return values.get(name);
+        });
+        assertTrue(line.contains("id=1 selected=yes codec=h264 size=852x480"));
+        assertTrue(line.contains("id=2 selected=no codec=hevc size=3840x2160"));
+        assertFalse(line.contains("audio"));
+        values.remove("track-list/2/type");
+        assertFalse(MpvVideoPath.videoTracks(values::get).contains("3840x2160"));
+    }
+
+    @Test
+    public void boundsVideoTrackQueriesAndReportsChangesAfterReset() {
+        String line = MpvVideoPath.videoTracks(name -> {
+            int index = Integer.parseInt(name.split("/")[1]);
+            assertTrue(index < 64);
+            return name.endsWith("/type") ? "video" : null;
+        });
+        assertEquals(64, line.split("id=", -1).length - 1);
+        assertEquals("", MpvVideoPath.videoTracks(name -> null));
+        MpvVideoPath path = new MpvVideoPath();
+        assertEquals(line, path.changedTracks(line));
+        assertNull(path.changedTracks(line));
+        path.reset();
+        assertEquals(line, path.changedTracks(line));
+    }
+
+    @Test
     public void keepsNativeMediaCodecLayoutForColourAndCropDiagnosis() {
         assertTrue(MpvVideoPath.isDecoderConfiguration("ffmpeg/video",
                 "hevc_mediacodec: Output MediaFormat changed to {color-format=21, stride=3840, slice-height=2176}\n"));

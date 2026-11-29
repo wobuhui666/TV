@@ -7,8 +7,10 @@ on:
       - .github/workflows/mpv-hisi-test.yml
       - .github/scripts/verify-mpv-hisi-apks.py
       - app/src/main/java/com/fongmi/android/tv/player/mpv/**
+      - app/src/main/java/com/fongmi/android/tv/player/PlayerManager.java
       - app/src/main/java/com/fongmi/android/tv/utils/MpvLogCollector.java
       - third_party/mpv/mpv-android-ffmpeg9-native.zip
+      - third_party/mpv/mpv-android-ffmpeg9-bridge.zip
   workflow_dispatch:
 
 permissions:
@@ -113,6 +115,21 @@ jobs:
             --no-daemon --build-cache --max-workers=2 --console=plain
       - name: Verify actual packaged libraries and APK signatures
         run: python3 .github/scripts/verify-mpv-hisi-apks.py
+      - name: Build isolated native lifecycle verification APKs
+        env:
+          TV_APPLICATION_ID: com.wobuhui666.android.tv.mpv134verify
+        run: |
+          ./gradlew -I "$RUNNER_TEMP/mpv134.init.gradle" \
+            :app:assembleLeanbackArm64_v8aDebug :app:assembleLeanbackArm64_v8aDebugAndroidTest \
+            --no-daemon --build-cache --max-workers=2 --console=plain
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mpv134-lifecycle-device-tests
+          path: |
+            app/build/outputs/apk/leanbackArm64_v8a/debug/*.apk
+            app/build/outputs/apk/androidTest/leanbackArm64_v8a/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -132,6 +149,7 @@ jobs:
 
           - 内含海思 MediaCodec NV21 格式修复及播放诊断日志。
           - 修正 copy 解码裁剪时的色度偏移和越界读取、缓存进度误报，并补齐缓冲转换与停止前的诊断采样。
+          - 新增退出阶段诊断；退出超时后再选 MPV 会提示重开应用。此项用于定位 V55i 的销毁超时，尚未确认超时根因或修复。
           - 桌面名称：TV MPV 测试。独立包名：com.wobuhui666.android.tv.mpv134，与正式版、共存版并存，数据独立。
           - 提供 ARM64 和 ARMv7 两个 APK；系统不支持 64 位时使用 armeabi-v7a。
           - 此包等待 V55i 现场验证，不代表偏色或卡顿已通过实机验收。
