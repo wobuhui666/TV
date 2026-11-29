@@ -1,6 +1,7 @@
 package com.fongmi.android.tv.ui.custom
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.graphics.Rect
 import android.util.AttributeSet
 import androidx.annotation.DrawableRes
@@ -79,6 +80,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.semantics.semantics
@@ -89,12 +91,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.tv.material3.IconButton
 import androidx.tv.material3.IconButtonDefaults
 import androidx.tv.material3.darkColorScheme
 import com.fongmi.android.tv.R
+import com.fongmi.android.tv.player.audio.AudioSpectrumSource
+import com.fongmi.android.tv.setting.PlayerSetting
 import com.fongmi.android.tv.ui.components.JetStreamControlScrim
 import com.fongmi.android.tv.ui.components.JetStreamInfoScrim
 import com.fongmi.android.tv.ui.components.MaterialSettingsButton
@@ -105,6 +110,7 @@ import com.fongmi.android.tv.ui.components.TvFocusableSurface
 import com.fongmi.android.tv.ui.components.tvTouchInput
 import com.fongmi.android.tv.ui.theme.JetStreamAnimations
 import com.fongmi.android.tv.ui.theme.JetStreamTheme
+import com.github.catvod.utils.Prefers
 import kotlin.math.roundToLong
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -152,6 +158,13 @@ class JetStreamVodControlView @JvmOverloads constructor(
 
     private var listener: Listener? = null
     private var mediaPlayer by mutableStateOf<Player?>(null)
+    private var mediaSpectrum by mutableStateOf<AudioSpectrumSource?>(null)
+    private var spectrumVisible by mutableStateOf(PlayerSetting.isPlaybackSpectrum())
+    private val spectrumPreferenceListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == null || key == PlayerSetting.KEY_PLAYBACK_SPECTRUM) {
+            spectrumVisible = PlayerSetting.isPlaybackSpectrum()
+        }
+    }
     private var mediaTitle by mutableStateOf("")
     private var secondaryText by mutableStateOf("")
     private var tertiaryText by mutableStateOf("")
@@ -198,6 +211,17 @@ class JetStreamVodControlView @JvmOverloads constructor(
         JetStreamControls()
     }
 
+    override fun onAttachedToWindow() {
+        spectrumVisible = PlayerSetting.isPlaybackSpectrum()
+        Prefers.getPrefers().registerOnSharedPreferenceChangeListener(spectrumPreferenceListener)
+        super.onAttachedToWindow()
+    }
+
+    override fun onDetachedFromWindow() {
+        Prefers.getPrefers().unregisterOnSharedPreferenceChangeListener(spectrumPreferenceListener)
+        super.onDetachedFromWindow()
+    }
+
     override fun onFocusChanged(gainFocus: Boolean, direction: Int, previouslyFocusedRect: Rect?) {
         super.onFocusChanged(gainFocus, direction, previouslyFocusedRect)
         controlFocused = gainFocus
@@ -209,6 +233,12 @@ class JetStreamVodControlView @JvmOverloads constructor(
 
     fun setPlayer(player: Player?) {
         mediaPlayer = player
+    }
+
+    /** MediaController forwards transport commands; the local engine owns PCM analysis. */
+    fun setSpectrumSource(source: AudioSpectrumSource?) {
+        if (mediaSpectrum !== source) mediaSpectrum?.setSpectrumEnabled(false)
+        mediaSpectrum = source
     }
 
     fun setMediaTitle(title: CharSequence?, secondary: CharSequence?, tertiary: CharSequence?) {
@@ -407,7 +437,7 @@ class JetStreamVodControlView @JvmOverloads constructor(
                 .padding(horizontal = 48.dp)
                 .padding(top = 8.dp, bottom = 36.dp)
         ) {
-            MediaTitle(Modifier.fillMaxWidth())
+            MediaTitle(Modifier.fillMaxWidth(), isPlaying)
             Spacer(Modifier.height(16.dp))
             SeekerRow(
                 isPlaying = isPlaying,
@@ -582,6 +612,18 @@ class JetStreamVodControlView @JvmOverloads constructor(
                         listener?.onRepeat()
                     }
                 }
+                commands["speed"]?.takeIf { it.visible && it.label.isNotBlank() }?.let { speed ->
+                    val speedLabel = "${speed.label}×"
+                    ControlIcon(
+                        icon = R.drawable.msr_speed,
+                        isPlaying = isPlaying,
+                        enabled = true,
+                        selected = false,
+                        contentDescription = "${stringResource(R.string.playback_command_speed)} $speedLabel",
+                        showLabel = true,
+                        label = speedLabel
+                    ) { listener?.onCommand("speed") }
+                }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (episodePickerVisible) {
@@ -612,18 +654,30 @@ class JetStreamVodControlView @JvmOverloads constructor(
     }
 
     @Composable
-    private fun MediaTitle(modifier: Modifier) {
+    private fun MediaTitle(modifier: Modifier, isPlaying: Boolean) {
         val colorScheme = MaterialTheme.colorScheme
         val subtitle = subtitleText()
         Column(modifier = modifier.padding(end = 24.dp)) {
-            Text(
-                text = mediaTitle,
-                color = colorScheme.onSurface,
-                fontSize = 24.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val spectrum = mediaSpectrum ?: (mediaPlayer as? AudioSpectrumSource)
+                // Removing the native View also stops its source and frame callbacks.
+                if (spectrumVisible && spectrum != null) {
+                    AndroidView(
+                        factory = { PlaybackSpectrumView(it) },
+                        modifier = Modifier.size(width = 28.dp, height = 24.dp),
+                        update = { it.bind(spectrum, controlPanelVisible && isPlaying) }
+                    )
+                    Spacer(Modifier.width(8.dp))
+                }
+                Text(
+                    text = mediaTitle,
+                    color = colorScheme.onSurface,
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
             if (subtitle.isNotEmpty()) {
                 Spacer(Modifier.height(4.dp))
                 Text(
@@ -908,6 +962,7 @@ class JetStreamVodControlView @JvmOverloads constructor(
         contentDescription: String,
         focusRequester: FocusRequester? = null,
         showLabel: Boolean = false,
+        label: String = contentDescription,
         onClick: () -> Unit
     ) {
         val interactionSource = remember { MutableInteractionSource() }
@@ -919,7 +974,10 @@ class JetStreamVodControlView @JvmOverloads constructor(
                 enabled = enabled,
                 selected = selected,
                 interactionSource = interactionSource,
-                modifier = focusModifier.height(40.dp),
+                modifier = focusModifier.height(40.dp)
+                    .then(if (label != contentDescription) Modifier.semantics {
+                        this.contentDescription = contentDescription
+                    } else Modifier),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
             ) {
                 Icon(
@@ -928,7 +986,7 @@ class JetStreamVodControlView @JvmOverloads constructor(
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(Modifier.width(8.dp))
-                Text(contentDescription, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(label, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         } else {
             val colors = MaterialTheme.colorScheme
@@ -1190,6 +1248,6 @@ class JetStreamVodControlView @JvmOverloads constructor(
 
         private val PLAYLIST_COMMANDS = listOf("episodes", "line", "quality", "prev", "next", "change", "parse", "replay", "reset")
         private val CAPTION_COMMANDS = listOf("subtitle", "text", "audio", "video", "ai", "ai_language", "danmaku")
-        private val SETTINGS_COMMANDS = listOf("syncplay_toggle", "syncplay", "speed", "scale", "player", "decode", "opening", "ending", "edition", "chapter")
+        private val SETTINGS_COMMANDS = listOf("syncplay_toggle", "syncplay", "scale", "player", "decode", "opening", "ending", "edition", "chapter")
     }
 }

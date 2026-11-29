@@ -159,7 +159,13 @@ public class LiveActivity extends PlaybackActivity implements CustomKeyDown.List
     protected void onServiceConnected() {
         PlaybackAction.setPlaybackMode(player(), mBinding.control.action.player, mBinding.control.action.decode);
         PlaybackAction.setSpeedText(player(), mBinding.control.action.speed);
-        checkLive();
+        if (isRestoringPlayback() && mViewModel.live().getValue() != null) {
+            mPlaybackKey = player().getKey();
+            mBinding.control.action.home.setText(LiveConfig.isOnly() ? getString(R.string.live_refresh) : getHome().getName());
+            setGroup(mViewModel.live().getValue());
+            setWidth(mViewModel.live().getValue());
+            discardRestoredPlaybackResults();
+        } else checkLive();
     }
 
     @Override
@@ -252,6 +258,7 @@ public class LiveActivity extends PlaybackActivity implements CustomKeyDown.List
         mViewModel.xml().observe(this, this::setEpg);
         observeForever(mViewModel.epg(), mObserveEpg);
         mViewModel.live().observe(this, live -> {
+            if (!isPlaybackReady() || !isBindingOwner()) return;
             mViewModel.parseXml(live);
             setGroup(live);
             setWidth(live);
@@ -295,7 +302,7 @@ public class LiveActivity extends PlaybackActivity implements CustomKeyDown.List
         List<Group> items = new ArrayList<>();
         for (Group group : live.getGroups()) (group.isHidden() ? mHides : items).add(group);
         mGroupAdapter.addAll(items);
-        setPosition(LiveConfig.get().findKeepPosition(items));
+        if (!isRestoringPlayback() || !mLive.restorePlayback()) setPosition(LiveConfig.get().findKeepPosition(items));
     }
 
     private void setWidth(Live live) {
@@ -1180,7 +1187,7 @@ public class LiveActivity extends PlaybackActivity implements CustomKeyDown.List
 
     @Override
     protected void onDestroy() {
-        Source.get().exit();
+        if (!isChangingConfigurations() && isBindingOwner()) Source.get().exit();
         App.removeCallbacks(mR1, mR2, mR3);
         super.onDestroy();
     }

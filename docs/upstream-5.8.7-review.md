@@ -65,3 +65,19 @@ GitHub Actions 使用 `build-validation.yml` 构建 TV／手机 arm64 APK、运�
 
 QuickJS、Chaquopy 与构建依赖更新只做识别，未替换本地二进制或依赖版本。
 本次代码范围是网页日志、HTTP 路由与网页图标摆正／按钮居中。
+
+## 2026-11-29 三项稳定性适配
+
+上游仍固定到 `e296b5905`，本轮按本地架构适配以下三项，版本基线保持 5.8.7。
+
+| 上游提交 | 本地行为 |
+| --- | --- |
+| `3a74b0a55` 网络排队超时 | 显式 `callTimeout` 从异步请求入队开始计时，普通请求和流式请求共用；流式响应的正文继续受同一截止时间约束。0 保持无限总时长，原有连接／读取超时、来源任务取消与登录等待规则保留。 |
+| `cd4475f4e` 首页分类刷新 | `/action?do=refresh&type=home&siteKey=来源ID` 返回 `home` 并触发刷新。省略来源 ID 时使用当前来源。成功后更新首页、已打开的根分类及筛选缓存；失败保留原列表，成功的空列表允许清空。切订阅／切源／新请求后丢弃旧结果，后台分类页在恢复后再更新。来源 action 由所在 Activity 持有，分类替换不会取消它。 |
+| `4cf3a25b0` 页面重建保连接 | Application 绑定与 ViewModel 一起跨 Activity 配置重建保留；旧页面只释放自己的 UI 和回调，新页面连接当前 MediaSession。已准备的点播、直播及投屏恢复现有播放器与界面，正常退出仍释放服务。保留本地绑定归属、浏览器计数和过期请求保护。 |
+
+连接保留针对同一进程内的配置重建，不包含进程被系统终止后的播放器恢复。
+下集预加载仍按本地页面所有权清理，重建后由当前控制器重新准备。
+接口与超时语义见 [JS／Java 来源兼容说明](js-java-upstream-compatibility.md#request-deadlines-and-home-categories)。
+TV Preview 与手机 ARM64 APK 构建通过，43 项 JVM 专项和 X20 上的 31 项 Android
+回归通过；环境、测试名称和覆盖限制见[验证报告](testing/reports/2026-11-29-fongmi-stability/README.md)。

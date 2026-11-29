@@ -9,6 +9,7 @@ import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.ExoPlaybackException;
 
 import com.fongmi.android.tv.player.engine.PlayerEngine;
+import com.fongmi.android.tv.player.audio.AudioSpectrumSource;
 import com.fongmi.android.tv.player.PlaybackSpecs;
 import com.fongmi.android.tv.ai.subtitle.AiSubtitleRuntime;
 import com.fongmi.android.tv.player.media.MediaItemFactory;
@@ -51,6 +52,11 @@ public class ExoPlayerEngine implements PlayerEngine {
     @Override
     public Player getPlayer() {
         return player;
+    }
+
+    @Override
+    public AudioSpectrumSource getSpectrumSource() {
+        return next.spectrum;
     }
 
     @Override

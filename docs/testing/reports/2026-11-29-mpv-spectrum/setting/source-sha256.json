@@ -1,0 +1,16 @@
+{
+  "baseCommit": "10d60c80866af4b16c7905d1d61aa477b4167607",
+  "files": {
+    "app/src/main/java/com/fongmi/android/tv/setting/PlayerSetting.java": "a6ee666bf0bf4c6771c9f5ed7637129fa4f21c6e9c4bb1044f808c16024674fc",
+    "app/src/leanback/java/com/fongmi/android/tv/ui/activity/SettingActivity.java": "2e8c13e60512a5e34b43d7e8c5bf3979fef5c89eda4e081b867dc512112170d5",
+    "app/src/leanback/java/com/fongmi/android/tv/ui/custom/JetStreamSettingView.kt": "66e78648716c966a5cfa6576a2ca4b16fd302f69a6e3e11ed86e3c445b90b16f",
+    "app/src/leanback/java/com/fongmi/android/tv/ui/custom/JetStreamVodControlView.kt": "7edf60391dc7a675dac280a3e216390c8c32f36ee5a9e9eddde8bb174bab568b",
+    "app/src/androidTest/java/com/fongmi/android/tv/player/exo/ExoSpectrumAndroidTest.kt": "0735d2aa7c04ce6f4caa44f66aa97632d321ccb37bbcddbf8785e0a25d8dc83b",
+    "app/src/androidTest/java/com/fongmi/android/tv/player/mpv/MpvSpectrumAndroidTest.kt": "e1ab9ec8177be02ab605ae348fedf5cce04139ced5e204883a7f6be715fb0439",
+    "app/src/leanback/res/values/strings.xml": "fddbdc9bc2c2723b5ed6119c620f67da2949f25ddc3ff7feb173eed9909cbfee",
+    "app/src/leanback/res/values-zh-rCN/strings.xml": "a3711f970b23f7d2e24326ff36da709dda1b5bde8a4aa3ac2e29ba1f22a84596",
+    "app/src/leanback/res/values-zh-rTW/strings.xml": "71e43a91d2016e49d3040d7e9a0b2ad54a0e7ace2452138ef8af17028b9bb318"
+  },
+  "appApkSha256": "317820049b14601b749f11b4625f2d9712620ca30059f9a77448708a897f03ad",
+  "testApkSha256": "be133579174587582479cfc9dc07e5dd6e3ae3839bbb0fbe12f1c579101b4e4e"
+}

@@ -5,6 +5,7 @@ import androidx.media3.common.Player;
 
 import com.fongmi.android.tv.bean.Sub;
 import com.fongmi.android.tv.player.PlaybackSpecs;
+import com.fongmi.android.tv.player.audio.AudioSpectrumSource;
 import com.fongmi.android.tv.player.media.PlaySpec;
 
 public interface PlayerEngine {
@@ -15,6 +16,10 @@ public interface PlayerEngine {
     Type getType();
 
     Player getPlayer();
+
+    default AudioSpectrumSource getSpectrumSource() {
+        return getPlayer() instanceof AudioSpectrumSource source ? source : null;
+    }
 
     default PlaybackSpecs getPlaybackSpecs() { return PlaybackSpecs.EMPTY; }
 

@@ -318,7 +318,11 @@ public class TypeFragment extends BaseFragment implements CustomScroller.Callbac
     public void onItemClick(Vod item, View poster) {
         if (!isInteractive() || mViewModel == null || item == null) return;
         if (item.isAction()) {
-            mViewModel.action(requireActivity(), getViewLifecycleOwner(), getKey(), item.getAction(), this::isInteractive);
+            // Home refresh can replace this category while the source action is completing.
+            String key = getKey();
+            Site site = getSite();
+            new ViewModelProvider(requireActivity()).get(SiteViewModel.class)
+                    .action(requireActivity(), requireActivity(), key, item.getAction(), () -> VodConfig.get().getSite(key) == site);
         } else if (item.isFolder()) {
             getParent().openFolder(item.getId(), mExtends);
             headerVisible = mBinding.recycler.isHeaderVisible();

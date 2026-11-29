@@ -11,6 +11,7 @@ import androidx.media3.exoplayer.source.MediaSource;
 import androidx.media3.exoplayer.source.preload.DefaultPreloadManager;
 import androidx.media3.exoplayer.source.preload.PreloadException;
 import androidx.media3.exoplayer.source.preload.PreloadManagerListener;
+import androidx.media3.exoplayer.trackselection.ExoTrackSelection;
 
 import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.setting.PreloadSetting;
@@ -25,6 +26,7 @@ final class NextMediaPreload implements Player.Listener {
     private final Runnable task = this::update;
     private final Runnable stopped = this::clearIfStopped;
     final ExoPlayer player;
+    final ExoAudioSpectrum spectrum = new ExoAudioSpectrum();
     private MediaItem pending;
     private MediaItem foreground;
     private AbortableCallFactory calls;
@@ -37,7 +39,12 @@ final class NextMediaPreload implements Player.Listener {
     private boolean allowed;
     private boolean released;
     private final android.content.SharedPreferences.OnSharedPreferenceChangeListener preferences = (prefs, key) -> {
-        if ("preload_next".equals(key)) App.post(() -> { if (!released) update(); });
+        boolean limitsChanged = "preload_next_size".equals(key) || "preload_next_time".equals(key);
+        if ("preload_next".equals(key) || limitsChanged) App.post(() -> {
+            if (released) return;
+            if (limitsChanged && !consumed) pause();
+            update();
+        });
     };
 
     NextMediaPreload(int audioDecode, int videoDecode, Player.Listener listener,
@@ -45,7 +52,7 @@ final class NextMediaPreload implements Player.Listener {
                      PreloadCoordinator coordinator) {
         this.coordinator = coordinator;
         DefaultPreloadManager.Builder builder = new DefaultPreloadManager.Builder(App.get(),
-                ignored -> allowed ? DefaultPreloadManager.PreloadStatus.specifiedRangeLoaded(startMs, 10_000) : null)
+                ignored -> allowed ? DefaultPreloadManager.PreloadStatus.specifiedRangeLoaded(startMs, PreloadSetting.getNextEpisodeDurationMs()) : null)
                 .setMediaSourceFactory(new MediaSourceFactory(subtitles) {
                     @Override public MediaSource createMediaSource(MediaItem item) {
                         // A prepared source retains its own factory after take(). Canceling a later
@@ -61,9 +68,14 @@ final class NextMediaPreload implements Player.Listener {
                     subtitles.addSelector(selector);
                     return selector;
                 })
-                .setRenderersFactory(subtitles.renderers(ExoUtil.buildPlaybackRenderersFactory(audioDecode, videoDecode)))
-                .setLoadControl(new DefaultLoadControl.Builder()
-                        .setPlayerTargetBufferBytes(PlayerId.PRELOAD.name, 64 * 1024 * 1024).build());
+                .setRenderersFactory(subtitles.renderers(ExoUtil.buildPlaybackRenderersFactory(audioDecode, videoDecode, spectrum)))
+                .setLoadControl(new DefaultLoadControl() {
+                    @Override protected int calculateTargetBufferBytes(Parameters parameters, ExoTrackSelection[] trackSelections) {
+                        // Read each new speculative source's limit without rebuilding the foreground player.
+                        return parameters.playerId.equals(PlayerId.PRELOAD) ? PreloadSetting.getNextEpisodeSizeBytes()
+                                : super.calculateTargetBufferBytes(parameters, trackSelections);
+                    }
+                });
         manager = builder.build();
         player = ExoUtil.buildPlayer(audioDecode, videoDecode, listener, builder);
         handler = new Handler(player.getApplicationLooper());
@@ -177,6 +189,7 @@ final class NextMediaPreload implements Player.Listener {
 
     void release() {
         released = true;
+        spectrum.close();
         Prefers.getPrefers().unregisterOnSharedPreferenceChangeListener(preferences);
         player.removeListener(this);
         clear();

@@ -11,6 +11,31 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 public class MpvVideoPathTest {
+    @Test
+    public void keepsNativeMediaCodecLayoutForColourAndCropDiagnosis() {
+        assertTrue(MpvVideoPath.isDecoderConfiguration("ffmpeg/video",
+                "hevc_mediacodec: Output MediaFormat changed to {color-format=21, stride=3840, slice-height=2176}\n"));
+        assertTrue(MpvVideoPath.isDecoderConfiguration("ffmpeg/video",
+                "h264_mediacodec: Output MediaFormat changed to {color-format=19}\n"));
+        assertTrue(MpvVideoPath.isDecoderConfiguration("ffmpeg/video",
+                "hevc_mediacodec: Output crop parameters top=0 bottom=2159 left=0 right=3839\n"));
+        assertTrue(MpvVideoPath.isDecoderConfiguration("ffmpeg/video",
+                "h264_mediacodec: Output crop parameters top=0 bottom=719 left=0 right=1279\n"));
+    }
+
+    @Test
+    public void excludesFrameTrafficAndUnrelatedVerboseMessages() {
+        assertFalse(MpvVideoPath.isDecoderConfiguration("ffmpeg/video",
+                "hevc_mediacodec: Frame: width=3840 stride=3840 height=2160"));
+        assertFalse(MpvVideoPath.isDecoderConfiguration("ffmpeg/video",
+                "hevc_mediacodec: No output buffer available, try again later"));
+        assertFalse(MpvVideoPath.isDecoderConfiguration("ffmpeg/audio",
+                "hevc_mediacodec: Output MediaFormat changed to {}"));
+        assertFalse(MpvVideoPath.isDecoderConfiguration("ffmpeg/video", "Opening a private URL"));
+        assertFalse(MpvVideoPath.isDecoderConfiguration(null, "Output MediaFormat changed to {}"));
+        assertFalse(MpvVideoPath.isDecoderConfiguration("ffmpeg/video", null));
+    }
+
     private static Map<String, String> direct() {
         Map<String, String> values = new HashMap<>();
         values.put("video-format", "hevc");

@@ -124,7 +124,7 @@ public class PlaybackOwnershipAndroidTest {
             assertNotNull(service.onBind(local));
             service.onRebind(local);
             assertFalse(service.hasMediaClient());
-            assertFalse(service.onUnbind(local));
+            assertTrue(service.onUnbind(local));
             service.onRebind(new Intent(MediaBrowserService.SERVICE_INTERFACE));
             service.onUnbind(local);
             assertTrue(service.hasMediaClient());

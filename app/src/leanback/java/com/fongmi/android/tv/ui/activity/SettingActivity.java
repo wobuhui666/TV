@@ -171,6 +171,7 @@ public class SettingActivity extends BaseActivity implements ConfigListener, Sit
         setRowValue(JetStreamSettingView.KEY_CAPTION, caption[PlayerSetting.isCaption() ? 1 : 0]);
         setRowValue(JetStreamSettingView.KEY_BACKGROUND, Setting.getSwitch(PlayerSetting.isBackgroundOn()));
         setRowValue(JetStreamSettingView.KEY_PLAYBACK_CLOCK, Setting.getSwitch(PlayerSetting.isPlaybackClock()));
+        setRowValue(JetStreamSettingView.KEY_PLAYBACK_SPECTRUM, Setting.getSwitch(PlayerSetting.isPlaybackSpectrum()));
         setRowValue(JetStreamSettingView.KEY_UA, getStatus(Setting.getUa()));
         setRowValue(JetStreamSettingView.KEY_COMMUNITY_SKIP, Setting.getSwitch(Setting.isCommunitySkipEnabled()));
         setRowValue(JetStreamSettingView.KEY_MPV_ANIME4K, mpvAnime4K[PlayerSetting.getMpvAnime4K()]);
@@ -209,7 +210,12 @@ public class SettingActivity extends BaseActivity implements ConfigListener, Sit
     }
 
     private void refreshPreloadRows() {
-        setRowValue(JetStreamSettingView.KEY_PRELOAD_NEXT, Setting.getSwitch(PreloadSetting.isNextEpisode()));
+        boolean nextEpisode = PreloadSetting.isNextEpisode();
+        setRowValue(JetStreamSettingView.KEY_PRELOAD_NEXT, Setting.getSwitch(nextEpisode));
+        setNextPreloadSizeText();
+        setNextPreloadTimeText();
+        setRowVisible(JetStreamSettingView.KEY_PRELOAD_NEXT_SIZE, nextEpisode);
+        setRowVisible(JetStreamSettingView.KEY_PRELOAD_NEXT_TIME, nextEpisode);
         boolean preload = PreloadSetting.isPreload();
         setRowValue(JetStreamSettingView.KEY_PRELOAD, Setting.getSwitch(preload));
         setPreloadSizeText();
@@ -387,6 +393,10 @@ public class SettingActivity extends BaseActivity implements ConfigListener, Sit
                 PlayerSetting.putPlaybackClock(!PlayerSetting.isPlaybackClock());
                 setRowValue(JetStreamSettingView.KEY_PLAYBACK_CLOCK, Setting.getSwitch(PlayerSetting.isPlaybackClock()));
             }
+            case JetStreamSettingView.KEY_PLAYBACK_SPECTRUM -> {
+                PlayerSetting.putPlaybackSpectrum(!PlayerSetting.isPlaybackSpectrum());
+                setRowValue(JetStreamSettingView.KEY_PLAYBACK_SPECTRUM, Setting.getSwitch(PlayerSetting.isPlaybackSpectrum()));
+            }
             case JetStreamSettingView.KEY_UA -> onUa();
             case JetStreamSettingView.KEY_AI_SUBTITLE -> AiSubtitleSettingsActivity.start(this);
             case JetStreamSettingView.KEY_COMMUNITY_SKIP -> {
@@ -409,6 +419,8 @@ public class SettingActivity extends BaseActivity implements ConfigListener, Sit
             case JetStreamSettingView.KEY_DOLBY -> setDolby();
             case JetStreamSettingView.KEY_DV7 -> setDv7();
             case JetStreamSettingView.KEY_PRELOAD_NEXT -> { PreloadSetting.putNextEpisode(!PreloadSetting.isNextEpisode()); refreshPreloadRows(); }
+            case JetStreamSettingView.KEY_PRELOAD_NEXT_SIZE -> PreloadDialog.show(this, PreloadDialog.NEXT_SIZE);
+            case JetStreamSettingView.KEY_PRELOAD_NEXT_TIME -> PreloadDialog.show(this, PreloadDialog.NEXT_TIME);
             case JetStreamSettingView.KEY_PRELOAD -> setPreload();
             case JetStreamSettingView.KEY_PRELOAD_SIZE -> PreloadDialog.show(this, PreloadDialog.SIZE);
             case JetStreamSettingView.KEY_PRELOAD_TIME -> PreloadDialog.show(this, PreloadDialog.TIME);
@@ -809,7 +821,21 @@ public class SettingActivity extends BaseActivity implements ConfigListener, Sit
         } else if (type == PreloadDialog.TIME) {
             PreloadSetting.putPreloadTimeSeconds(value);
             setPreloadTimeText();
+        } else if (type == PreloadDialog.NEXT_SIZE) {
+            PreloadSetting.putNextEpisodeSizeMb(value);
+            setNextPreloadSizeText();
+        } else if (type == PreloadDialog.NEXT_TIME) {
+            PreloadSetting.putNextEpisodeTimeSeconds(value);
+            setNextPreloadTimeText();
         }
+    }
+
+    private void setNextPreloadSizeText() {
+        setRowValue(JetStreamSettingView.KEY_PRELOAD_NEXT_SIZE, FileUtil.byteCountToDisplaySize(PreloadSetting.getNextEpisodeSizeBytes()));
+    }
+
+    private void setNextPreloadTimeText() {
+        setRowValue(JetStreamSettingView.KEY_PRELOAD_NEXT_TIME, getString(R.string.player_preload_time_value, PreloadSetting.getNextEpisodeTimeSeconds()));
     }
 
     private void setPreloadSizeText() {

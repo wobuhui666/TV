@@ -1,0 +1,10 @@
+{
+  "app/src/main/java/com/fongmi/android/tv/player/audio/AudioSpectrumSource.kt": "51651aaf9ed9c1816cebef81ea93e3b74ba2ee2260bf0ecf1c6277d355b2a7bb",
+  "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvAudioSpectrum.kt": "f3111be5a288014240f087909696f7fbe24ec6a1357032aec84816198915d14a",
+  "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvSpectrumFilter.kt": "13f089a5d5837b2106dedf49d0dbab2786148f7015aa7f948ccbcb5b7befa098",
+  "app/src/main/java/com/fongmi/android/tv/player/mpv/MpvPlayer.java": "8d62ffa1092adbbcb1b0189122857f14f6e5dbccfc75a8ee1d0c817e9518c101",
+  "app/src/leanback/java/com/fongmi/android/tv/ui/custom/PlaybackSpectrumView.kt": "eda62de8954eada09ee384765d19ae9d320af5a65ee91cbd4dbf6d06b6f79f35",
+  "app/src/leanback/java/com/fongmi/android/tv/ui/custom/JetStreamVodControlView.kt": "02556f6cf9327cb686c03f3e3feab230dfd61580860519616b10979200e4631c",
+  "app/src/test/java/com/fongmi/android/tv/player/mpv/MpvSpectrumFilterTest.kt": "441184f1e5182a46eca89dd8412ec85355d286c043089823eff0f233cc9436b9",
+  "app/src/androidTest/java/com/fongmi/android/tv/player/mpv/MpvSpectrumAndroidTest.kt": "cc69628a8aa2af369d9b6cc55db235bb063adacca1b42369a41e37244b80a666"
+}

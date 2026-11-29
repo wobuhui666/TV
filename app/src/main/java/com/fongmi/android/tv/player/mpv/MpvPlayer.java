@@ -32,6 +32,7 @@ import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.bean.Sub;
 import com.fongmi.android.tv.cache.CacheLease;
 import com.fongmi.android.tv.player.PlaybackSpecs;
+import com.fongmi.android.tv.player.audio.AudioSpectrumSource;
 import com.fongmi.android.tv.player.engine.PlayerEngine;
 import com.fongmi.android.tv.player.media.MediaItemFactory;
 import com.fongmi.android.tv.player.media.PlaySpec;
@@ -59,7 +60,7 @@ import is.xyz.mpv.MPVLib.MpvLogLevel;
 import is.xyz.mpv.MPVNode;
 
 @UnstableApi
-final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, MPVLib.LogObserver {
+final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, MPVLib.LogObserver, AudioSpectrumSource {
 
     private static final long LIVE_DURATION_THRESHOLD_MS = TimeUnit.MINUTES.toMillis(1);
     private static final int[] SELECTABLE_TRACK_TYPES = {C.TRACK_TYPE_VIDEO, C.TRACK_TYPE_AUDIO, C.TRACK_TYPE_TEXT};
@@ -125,6 +126,17 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
     private int decode;
     private @Nullable String dolbyDecoderOverride;
     private boolean dolbyPlatformFallbackRequested;
+    private final MpvAudioSpectrum spectrum = new MpvAudioSpectrum();
+
+    @Override
+    public void setSpectrumEnabled(boolean enabled) {
+        spectrum.setSpectrumEnabled(enabled);
+    }
+
+    @Override
+    public boolean readSpectrum(float[] bands) {
+        return spectrum.readSpectrum(bands);
+    }
 
     MpvPlayer(Context context, int decode) {
         super(Looper.getMainLooper());
@@ -294,6 +306,7 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
 
     @Override
     protected ListenableFuture<?> handleStop() {
+        spectrum.setLoaded(false);
         beginVideoOutputPlayback();
         command("stop");
         pendingUrl = null;
@@ -312,6 +325,7 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
     protected ListenableFuture<?> handleRelease() {
         if (closed) return Futures.immediateVoidFuture();
         closed = true;
+        spectrum.close();
         MpvLogCollector.log("MpvPlayer", "handleRelease: stop + async destroy");
         try {
             MPVLib.removeObserver(this);
@@ -531,7 +545,9 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
 
     @Override
     public void logMessage(String prefix, int level, String text) {
-        if (TextUtils.isEmpty(text) || level > MpvLogLevel.MPV_LOG_LEVEL_WARN) return;
+        if (TextUtils.isEmpty(text)) return;
+        if (level > MpvLogLevel.MPV_LOG_LEVEL_WARN
+                && !MpvVideoPath.isDecoderConfiguration(prefix, text)) return;
         String message = (TextUtils.isEmpty(prefix) ? "" : prefix + ": ") + text.trim();
         if (level <= MpvLogLevel.MPV_LOG_LEVEL_ERROR) MpvLogCollector.logError("MPV", message);
         else MpvLogCollector.log("MPV", message);
@@ -804,6 +820,7 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
             MpvLogCollector.log("MpvPlayer", "延迟加载: Surface未准备好");
             return;
         }
+        spectrum.beforeMediaChange();
         String url = pendingUrl;
         long startPositionMs = pendingStartPositionMs;
         pendingUrl = null;
@@ -833,6 +850,7 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
         if (awaitingOutputStart && eventId != MpvEvent.MPV_EVENT_START_FILE) return;
         switch (eventId) {
             case MpvEvent.MPV_EVENT_START_FILE -> {
+                spectrum.setLoaded(false);
                 awaitingOutputStart = false;
                 fileLoaded = false;
                 loading = true;
@@ -855,6 +873,7 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
                 if (applyDolbyPolicy()) return;
                 addInitialSubtitles();
                 applyAudioEffects();
+                spectrum.setLoaded(true);
                 updateBufferingState();
                 invalidateState();
             }
@@ -900,6 +919,7 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
 
     private void handleEndFile(int reason, int error, @Nullable String errorString) {
         if (closed || awaitingOutputStart) return;
+        spectrum.setLoaded(false);
         if (recoverVideoOutputIfNeeded()) return;
         loading = false;
         fileLoaded = false;
@@ -1298,7 +1318,10 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
             case C.TRACK_TYPE_TEXT -> "sid";
             default -> "";
         };
+        boolean audioChange = type == C.TRACK_TYPE_AUDIO && !value.equals(propString(property, ""));
+        if (audioChange) spectrum.beforeMediaChange();
         if (!TextUtils.isEmpty(property)) command("set", property, value);
+        if (audioChange && fileLoaded) spectrum.setLoaded(true);
     }
 
     private void addInitialSubtitles() {

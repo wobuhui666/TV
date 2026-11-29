@@ -21,6 +21,16 @@ final class MpvVideoPath {
         return line;
     }
 
+    /** Native buffer layout is needed to distinguish NV12/NV21 and stride/crop errors. */
+    static boolean isDecoderConfiguration(String prefix, String message) {
+        if (!"ffmpeg/video".equals(prefix) || message == null) return false;
+        String value = message.trim();
+        return value.startsWith("hevc_mediacodec: Output MediaFormat changed to ")
+                || value.startsWith("hevc_mediacodec: Output crop parameters ")
+                || value.startsWith("h264_mediacodec: Output MediaFormat changed to ")
+                || value.startsWith("h264_mediacodec: Output crop parameters ");
+    }
+
     /**
      * Describes decoder output, never the display's tone-mapped values. With hwdec "mediacodec"
      * the device's GPU driver converts the colours of each frame; with "mediacodec-copy" or "no"

@@ -36,7 +36,12 @@ public class SettingPreloadFragment extends BaseFragment {
 
     @Override
     protected void initEvent() {
-        mBinding.preloadNext.setOnCheckedChangeListener((button, checked) -> PreloadSetting.putNextEpisode(checked));
+        mBinding.preloadNext.setOnCheckedChangeListener((button, checked) -> {
+            PreloadSetting.putNextEpisode(checked);
+            setVisible();
+        });
+        mBinding.preloadNextSize.setOnClickListener(view -> PreloadDialog.show(this, PreloadDialog.NEXT_SIZE));
+        mBinding.preloadNextTime.setOnClickListener(view -> PreloadDialog.show(this, PreloadDialog.NEXT_TIME));
         mBinding.preload.setOnClickListener(this::setPreload);
         mBinding.preloadSize.setOnClickListener(view -> PreloadDialog.show(this, PreloadDialog.SIZE));
         mBinding.preloadTime.setOnClickListener(view -> PreloadDialog.show(this, PreloadDialog.TIME));
@@ -44,6 +49,8 @@ public class SettingPreloadFragment extends BaseFragment {
 
     private void refresh() {
         mBinding.preloadNext.setChecked(PreloadSetting.isNextEpisode());
+        setNextPreloadSizeText();
+        setNextPreloadTimeText();
         mBinding.preloadText.setText(Setting.getSwitch(PreloadSetting.isPreload()));
         setPreloadSizeText();
         setPreloadTimeText();
@@ -51,6 +58,9 @@ public class SettingPreloadFragment extends BaseFragment {
     }
 
     private void setVisible() {
+        boolean nextEpisode = PreloadSetting.isNextEpisode();
+        mBinding.preloadNextSize.setVisibility(nextEpisode ? View.VISIBLE : View.GONE);
+        mBinding.preloadNextTime.setVisibility(nextEpisode ? View.VISIBLE : View.GONE);
         boolean preload = PreloadSetting.isPreload();
         mBinding.preloadSize.setVisibility(preload ? View.VISIBLE : View.GONE);
         mBinding.preloadTime.setVisibility(preload ? View.VISIBLE : View.GONE);
@@ -69,7 +79,21 @@ public class SettingPreloadFragment extends BaseFragment {
         } else if (type == PreloadDialog.TIME) {
             PreloadSetting.putPreloadTimeSeconds(value);
             setPreloadTimeText();
+        } else if (type == PreloadDialog.NEXT_SIZE) {
+            PreloadSetting.putNextEpisodeSizeMb(value);
+            setNextPreloadSizeText();
+        } else if (type == PreloadDialog.NEXT_TIME) {
+            PreloadSetting.putNextEpisodeTimeSeconds(value);
+            setNextPreloadTimeText();
         }
+    }
+
+    private void setNextPreloadSizeText() {
+        mBinding.preloadNextSizeText.setText(FileUtil.byteCountToDisplaySize(PreloadSetting.getNextEpisodeSizeBytes()));
+    }
+
+    private void setNextPreloadTimeText() {
+        mBinding.preloadNextTimeText.setText(getString(R.string.player_preload_time_value, PreloadSetting.getNextEpisodeTimeSeconds()));
     }
 
     private void setPreloadSizeText() {

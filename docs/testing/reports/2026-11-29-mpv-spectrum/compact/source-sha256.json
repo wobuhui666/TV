@@ -1,0 +1,6 @@
+{
+  "app/src/leanback/java/com/fongmi/android/tv/ui/custom/JetStreamVodControlView.kt": "7b3e3d949ac8a6a5a51e1df3c62627d189292cd771f086edc998b7661b93265f",
+  "app/src/leanback/java/com/fongmi/android/tv/ui/custom/PlaybackSpectrumView.kt": "5a00eb3f8fdd33bee943020f05ccdcfc4dd2321760ff7997d3a196f2e456ad4e",
+  "app/src/androidTest/java/com/fongmi/android/tv/player/mpv/AlwaveRenderingAndroidTest.kt": "86b2dbf96ebf34a8e9a6548f43358bbea2abf9b991d8fe3b6475e9672f861129",
+  "tools/testing/compare-alwave-rendering.py": "389a97cc89381d01a105c25631b8ed3b42d1e77865f6c8c5d93ae43dfd6f7817"
+}

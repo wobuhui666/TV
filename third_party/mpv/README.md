@@ -63,3 +63,33 @@ exports and the bundled runtime's versioned media symbols. As a regression
 check, the original AAR bridge is rejected with its unresolved FFmpeg 8 imports.
 These ELF checks complement the Android playback and thumbnail smoke tests;
 they do not replace device testing.
+
+## Proposed HiSilicon colour-format fix
+
+[patches/ffmpeg-hisi-nv21.patch](patches/ffmpeg-hisi-nv21.patch) targets the
+pinned FFmpeg source above. HiSilicon's public OMX implementation reports
+`0x7fa30c00` for NV21 (VU), whereas FFmpeg maps the shared vendor value to NV12
+(UV). The patch selects NV21 only for `OMX.hisi.video.decoder.*` with that
+specific format and without a Surface. It retains the byte-preserving copy
+and leaves standard NV12, other vendors and Surface decoding unchanged.
+
+**This patch is a candidate; it is not applied to the bundled binaries.**
+The V55i log lacks its original MediaCodec colour-format value. The app now
+retains that output-format event so the condition can be checked before
+shipping a rebuilt runtime. Changing the packaged archive requires rebuilding
+FFmpeg, updating its provenance/checksum and verifying both ARM ABIs, including
+the shared Media3 FFmpeg runtime.
+
+Run the source regression with Python 3, Git and a C compiler with address and
+undefined-behaviour sanitizers:
+
+```bash
+python3 third_party/mpv/verify_hisi_nv21.py
+# Or use an existing, unmodified checkout of the pinned FFmpeg source:
+python3 third_party/mpv/verify_hisi_nv21.py --source-dir /path/to/FFmpeg
+```
+
+The script checks source hashes, extracts the actual mapping and semi-planar
+copy functions, and compares the original and patched results. It is a host
+regression, not a MediaCodec or complete FFmpeg build. Source links, photo
+comparison and device coverage are in the [#134 investigation](../../docs/testing/reports/2026-11-28-mpv-hisi-color/README.md).

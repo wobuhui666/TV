@@ -1,0 +1,37 @@
+{
+  "suites": [
+    {
+      "name": "com.fongmi.android.tv.player.audio.AlwaveAnalyzerTest",
+      "tests": "2",
+      "skipped": "0",
+      "failures": "0",
+      "errors": "0",
+      "time": "1.265"
+    },
+    {
+      "name": "com.fongmi.android.tv.player.audio.PcmSpectrumBufferTest",
+      "tests": "5",
+      "skipped": "0",
+      "failures": "0",
+      "errors": "0",
+      "time": "0.078"
+    },
+    {
+      "name": "com.fongmi.android.tv.player.mpv.MpvSpectrumFilterTest",
+      "tests": "4",
+      "skipped": "0",
+      "failures": "0",
+      "errors": "0",
+      "time": "0.085"
+    },
+    {
+      "name": "com.fongmi.android.tv.player.audio.AlwaveCapsulesTest",
+      "tests": "4",
+      "skipped": "0",
+      "failures": "0",
+      "errors": "0",
+      "time": "0.323"
+    }
+  ],
+  "total": 15
+}

@@ -8,6 +8,7 @@
 | --- | --- |
 | 配置字段与示例 | [CONFIG](CONFIG.md) |
 | 原生海报墙、追更日历、搜索过滤与海报选源 | [使用说明](native-discovery.md) |
+| Trakt / Bangumi 账号数据与断开连接 | [账号隐私说明](calendar-account-privacy.md) |
 | TV 媒体库详情与遥控器操作 | [使用说明](media-library.md) |
 | 诊断、缓存与播放工具 | [使用说明](practical-improvements.md) |
 | OTA 更新与云控 | [使用说明](ota-updates.md) |
@@ -32,6 +33,7 @@
 | --- | --- |
 | WEX 自建源迁移与 X20 实测 | [19 个源、Wex 入口与 CDN 迁移、自建 JAR 改后缀及 X20 验证](testing/reports/2026-11-28-wex-x20/README.md) |
 | 网页日志与图标对齐 | [2026-11-28 验证、浏览器截图与覆盖限制](testing/reports/2026-11-28-web-logs/README.md) |
+| Trakt / Bangumi 手机扫码连接 | [官网设备码授权、手机配置与令牌提交验证](testing/reports/2026-11-28-bangumi-phone/README.md) |
 | 合并发布与按钮居中 | [Release 195 合并后验证、固定尺寸按钮内容居中的前后对照](testing/reports/2026-11-24-integrated-release/README.md) |
 | 媒体库选集与选源性能 | [焦点重绘、按需列表、后台匹配、搜索复用与计算基准](testing/reports/2026-11-22-media-library-performance/README.md) |
 | 首页栏目完整筛选 | [完整片库、综艺／节目性质与 TMDB 真实内容验证](testing/reports/2026-11-22-home-wall-filters/README.md) |
@@ -44,12 +46,14 @@
 | aiwex 实际配置 | [在线加载、片源与搜索验证](testing/reports/2026-11-14-aiwex-live/README.md) |
 | aiwex 配置弹窗回归 | [页面保留修复、真实源双入口验收与回归](testing/reports/2026-11-19-aiwex-config-dialog/README.md) |
 | 播放器、字幕与预加载 | [内核同步说明](player-core-sync.md) |
+| Exo／MPV 控制栏音浪 | [行为与支持范围](player-core-sync.md#control-bar-spectrum) · [开关、白色渲染、Exo FFT 与 MPV 频段验证](testing/reports/2026-11-29-mpv-spectrum/README.md) |
 | 媒体库搜索与界面 | [后台关联、卡片回收与压力验证](testing/reports/2026-11-14-library-search/README.md) |
 | 首页精选与模式预览 | [真实首页、24 项回归与覆盖限制](testing/reports/2026-11-16-home-modes/README.md) |
 | 媒体库与全屏播放器打磨 | [真实片源、画面与遥控器验证](testing/reports/2026-11-15-library-polish/README.md) |
 | 媒体库详情对齐与原生稳定性 | [详情/TLS 阶段的有限回归与历史失败](testing/reports/2026-11-16-library-alignment-stability/README.md) |
 | Compose TV 媒体库详情 | [详情重做、验证结果与性能限制](testing/reports/2026-11-15-library-detail-redesign/README.md) |
 | MPV 重播、刷新与字幕返回 | [进度与 Surface 生命周期](mpv-hls-seeking.md) · [#119 验证记录](testing/reports/2026-11-16-issue119-mpv/README.md) |
+| MPV 海思偏色与卡顿 | [#134 照片对照、NV21 格式映射及补丁验证边界](testing/reports/2026-11-28-mpv-hisi-color/README.md) |
 | Exo 声音与弹幕停顿 | [解码回退修复与 GHA 验证](testing/reports/2026-11-14-playback-stutter/README.md) |
 | ECH 与 DoH | [当前行为和验证边界](ech-validation.md) |
 | TV 桌面应用卡片 | [本地化横幅、资源回退与验证范围](testing/reports/2026-11-18-launcher-banner/README.md) |
@@ -71,7 +75,7 @@
 - [历史记录与来源清单](archive/local-notes-20261006/README.md)：旧 UI 方案、接续记录、调查与重复文档的去向。
 - [归档索引](archive/README.md)：旧 AISkip 实现、已完成开发计划及历史源码参考。
 - [FongMi 5.8.5 历史评估](upstream-5.8.5-review.md)：保留当时建议，并补充实际合入状态；不是待办清单。
-- [FongMi 5.8.7 稳定性适配](upstream-5.8.7-review.md)：2026-11-06 的稳定性适配及 2026-11-28 对 5.9.0 的复查范围。
+- [FongMi 5.8.7 稳定性适配](upstream-5.8.7-review.md)：5.9.0 复查，以及 2026-11-29 的网络排队超时、首页分类刷新和播放页重建适配；[验证结果](testing/reports/2026-11-29-fongmi-stability/README.md)。
 - [完整备份分支](https://github.com/wobuhui666/TV/tree/docs/local-notes-backup-20261006)：保留早先未整理快照，供追溯原路径。
 
 本次归档覆盖已有备份、五个本机导出实测目录的更新，以及 `/data` 下五个 TV 相关目录。仅收录文档、公开验证摘要和经过查看的说明图片；APK、私有配置、凭据及原始私有日志不放入文档目录。来源、读取时间、脱敏记录、校验值和未收录链接见 [IMPORTS.json](archive/local-notes-20261006/IMPORTS.json)。

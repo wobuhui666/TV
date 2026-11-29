@@ -1,0 +1,65 @@
+{
+  "upstreamCommit": "a9599c679a7e29429a1fcc556285d9e80b4f77a1",
+  "chromium": "156.0.8078.4",
+  "nativeDensity": 1.71875,
+  "renderScale": 8,
+  "frames": [
+    {
+      "frame": 0,
+      "pixels": 125952,
+      "differentPixels": 402,
+      "meanChannelError": 0.051432291666666664,
+      "largeErrorPixels": 32,
+      "silhouetteMismatchPixels": 30
+    },
+    {
+      "frame": 5,
+      "pixels": 125952,
+      "differentPixels": 0,
+      "meanChannelError": 0.0,
+      "largeErrorPixels": 0,
+      "silhouetteMismatchPixels": 0
+    },
+    {
+      "frame": 12,
+      "pixels": 125952,
+      "differentPixels": 0,
+      "meanChannelError": 0.0,
+      "largeErrorPixels": 0,
+      "silhouetteMismatchPixels": 0
+    },
+    {
+      "frame": 59,
+      "pixels": 125952,
+      "differentPixels": 0,
+      "meanChannelError": 0.0,
+      "largeErrorPixels": 0,
+      "silhouetteMismatchPixels": 0
+    },
+    {
+      "frame": 65,
+      "pixels": 125952,
+      "differentPixels": 0,
+      "meanChannelError": 0.0,
+      "largeErrorPixels": 0,
+      "silhouetteMismatchPixels": 0
+    },
+    {
+      "frame": 72,
+      "pixels": 125952,
+      "differentPixels": 254,
+      "meanChannelError": 0.02789157774390244,
+      "largeErrorPixels": 15,
+      "silhouetteMismatchPixels": 21
+    },
+    {
+      "frame": 120,
+      "pixels": 125952,
+      "differentPixels": 734,
+      "meanChannelError": 0.10343622967479675,
+      "largeErrorPixels": 83,
+      "silhouetteMismatchPixels": 61
+    }
+  ],
+  "pixelIdentical": false
+}

@@ -73,6 +73,30 @@ public class VodPlaybackController {
         }
     }
 
+    /** Rebuild the controls for a retained player without resolving or restarting its media. */
+    public boolean restorePlayback() {
+        History history = state.getHistory();
+        if (state.getMedia() == null || history == null || !host.getHistoryKey().equals(history.getKey())
+                || !state.hasEpisode() || state.getPlayingRequest() == null || state.getPendingRequest() != null
+                || !host.getVodPlayId().isEmpty()) return false;
+        lastHistory = history;
+        host.renderDetail(state.getMedia(), history);
+        host.renderFlags(state.getFlags());
+        host.renderHistory(history);
+        host.renderFlagSelection(state.getFlag());
+        host.renderEpisodes(state.getFlag().getEpisodes());
+        host.renderEpisodeSelection(state.getEpisode());
+        host.renderUseParse(state.isUseParse());
+        Result result = state.getQuality();
+        host.renderQuality(result, result.getUrl().isMulti());
+        if (result.hasDesc()) host.renderDescription(result.getDesc());
+        if (result.hasArtwork()) host.renderArtwork(result.getArtwork());
+        host.onDetailFallbackCancelled();
+        communitySkipEnabled = Setting.isCommunitySkipEnabled();
+        if (!host.isTimeshiftPlayback()) communitySkip.start(state.getMedia(), history, state.getEpisode());
+        return true;
+    }
+
     public void requestDetail() {
         stopCommunitySkip();
         Vod prepared = host.takePreparedDetail();

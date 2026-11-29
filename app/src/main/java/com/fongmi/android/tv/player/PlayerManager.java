@@ -118,6 +118,10 @@ public class PlayerManager implements ParseCallback, TimeshiftPlayback.Host {
         return player;
     }
 
+    public com.fongmi.android.tv.player.audio.AudioSpectrumSource getSpectrumSource() {
+        return engine == null ? null : engine.getSpectrumSource();
+    }
+
     public PlaybackSpecs getPlaybackSpecs() {
         return engine == null ? PlaybackSpecs.EMPTY : engine.getPlaybackSpecs();
     }

@@ -1,6 +1,9 @@
 package com.fongmi.android.tv.event;
 
 import com.fongmi.android.tv.bean.Vod;
+import com.fongmi.android.tv.bean.Config;
+import com.fongmi.android.tv.bean.Result;
+import com.fongmi.android.tv.api.config.VodConfig;
 
 import org.greenrobot.eventbus.EventBus;
 
@@ -12,6 +15,26 @@ public class RefreshEvent {
 
     public static void home() {
         EventBus.getDefault().post(new RefreshEvent(Type.HOME));
+    }
+
+    public static void homeContent(String siteKey) {
+        EventBus.getDefault().post(new HomeContent(VodConfig.get().getConfig(), siteKey));
+    }
+
+    public static void homeContentLoaded(Config config, String siteKey, Result result) {
+        EventBus.getDefault().post(new HomeContentLoaded(config, siteKey, result));
+    }
+
+    public record HomeContent(Config config, String siteKey) {
+        public boolean matches(Config currentConfig, String currentKey) {
+            return config == currentConfig && (siteKey == null || siteKey.isEmpty() || siteKey.equals(currentKey));
+        }
+    }
+
+    public record HomeContentLoaded(Config config, String siteKey, Result result) {
+        public boolean matches(Config currentConfig, String currentKey) {
+            return config == currentConfig && siteKey.equals(currentKey);
+        }
     }
 
     public static void category() {

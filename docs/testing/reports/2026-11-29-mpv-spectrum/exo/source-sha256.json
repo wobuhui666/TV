@@ -1,0 +1,38 @@
+{
+  "baseCommit": "10d60c80866af4b16c7905d1d61aa477b4167607",
+  "media3Commit": "342f6590e02ac390e0bd6b4488b8a1bff55747c1",
+  "workspace": "Uncommitted changes; fingerprints collected after validation and may include concurrent unrelated edits. APK hashes identify the tested binaries.",
+  "files": {
+    "app/src/main/java/com/fongmi/android/tv/player/audio/AlwaveAnalyzer.kt": "d3db24617808c69a9ea6f9e6236877f8b607e3155e1f2eac92a92e48bd457f40",
+    "app/src/main/java/com/fongmi/android/tv/player/audio/PcmSpectrumBuffer.kt": "5ae42e38e37904142bcd97aa34cf738039afabb1a607bd4d1712c34fea42fdb7",
+    "app/src/main/java/com/fongmi/android/tv/player/audio/AlwaveCapsules.kt": "7947971be71cb29e42cff2e09beea78081d6a4ae9546b396ab3fffdcc7ece769",
+    "app/src/main/java/com/fongmi/android/tv/player/audio/AudioSpectrumSource.kt": "51651aaf9ed9c1816cebef81ea93e3b74ba2ee2260bf0ecf1c6277d355b2a7bb",
+    "app/src/main/java/com/fongmi/android/tv/player/exo/ExoAudioSpectrum.kt": "8bf9d166235d6c285afec15455b2939dff335304b7b70257dfec245c8d283dfb",
+    "app/src/main/java/com/fongmi/android/tv/player/exo/SpectrumAudioOutputProvider.kt": "876df4fe4ebdcfc1908b7e1bd517b9e3491c3665ab17e4ec1d935dfa21400595",
+    "app/src/main/java/com/fongmi/android/tv/player/exo/ExoUtil.java": "8ed033d545ac2fdb3fd50f865985da22486cb274cd7fd58ae68734de21392116",
+    "app/src/main/java/com/fongmi/android/tv/player/exo/NextMediaPreload.java": "373363ab794baadd40a3e21fdec2f313a706728fb948d4eaf98c86094654f02f",
+    "app/src/main/java/com/fongmi/android/tv/player/exo/ExoPlayerEngine.java": "3d318910fe52b5b74f3006306157701e6a03ed3585149faa100ca606a4dac9e1",
+    "app/src/main/java/com/fongmi/android/tv/player/engine/PlayerEngine.java": "01145fef330cf4d1bffcb6ca8f9b684972140cb0874733ac294d435b53481b08",
+    "app/src/main/java/com/fongmi/android/tv/player/PlayerManager.java": "224385623cef02edc64f7bb0bcb159f3e1c30adac43ca56f383f2115016cf766",
+    "app/src/leanback/java/com/fongmi/android/tv/ui/custom/JetStreamVodControlView.kt": "2c8a57d3cbeb0376b54ff4de72a863fad7a46950208ae0d13bbca561e2bd187c",
+    "app/src/leanback/java/com/fongmi/android/tv/ui/custom/PlaybackSpectrumView.kt": "5a00eb3f8fdd33bee943020f05ccdcfc4dd2321760ff7997d3a196f2e456ad4e",
+    "app/src/leanback/java/com/fongmi/android/tv/ui/activity/VideoActivity.java": "8b83a4cd1207bc18850a26cacf7e4769cb17dc4f1ee6376ef0eab2d221183f75",
+    "app/src/leanback/java/com/fongmi/android/tv/ui/activity/CastActivity.java": "c586adab19490def45b24d7582f5d9aedf20db087415239826d1a05aada25817",
+    "app/src/leanback/java/com/fongmi/android/tv/ui/activity/LiveActivity.java": "93606bfcc4627b81032013ccb3a986064a1dbb9eb191b23b3afc014d0c71bf27",
+    "app/src/androidTest/java/com/fongmi/android/tv/player/exo/ExoSpectrumAndroidTest.kt": "a36848421b3e53c6fa11ede18332c62f90cdc0179659b8296f19e11628e2d611",
+    "app/src/androidTest/java/com/fongmi/android/tv/player/exo/SpectrumAudioOutputAndroidTest.kt": "c98d35f94073599d7d3c433092961cf19d3748b7d2b2e4f426fb3ad64dee1df8",
+    "app/src/androidTest/java/com/fongmi/android/tv/player/mpv/MpvSpectrumAndroidTest.kt": "0870217dff43f829c4069741ad97118d5cd10f296fa20d0bb79c5188bb53de12",
+    "app/src/androidTest/java/com/fongmi/android/tv/player/mpv/AlwaveRenderingAndroidTest.kt": "86b2dbf96ebf34a8e9a6548f43358bbea2abf9b991d8fe3b6475e9672f861129",
+    "app/src/test/java/com/fongmi/android/tv/player/audio/AlwaveAnalyzerTest.kt": "56cc2d07b78c38cfda47a228f81eb3769a8d288069a68c3882484e0ec9db31dc",
+    "app/src/test/java/com/fongmi/android/tv/player/audio/PcmSpectrumBufferTest.kt": "689d33b489712715c225a7b84d1a9ad25204391ae78dfd89898c200b301de4b4",
+    "app/src/test/resources/alwave/analysis-vectors.json": "09d0b26732b7f2c68ca22521742fc190519c9217fce651c32ffbf1c5c5e3ed34",
+    "third_party/apple-like-waves/source.json": "fc943d0b87b410eb65ec1983485254cbc3da407c5104906c4a48bb37c9f511dc",
+    "tools/testing/generate-alwave-reference.mjs": "3da41c65b3eff6ce5af98a3e76c62371afa34edf6710c4277be009b91956a5da",
+    "tools/testing/generate-exo-spectrum-fixture.py": "5e616a45e6bf0be5a9a7c227082fd451d31714296a11405aff2ffdbf5d3d7ca3"
+  },
+  "artifacts": {
+    "app/build/outputs/apk/leanbackArm64_v8a/debug/app-leanback-arm64_v8a-debug.apk": "cfcb5830a807be00f85282f3101ebc74d202eb4d327bbc32d8d1531d7cd13b34",
+    "app/build/outputs/apk/androidTest/leanbackArm64_v8a/debug/app-leanback-arm64_v8a-debug-androidTest.apk": "fabac7c7af88cc815e895f79a355dc27994475de3599c952b9cab7dd49fd490a"
+  },
+  "fixtureSha256": "ff6aa47bdb1d7895d4c999e04123cf9772a4e354b7635f9eeba3d3be8d96520e"
+}

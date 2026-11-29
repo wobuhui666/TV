@@ -20,7 +20,7 @@ The tour uses emulator recordings and a demonstration library. The displayed tit
 | Home and discovery | Featured artwork, continued viewing, favorites, optional poster-wall home and personal shelf, TMDB/Douban recommendations, and configurable hero rotation. |
 | Poster walls and filters | Source category and folder filters; media type, genre, year, region, and sorting where the page supplies them; consistent poster metadata and filter-panel state. |
 | Search and source selection | Cross-source search, relevance levels, grouped results, optional Smart source selection, per-configuration preferred sources, and episode-aware fallback. |
-| Airing calendar | TMDB, Trakt and Bangumi schedules and title artwork; local follows, Trakt watchlist sync, and Bangumi wish/doing sync. |
+| Airing calendar | TMDB, Trakt and Bangumi schedules and title artwork; local follows and account sync. Scan to authorize on Trakt or configure its Client ID on your phone; connect Bangumi by pasting a personal token on the phone page. |
 | Media-library details | Compose TV immersive backgrounds, shared theme and fonts, playback/episode/source actions, lazy card lists, and stable focus restoration. |
 | Playback | ExoPlayer/Media3 and MPV; hardware/software options, playback speed, seek acceleration, repeat, aspect ratio, track selection, chapters, and editions when provided. |
 | Playback information | A TV specification capsule showing available input resolution, video/audio codec, dynamic range, bit depth, channel information, and explicit content ratings. |
@@ -29,6 +29,7 @@ The tour uses emulator recordings and a demonstration library. The displayed tit
 | Intro and credit skipping | TheIntroDB, IntroDB, and TheOtherDB time ranges; preserve scenes before the intro and after the credits, with manual settings taking priority. |
 | Next episode | Exo prepares eligible next episodes with up to 10 seconds of preloaded media; prepared same-episode cache can survive seeking. |
 | Audio | Dialogue, night, music, and custom profiles; five EQ bands, center gain, loudness normalization, and limiting. |
+| Playback spectrum | TV Exo/MPV controls show six compact white capsules driven by real audio, with geometry and spring motion ported from apple-like-waves. Analysis stops when paused or hidden and preserves audio passthrough settings. Disable it in Settings → Playback → Playback spectrum (on by default). See [supported inputs and limits](docs/player-core-sync.md#control-bar-spectrum). |
 | Danmaku | Configured or imported comments, search and automatic loading options, visibility, timing, density, speed, size, and appearance controls. |
 | Live TV | Channel groups, favorites, XMLTV EPG, multiple lines, protected groups, catchup URLs, and provider-backed timeshift controls. |
 | Local network | TV DLNA reception, mobile DLNA control, media push, local files, HTTP/STRM media pointers, and local playback/subtitle/danmaku APIs. |
@@ -169,7 +170,7 @@ The URL and key are stored in local app settings. Use a trusted bridge address, 
 
 Exo / Media3 and MPV use the same browsing and episode controls while retaining their own rendering and audio paths.
 
-- **Common controls:** play/pause, forward/backward seeking, adjustable speed and aspect ratio, previous/next episode, repeat, manual intro/ending offsets, and audio/video/subtitle selection. Chapter and edition controls appear when the media provides them.
+- **Common controls:** play/pause, forward/backward seeking, adjustable speed and aspect ratio, previous/next episode, repeat, manual intro/ending offsets, and audio/video/subtitle selection. The bottom toolbar for TV on-demand, live, and cast playback shows the current speed (for example, `1.00×`); press OK or tap it to cycle through speeds. Chapter and edition controls appear when the media provides them.
 - **Input continuity:** remote key ownership and cancellation prevent a released key or queued seek from jumping newly selected media. Temporary long-press speed restores the speed that was active before the gesture; ordinary per-title speed can still be remembered.
 - **Recovery:** switching engines, decode modes, or audio pipelines preserves relevant position, speed, pitch, and pause state. The available fallback still depends on the media and device.
 - **Exo next-episode preparation:** eligible resolved HTTP(S) VOD can preload up to 10 seconds using a bounded media-cache budget. It yields to active buffering/seeking, owns the next item's headers, and can retain prepared same-episode cache across seeks. DRM, unresolved parser-dependent media, and non-HTTP sources are excluded.
@@ -355,7 +356,7 @@ The ARM node reported `redroid`; it was not physical Samsung hardware. These dat
 
 This fork builds on [FongMi/TV](https://github.com/FongMi/TV) and [CatVod](https://github.com/CatVodTVOfficial/CatVodTVJarLoader), with thanks to their authors and the wider open-source community.
 
-The project is distributed under [GNU GPL v3.0](LICENSE.md). Third-party components retain their own licenses and notices; see [libass](third_party/libass), [MPV](third_party/mpv), [libarchive](third_party/libarchive/NOTICE.md), and [Chicory](third_party/chicory/NOTICE.md).
+The project is distributed under [GNU GPL v3.0](LICENSE.md). Third-party components retain their own licenses and notices; see [libass](third_party/libass), [MPV](third_party/mpv), [apple-like-waves](third_party/apple-like-waves/NOTICE.md), [libarchive](third_party/libarchive/NOTICE.md), and [Chicory](third_party/chicory/NOTICE.md).
 
 Promotional footage includes **Sintel © Blender Foundation, CC BY 3.0**, demonstration photos from Unsplash, and a synthesized soundtrack. See [the complete media credits](docs/media/CREDITS.md).
 

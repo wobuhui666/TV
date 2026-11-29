@@ -80,6 +80,7 @@
     <!-- Setting -->
     <string name="setting_section_source">Source</string>
     <string name="setting_section_playback">Playback</string>
+    <string name="player_spectrum">Playback spectrum</string>
     <string name="setting_section_decode">Decode</string>
     <string name="setting_section_preload">Preload</string>
     <string name="setting_section_danmaku">Danmaku</string>

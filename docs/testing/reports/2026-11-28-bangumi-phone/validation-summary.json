@@ -1,0 +1,62 @@
+{
+  "commit": "36dcf58d8a899a09d903e49feb2818a1cd95f29d",
+  "run": "https://github.com/wobuhui666/TV/actions/runs/46159738099",
+  "passed": true,
+  "browser": {
+    "existing": 18,
+    "accounts": 10
+  },
+  "units": {
+    "testLeanbackArm64_v8aDebugUnitTest": {
+      "classes": 5,
+      "tests": 40,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "testLeanbackArm64_v8aPreviewUnitTest": {
+      "classes": 174,
+      "tests": 1389,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  },
+  "android": {
+    "headSha": "36dcf58d8a899a09d903e49feb2818a1cd95f29d",
+    "passed": true,
+    "suites": [
+      {
+        "class": "com.fongmi.android.tv.ui.QrThemeAndroidTest",
+        "passed": true,
+        "tests": 8,
+        "expectedTests": 8
+      },
+      {
+        "class": "com.fongmi.android.tv.server.RemoteKeyAndroidTest",
+        "passed": true,
+        "tests": 8,
+        "expectedTests": 8
+      },
+      {
+        "class": "com.fongmi.android.tv.server.LogSessionAndroidTest",
+        "passed": true,
+        "tests": 1,
+        "expectedTests": 1
+      },
+      {
+        "class": "com.fongmi.android.tv.ui.CalendarAccountPhoneAndroidTest",
+        "passed": true,
+        "tests": 7,
+        "expectedTests": 7
+      }
+    ],
+    "passedTests": 24
+  },
+  "coverageLimits": [
+    "Controlled official API responses; no real Trakt or Bangumi account",
+    "Android API 34 x86_64 preview host; no physical TV or iOS Safari",
+    "No nonempty collection, real token refresh or refreshed calendar validation",
+    "Full lint and release builds with a real Client ID not run"
+  ]
+}

@@ -334,6 +334,11 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, C
     @Override
     protected void onServiceConnected() {
         checkLand();
+        if (isRestoringPlayback() && mVod.restorePlayback()) {
+            discardRestoredPlaybackResults();
+            mBinding.control.title.setText(getString(R.string.detail_title, mBinding.name.getText(), mHistory.getVodRemarks()));
+            return;
+        }
         checkId();
     }
 

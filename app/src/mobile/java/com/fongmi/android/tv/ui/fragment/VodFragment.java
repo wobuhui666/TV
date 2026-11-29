@@ -16,6 +16,7 @@ import androidx.viewbinding.ViewBinding;
 import androidx.viewpager.widget.ViewPager;
 
 import com.fongmi.android.tv.R;
+import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.api.config.VodConfig;
 import com.fongmi.android.tv.bean.Class;
 import com.fongmi.android.tv.bean.Config;
@@ -66,6 +67,8 @@ public class VodFragment extends BaseFragment implements ConfigListener, SiteLis
     private AppBarLayout.OnOffsetChangedListener mAppBarListener;
     private ViewPager.OnPageChangeListener mPageChangeListener;
     private Result mResult;
+    private Result mPendingHomeResult;
+    private final Runnable mApplyHome = this::applyHomeResult;
     private boolean mPendingRefresh;
     private boolean mPendingScrollToTop;
     private final Map<String, Value> mPendingFilters = new LinkedHashMap<>();
@@ -160,6 +163,7 @@ public class VodFragment extends BaseFragment implements ConfigListener, SiteLis
     }
 
     private void replacePagerAdapter() {
+        mBinding.pager.setAdapter(null);
         if (mPageAdapter != null) mPageAdapter.dispose();
         installPagerAdapter();
     }
@@ -170,8 +174,25 @@ public class VodFragment extends BaseFragment implements ConfigListener, SiteLis
     }
 
     private void setAdapter(Result result) {
-        mAdapter.addAll(mResult = result);
-        mBinding.pager.getAdapter().notifyDataSetChanged();
+        if (result == null) return;
+        mPendingHomeResult = result;
+        App.removeCallbacks(mApplyHome);
+        App.post(mApplyHome);
+    }
+
+    private void applyHomeResult() {
+        if (mPendingHomeResult == null || mBinding == null || !isResumed() || getChildFragmentManager().isStateSaved()) return;
+        for (Fragment fragment : getChildFragmentManager().getFragments()) {
+            if (fragment instanceof FilterDialog dialog) dialog.dismiss();
+        }
+        mPendingRefresh = false;
+        mPendingScrollToTop = false;
+        mPendingFilters.clear();
+        mBinding.pager.setAdapter(null);
+        if (mPageAdapter != null) mPageAdapter.dispose();
+        mAdapter.addAll(mResult = mPendingHomeResult);
+        mPendingHomeResult = null;
+        installPagerAdapter();
         setFabVisible(0);
         hideProgress();
         showContent();
@@ -252,6 +273,7 @@ public class VodFragment extends BaseFragment implements ConfigListener, SiteLis
     }
 
     private void homeContent() {
+        mPendingHomeResult = null;
         showProgress();
         setFabVisible(0);
         mPendingRefresh = false;
@@ -273,6 +295,17 @@ public class VodFragment extends BaseFragment implements ConfigListener, SiteLis
     @Subscribe(threadMode = ThreadMode.MAIN)
     public void onConfigEvent(ConfigEvent event) {
         if (event.type() == ConfigEvent.Type.VOD) setLogo();
+    }
+
+    @Subscribe(threadMode = ThreadMode.MAIN)
+    public void onHomeContent(RefreshEvent.HomeContent event) {
+        if (mBinding != null && event.matches(getConfig(), getHome().getKey())) mViewModel.refreshHomeContent(getHome());
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        App.post(mApplyHome);
     }
 
     @Subscribe(threadMode = ThreadMode.MAIN)
@@ -364,6 +397,7 @@ public class VodFragment extends BaseFragment implements ConfigListener, SiteLis
 
     @Override
     public void onDestroyView() {
+        App.removeCallbacks(mApplyHome);
         EventBus.getDefault().unregister(this);
         if (mBinding != null && mAppBarListener != null) mBinding.appBar.removeOnOffsetChangedListener(mAppBarListener);
         if (mBinding != null && mPageChangeListener != null) mBinding.pager.removeOnPageChangeListener(mPageChangeListener);

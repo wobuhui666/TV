@@ -22,6 +22,7 @@ import androidx.media3.session.SessionCommand;
 import androidx.media3.session.SessionCommands;
 import androidx.media3.session.SessionError;
 import androidx.media3.session.SessionResult;
+import androidx.media3.session.SessionToken;
 import androidx.media3.ui.danmaku.DanmakuConfig;
 
 import com.fongmi.android.tv.App;
@@ -85,6 +86,7 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
     private Player sessionPlayer;
     private PlaybackSessionPlayer exposedPlayer;
     private volatile boolean active;
+    private boolean localBound;
 
     public static boolean isRunning() {
         return running;
@@ -107,6 +109,10 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
 
     public PlayerManager player() {
         return player;
+    }
+
+    public SessionToken getSessionToken() {
+        return session.getToken();
     }
 
     private boolean hasNavigationCallback() {
@@ -185,13 +191,17 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
 
     @Override
     public IBinder onBind(Intent intent) {
-        if (isLocalBind(intent)) return binder;
+        if (isLocalBind(intent)) {
+            localBound = true;
+            return binder;
+        }
         if (isBrowserBind(intent)) clients.bind();
         return super.onBind(intent);
     }
 
     @Override
     public void onRebind(Intent intent) {
+        if (isLocalBind(intent)) localBound = true;
         if (isBrowserBind(intent)) clients.bind();
         super.onRebind(intent);
     }
@@ -199,9 +209,12 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
     @Override
     public boolean onUnbind(Intent intent) {
         if (isBrowserBind(intent)) releaseBrowser();
-        if (isLocalBind(intent)) tryShutdown();
+        if (isLocalBind(intent)) {
+            localBound = false;
+            tryShutdown();
+        }
         boolean rebind = super.onUnbind(intent);
-        return isBrowserBind(intent) || rebind;
+        return isLocalBind(intent) || isBrowserBind(intent) || rebind;
     }
 
     @Override
@@ -252,7 +265,7 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
     }
 
     private void tryShutdown() {
-        if (!hasNavigationCallback() && !hasMediaClient()) shutdown();
+        if (!localBound && !hasNavigationCallback() && !hasMediaClient()) shutdown();
     }
 
     private void releaseBrowser() {

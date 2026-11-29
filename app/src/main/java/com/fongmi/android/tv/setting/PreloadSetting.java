@@ -10,6 +10,14 @@ public class PreloadSetting {
     public static final int MIN_TIME_SECONDS = 20;
     public static final int MAX_TIME_SECONDS = 120;
     public static final int STEP_TIME_SECONDS = 10;
+    public static final int DEFAULT_NEXT_SIZE_MB = 64;
+    public static final int MIN_NEXT_SIZE_MB = 16;
+    public static final int MAX_NEXT_SIZE_MB = 256;
+    public static final int STEP_NEXT_SIZE_MB = 16;
+    public static final int DEFAULT_NEXT_TIME_SECONDS = 10;
+    public static final int MIN_NEXT_TIME_SECONDS = 5;
+    public static final int MAX_NEXT_TIME_SECONDS = 120;
+    public static final int STEP_NEXT_TIME_SECONDS = 5;
 
     public static boolean isPreload() {
         return Prefers.getBoolean("preload");
@@ -21,6 +29,35 @@ public class PreloadSetting {
 
     public static void putNextEpisode(boolean enabled) {
         Prefers.put("preload_next", enabled);
+    }
+
+    public static int getNextEpisodeSizeMb() {
+        return normalize(Prefers.getInt("preload_next_size", DEFAULT_NEXT_SIZE_MB), MIN_NEXT_SIZE_MB, MAX_NEXT_SIZE_MB, STEP_NEXT_SIZE_MB);
+    }
+
+    public static void putNextEpisodeSizeMb(int size) {
+        Prefers.put("preload_next_size", normalize(size, MIN_NEXT_SIZE_MB, MAX_NEXT_SIZE_MB, STEP_NEXT_SIZE_MB));
+    }
+
+    public static int getNextEpisodeSizeBytes() {
+        return getNextEpisodeSizeMb() * 1024 * 1024;
+    }
+
+    public static int getNextEpisodeTimeSeconds() {
+        return normalize(Prefers.getInt("preload_next_time", DEFAULT_NEXT_TIME_SECONDS), MIN_NEXT_TIME_SECONDS, MAX_NEXT_TIME_SECONDS, STEP_NEXT_TIME_SECONDS);
+    }
+
+    public static void putNextEpisodeTimeSeconds(int seconds) {
+        Prefers.put("preload_next_time", normalize(seconds, MIN_NEXT_TIME_SECONDS, MAX_NEXT_TIME_SECONDS, STEP_NEXT_TIME_SECONDS));
+    }
+
+    public static long getNextEpisodeDurationMs() {
+        return getNextEpisodeTimeSeconds() * 1000L;
+    }
+
+    private static int normalize(int value, int min, int max, int step) {
+        int clamped = Math.clamp(value, min, max);
+        return Math.clamp(min + Math.round((float) (clamped - min) / step) * step, min, max);
     }
 
     public static void putPreload(boolean preload) {

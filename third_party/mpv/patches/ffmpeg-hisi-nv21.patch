@@ -1,0 +1,18 @@
+--- a/libavcodec/mediacodecdec_common.c
++++ b/libavcodec/mediacodecdec_common.c
+@@ -227,6 +227,15 @@
+     if (s->surface) {
+         return AV_PIX_FMT_MEDIACODEC;
+     }
++
++    /* HiSilicon uses the QCOM numeric value for YVU (NV21), not YUV (NV12).
++     * Keep the other vendors and standard OMX formats on their existing path.
++     * The semi-planar copy below preserves byte order; only the format is wrong.
++     */
++    if (!strncmp(s->codec_name, "OMX.hisi.video.decoder.",
++                 sizeof("OMX.hisi.video.decoder.") - 1) &&
++        color_format == COLOR_QCOM_FormatYUV420SemiPlanar)
++        return AV_PIX_FMT_NV21;
+ 
+     if (!strcmp(s->codec_name, "OMX.k3.video.decoder.avc") && color_format == COLOR_FormatYCbYCr) {
+         s->color_format = color_format = COLOR_TI_FormatYUV420PackedSemiPlanar;
