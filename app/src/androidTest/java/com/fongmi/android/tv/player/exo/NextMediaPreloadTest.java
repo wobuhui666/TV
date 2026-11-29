@@ -41,7 +41,8 @@ public class NextMediaPreloadTest {
     @Test public void reusesPreparedSourceAcrossSameEpisodeSeekWithIsolatedHeadersAndCancelsOnStopOrDisable() {
         String packageName = instrumentation.getTargetContext().getPackageName();
         assertTrue("Disposable validation package only", packageName.equals("com.fongmi.android.tv.preview")
-                || packageName.equals("com.fongmi.android.tv.sourceprobe"));
+                || packageName.equals("com.fongmi.android.tv.sourceprobe")
+                || packageName.equals("com.fongmi.android.tv.spectrum"));
         CoreFixtureServer.ensureStarted();
         activity = (CorePlaybackActivity) instrumentation.startActivitySync(new Intent(instrumentation.getTargetContext(), CorePlaybackActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         String base = CoreFixtureServer.baseUrl();
