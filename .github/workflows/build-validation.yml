@@ -117,7 +117,7 @@ jobs:
           test ! -f local.properties
           cat > "$RUNNER_TEMP/tv-validation.init.gradle" <<'GRADLE'
           def suffix = System.getenv('VALIDATION_PACKAGE')
-          if (!(suffix in ['sourceprobe', 'preview', 'sourceprobe.wexdialog'])) throw new GradleException('Invalid validation package')
+          if (!(suffix in ['sourceprobe', 'preview', 'sourceprobe.wexdialog', 'spectrum'])) throw new GradleException('Invalid validation package')
           gradle.beforeProject { p ->
               ['com.android.application', 'com.android.library'].each { pluginId ->
                   p.pluginManager.withPlugin(pluginId) {
