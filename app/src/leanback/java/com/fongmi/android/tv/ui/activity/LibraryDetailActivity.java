@@ -454,7 +454,7 @@ public final class LibraryDetailActivity extends BaseActivity implements Library
         if (renderedVersionLine != versionLine) {
             List<LibraryDetailItem> files = new ArrayList<>();
             if (versionLine != null) for (LibrarySourceVersions.File file : versionLine.getFiles()) {
-                files.add(new LibraryDetailItem(file.getKey(), file.getEpisode().getName()));
+                files.add(new LibraryDetailItem(file.getKey(), file.getTitle(), file.getSubtitle(), file.getEpisode().getName()));
             }
             versionItems = List.copyOf(files); renderedVersionLine = versionLine;
         }

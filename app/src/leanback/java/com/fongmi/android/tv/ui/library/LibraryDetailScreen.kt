@@ -38,6 +38,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.key
@@ -124,6 +125,7 @@ private class DetailFocusRegistry {
     val targets = mutableMapOf<String, FocusRequester>()
     val rows = mutableMapOf<String, LazyListState>()
     val lastFocused = mutableMapOf<String, String>()
+    val versionFiles = mutableStateMapOf<String, String>()
     var focusJob: Job? = null
     var topInsetPx = 0
 }
@@ -205,7 +207,7 @@ internal fun LibraryDetailScreen(
                         registry.lastFocused[sections[location.first]] = key
                     }
                     state.versions?.takeIf { versions -> versions.files.any { file -> file.key == key } }?.let { versions ->
-                        registry.lastFocused[versionFocusGroup(versions)] = key
+                        registry.versionFiles[versionFocusGroup(versions)] = key
                     }
                     currentOnFocused.value(key)
                 }
@@ -410,11 +412,7 @@ private fun detailVerticalTarget(key: String, down: Boolean, state: LibraryDetai
         val owner = versions.sourceKey.takeIf { source -> state.resources.any { it.key == source } } ?: resourceCard
         if (versions.lines.any { it.key == key }) return if (down) versionFileEntry(versions, registry) else owner
         val file = versions.files.indexOfFirst { it.key == key }
-        if (file >= 0) {
-            if (!down) return versions.files.getOrNull(file - 1)?.key
-                ?: versions.lines.firstOrNull { it.selected }?.key ?: owner
-            versions.files.getOrNull(file + 1)?.let { return it.key }
-        }
+        if (file >= 0 && !down) return versions.lines.firstOrNull { it.selected }?.key ?: owner
         if (key == "versionRetry" && !down) return owner
     }
 
@@ -794,15 +792,33 @@ private fun VersionSection(versions: LibraryDetailVersions, registry: DetailFocu
     val files = key(versions.sourceKey, versions.lines.firstOrNull { it.selected }?.key) {
         rememberDetailRow("versionFiles", registry, versions.files.indexOfFirst { it.key == versions.entryKey }.coerceAtLeast(0))
     }
+    val focusedFile = versions.files.firstOrNull { it.key == versionFileEntry(versions, registry) }
+        ?: versions.files.firstOrNull()
     SectionColumn {
         if (versions.lines.isNotEmpty()) {
             LazyRow(state = lines, modifier = Modifier.fillMaxWidth().focusGroup(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(8.dp)) {
+                horizontalArrangement = Arrangement.spacedBy(20.dp), contentPadding = PaddingValues(8.dp)) {
                 items(versions.lines, key = { it.key }) { line ->
-                    TvActionButton(onClick = { onAction("versionLine", line.key) },
-                        modifier = focus(line.key).semantics { selected = line.selected },
-                        selected = line.selected, shape = CircleShape) {
-                        Text(line.label, style = MaterialTheme.typography.labelLarge)
+                    val interactions = remember { MutableInteractionSource() }
+                    val onClick = { onAction("versionLine", line.key) }
+                    Button(onClick = onClick, interactionSource = interactions,
+                        modifier = focus(line.key).height(40.dp).tvTouchInput(true, onClick, null, interactions)
+                            .semantics { selected = line.selected },
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                        shape = ButtonDefaults.shape(RoundedCornerShape(6.dp)),
+                        scale = ButtonDefaults.scale(focusedScale = 1f),
+                        colors = ButtonDefaults.colors(containerColor = Color.Transparent,
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            focusedContainerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = .08f),
+                            focusedContentColor = MaterialTheme.colorScheme.onSurface),
+                        border = ButtonDefaults.border(focusedBorder = Border(BorderStroke(1.dp,
+                            MaterialTheme.colorScheme.onSurface.copy(alpha = .8f)), shape = RoundedCornerShape(6.dp)))) {
+                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text(line.label, style = MaterialTheme.typography.labelLarge,
+                                color = if (line.selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+                            Box(Modifier.width(24.dp).height(2.dp).background(
+                                if (line.selected) MaterialTheme.colorScheme.onSurface else Color.Transparent))
+                        }
                     }
                 }
             }
@@ -817,20 +833,43 @@ private fun VersionSection(versions: LibraryDetailVersions, registry: DetailFocu
                 }
             }
         } else {
-            LazyColumn(state = files,
-                modifier = Modifier.fillMaxWidth().height((min(versions.files.size, 4) * 60 + 8).dp).focusGroup(),
-                contentPadding = PaddingValues(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            LazyRow(state = files, modifier = Modifier.fillMaxWidth().focusGroup(),
+                contentPadding = PaddingValues(8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 items(versions.files, key = { it.key }, contentType = { "versionFile" }) { file ->
                     val interactions = remember { MutableInteractionSource() }
-                    val focused by interactions.collectIsFocusedAsState()
-                    TvFocusableSurface(onClick = { onAction("versionFile", file.key) },
-                        modifier = focus(file.key).fillMaxWidth().height(52.dp),
-                        selected = file.key == versions.entryKey, interactionSource = interactions) {
-                        Text(file.title, modifier = Modifier.align(Alignment.CenterStart).padding(horizontal = 16.dp)
-                            .then(if (focused) Modifier.basicMarquee(iterations = Int.MAX_VALUE) else Modifier),
-                            maxLines = 1, style = MaterialTheme.typography.bodyLarge)
+                    val onClick = { onAction("versionFile", file.key) }
+                    Card(onClick = onClick, interactionSource = interactions,
+                        modifier = focus(file.key).width(240.dp).height(96.dp)
+                            .tvTouchInput(true, onClick, null, interactions).semantics { contentDescription = file.overview },
+                        shape = CardDefaults.shape(DetailCardShape),
+                        scale = CardDefaults.scale(focusedScale = 1f),
+                        colors = CardDefaults.colors(
+                            containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = .035f),
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                            focusedContainerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = .09f),
+                            focusedContentColor = MaterialTheme.colorScheme.onSurface),
+                        border = CardDefaults.border(
+                            border = Border(BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = .09f)), shape = DetailCardShape),
+                            focusedBorder = Border(BorderStroke(1.5.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = .9f)), shape = DetailCardShape))) {
+                        Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.Center) {
+                            Text(file.title, maxLines = if (file.subtitle.isBlank()) 2 else 1, overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            if (file.subtitle.isNotBlank()) {
+                                Spacer(Modifier.height(6.dp))
+                                Text(file.subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
                     }
                 }
+            }
+            key(focusedFile?.key) {
+                Text(focusedFile?.overview.orEmpty(),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp)
+                        .basicMarquee(iterations = Int.MAX_VALUE).testTag("versionFilename"),
+                    maxLines = 1, style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -840,7 +879,7 @@ private fun versionFocusGroup(versions: LibraryDetailVersions) =
     "versionFocus:" + (versions.lines.firstOrNull { it.selected }?.key ?: versions.sourceKey)
 
 private fun versionFileEntry(versions: LibraryDetailVersions, registry: DetailFocusRegistry) =
-    registry.lastFocused[versionFocusGroup(versions)]?.takeIf { key -> versions.files.any { it.key == key } } ?: versions.entryKey
+    registry.versionFiles[versionFocusGroup(versions)]?.takeIf { key -> versions.files.any { it.key == key } } ?: versions.entryKey
 
 @Composable
 private fun MediaInformationSection(state: LibraryDetailState, focus: @Composable (String) -> Modifier,

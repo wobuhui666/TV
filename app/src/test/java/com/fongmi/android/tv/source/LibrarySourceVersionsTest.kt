@@ -49,6 +49,38 @@ class LibrarySourceVersionsTest {
         assertEquals(versions.lines[0].files.map { it.key }, LibrarySourceVersions.create(source, null, null).lines[0].files.map { it.key })
     }
 
+    @Test fun shouldShowOnlyExplicitFormatInformationOnCompactCards() {
+        val name = "作品 2160P 国语版 HEVC 内封字幕.mkv"
+        val file = LibrarySourceVersions.create(source(line("one", name to "play")), null, null).lines[0].files[0]
+        assertEquals("4K 国语版", file.title)
+        assertEquals("HEVC · 内封字幕", file.subtitle)
+        assertEquals(name, file.episode.name)
+    }
+
+    @Test fun shouldKeepEditionAndEpisodeWordsWhenShorteningFileLabels() {
+        val source = source(line("one", "作品 导演剪辑版 1080P.mp4" to "cut", "作品 第2集 2160P HEVC.mkv" to "two"))
+        val files = LibrarySourceVersions.create(source, null, null).lines[0].files
+        assertEquals("导演剪辑版", files[0].title)
+        assertEquals("1080P", files[0].subtitle)
+        assertEquals("第2集", files[1].title)
+        assertEquals("4K · HEVC", files[1].subtitle)
+    }
+
+    @Test fun shouldKeepUnknownLabelsAndNeverAddAudioOrSubtitleClaims() {
+        val source = source(line("one", "作品2 附录" to "other", "作品 正片" to "main", "作品 4K" to "quality"))
+        val files = LibrarySourceVersions.create(source, null, null).lines[0].files
+        assertEquals("作品2 附录", files[0].title)
+        assertEquals("正片", files[1].title)
+        assertEquals("4K", files[2].title)
+        assertTrue(files.all { it.subtitle.isEmpty() })
+    }
+
+    @Test fun shouldKeepShortSourceLabelsWhenTheyOnlyRepeatTheWorkName() {
+        val file = LibrarySourceVersions.create(source(line("one", "作品" to "play")), null, null).lines[0].files[0]
+        assertEquals("作品", file.title)
+        assertTrue(file.subtitle.isEmpty())
+    }
+
     private fun line(name: String, vararg files: Pair<String, String>) = Flag(name).apply {
         episodes.addAll(files.map { Episode.create(it.first, it.second) })
     }

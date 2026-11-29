@@ -768,7 +768,19 @@ public final class LibraryExperienceAndroidTest {
         assertEquals(0, plays.get());
         assertTrue(state(detail).getVersions().getLines().isEmpty());
         String file = state(detail).getVersions().getFiles().get(1).getKey();
-        focus(detail, file);
+        String first = state(detail).getVersions().getFiles().get(0).getKey();
+        focus(detail, first);
+        device.pressDPadRight();
+        await("Right selects the next version card", () -> file.equals(focused(detail)));
+        Rect firstBounds = detailNode(first).getVisibleBounds(), secondBounds = detailNode(file).getVisibleBounds();
+        assertTrue("Version cards share a horizontal row", Math.abs(firstBounds.top - secondBounds.top) <= 2
+                && firstBounds.right < secondBounds.left);
+        assertTrue("Each card takes less than a third of the screen", secondBounds.width() < device.getDisplayWidth() / 3);
+        await("The filename follows the focused card", () -> state(detail).getVersions().getFiles().get(1).getOverview().equals(detailNode("versionFilename").getText()));
+        device.pressDPadDown();
+        await("Down leaves the version row", () -> "mediaInformation".equals(focused(detail)));
+        device.pressDPadUp();
+        await("Up restores the browsed version", () -> file.equals(focused(detail)));
         capturePage(detail, "library-inline-versions");
         instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
         VideoActivity video = awaitPlayer();
@@ -799,6 +811,13 @@ public final class LibraryExperienceAndroidTest {
         await("Second line selected", () -> state(detail).getVersions().getLines().get(1).getSelected());
         device.pressDPadDown();
         await("Down enters the new line", () -> state(detail).getVersions().getFiles().get(0).getKey().equals(focused(detail)));
+        device.pressDPadRight();
+        String secondFile = state(detail).getVersions().getFiles().get(1).getKey();
+        await("Right browses the second file", () -> secondFile.equals(focused(detail)));
+        device.pressDPadUp();
+        await("Up returns from any file to its line", () -> state(detail).getVersions().getLines().get(1).getKey().equals(focused(detail)));
+        device.pressDPadDown();
+        await("Down restores the browsed file", () -> secondFile.equals(focused(detail)));
         assertEquals(0, plays.get());
         capturePage(detail, "library-inline-lines");
         device.pressBack();
@@ -863,8 +882,13 @@ public final class LibraryExperienceAndroidTest {
         LibraryDetailView view = host(detail);
         main(view::refreshTheme);
         assertFocused(detail, last);
+        device.pressDPadLeft();
+        await("Left moves within the catalogue", () -> state(detail).getVersions().getFiles().get(118).getKey().equals(focused(detail)));
+        await("The full filename follows long-row navigation", () -> state(detail).getVersions().getFiles().get(118).getOverview().equals(detailNode("versionFilename").getText()));
         device.pressDPadUp();
-        await("Up moves within the catalogue", () -> state(detail).getVersions().getFiles().get(118).getKey().equals(focused(detail)));
+        await("Up returns to the source card", () -> state(detail).getVersions().getSourceKey().equals(focused(detail)));
+        device.pressDPadDown();
+        await("Down restores the distant version card", () -> state(detail).getVersions().getFiles().get(118).getKey().equals(focused(detail)));
         assertEquals(0, plays.get());
         capturePage(detail, "library-inline-long-files");
     }
@@ -1763,7 +1787,9 @@ public final class LibraryExperienceAndroidTest {
             item.setPlayFrom("线路一"); item.setPlayUrl(series ? generatedEpisodes ? "first#second#third#fourth" : reorderedEpisodes ? "第4集$fourth#第2集$second#第1集$first#第3集$third" : "第1集$first#第2集$second#第3集$third#第4集$fourth" : "正片$movie");
             if (versionCount > 0) {
                 List<String> files = new ArrayList<>();
-                for (int i = 1; i <= versionCount; i++) files.add("野兽之心 版本 " + i + " [2160P HEVC 国语中字 完整版]$movie-cut-" + i);
+                String[] editions = {"2160P 原盘 国英双语 HEVC 内封字幕.mkv", "2160P 国语版 HEVC 中文字幕.mkv", "1080P 国语版 H264 中文字幕.mp4"};
+                for (int i = 1; i <= versionCount; i++) files.add("野兽之心 "
+                        + (versionCount <= 3 ? editions[i - 1] : "版本 " + i + " 2160P HEVC 国语中字 完整版.mkv") + "$movie-cut-" + i);
                 item.setPlayUrl(String.join("#", files));
             }
             if (multipleLines) {
