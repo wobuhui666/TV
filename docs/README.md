@@ -33,7 +33,7 @@
 | 媒体库首页大卡与新剧数据 | [Rex 当前榜单、栏目导航与回退验证](testing/reports/2026-11-19-library-home/README.md) |
 | Instabox Android | [ARM64 APK 安装、界面导航与实例兼容范围](testing/reports/2026-11-15-instabox-android/README.md) |
 | 直播线路与首页触摸滚动 | [专项测试、构建结果与设备覆盖限制](testing/reports/2026-11-15-live-lines-touch-scroll/README.md) |
-| 追更日历与媒体库追剧 | [悬浮日期栏、GHA 验证与真实截图](testing/reports/2026-11-20-calendar-floating-dates/README.md) |
+| 追更日历与账号同步 | [Trakt、Bangumi、浅色模式与 GHA 验证](testing/reports/2026-11-22-calendar-accounts-light/README.md) |
 | aiwex 实际配置 | [在线加载、片源与搜索验证](testing/reports/2026-11-14-aiwex-live/README.md) |
 | aiwex 配置弹窗回归 | [页面保留修复、真实源双入口验收与回归](testing/reports/2026-11-19-aiwex-config-dialog/README.md) |
 | 播放器、字幕与预加载 | [内核同步说明](player-core-sync.md) |

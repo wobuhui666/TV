@@ -54,7 +54,7 @@ TV 包在手机或触屏设备上浏览首页时，手指滑动及惯性滚动�
 
 账号令牌使用 Android Keystore 加密保存在本机独立存储，不进入收藏、来源配置、备份或 WebDAV；**断开账号** 清除该账号令牌和本机同步列表，不更改远端资料。
 
-界面与追剧操作的验证见 [悬浮日期栏验证](testing/reports/2026-11-20-calendar-floating-dates/README.md)。
+界面、追剧和账号接口的验证见[账号同步与浅色模式报告](testing/reports/2026-11-22-calendar-accounts-light/README.md)。
 
 ## 搜索过滤怎么选
 

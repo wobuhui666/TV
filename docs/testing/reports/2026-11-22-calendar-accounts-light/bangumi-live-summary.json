@@ -1,0 +1,25 @@
+{
+  "checkedAt": "2026-11-22T03:03:08.118789+00:00",
+  "calendarStatus": 200,
+  "weekdayBuckets": 7,
+  "animeTitles": 112,
+  "weekdayCounts": {
+    "1": 14,
+    "2": 10,
+    "3": 12,
+    "4": 11,
+    "5": 14,
+    "6": 24,
+    "7": 27
+  },
+  "limits": [
+    "Public unauthenticated schema only; no user account or write operation.",
+    "Bangumi weekly feed has no exact-date query."
+  ],
+  "episodeStatus": 200,
+  "sampleSubject": 390200,
+  "episodePageTotal": 1,
+  "episodePageRows": 1,
+  "datedRows": 1,
+  "fractionalEpisodeRows": 0
+}
