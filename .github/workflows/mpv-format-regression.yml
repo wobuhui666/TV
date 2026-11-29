@@ -52,6 +52,7 @@ jobs:
                   }
               }
           }
+          GRADLE
           chmod +x gradlew
       - name: MPV and media guard regression
         run: |
