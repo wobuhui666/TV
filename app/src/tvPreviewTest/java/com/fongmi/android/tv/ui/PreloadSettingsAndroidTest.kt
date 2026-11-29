@@ -1,6 +1,7 @@
 package com.fongmi.android.tv.ui
 
 import android.content.Intent
+import android.os.Build
 import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -147,8 +148,12 @@ class PreloadSettingsAndroidTest {
     }
 
     private fun findVisibleRow(resource: Int): UiObject2? {
-        val selector = By.text(text(resource))
-        device.wait(Until.findObject(selector), 1000)?.let { return it }
+        freshRow(resource)?.let { return it }
+        val deadline = SystemClock.uptimeMillis() + 5000
+        while (SystemClock.uptimeMillis() < deadline) {
+            SystemClock.sleep(50)
+            freshRow(resource)?.let { return it }
+        }
         // LazyColumn retains its scroll anchor when optional rows disappear.
         // Navigate the real list before requiring a newly inserted row to be visible.
         for (direction in listOf(Direction.UP, Direction.DOWN)) {
@@ -156,11 +161,19 @@ class PreloadSettingsAndroidTest {
                 val list = device.findObjects(By.scrollable(true)).maxByOrNull { it.visibleBounds.centerX() }
                     ?: return@repeat
                 list.scroll(direction, 0.8f)
-                device.wait(Until.findObject(selector), 500)?.let { return it }
+                freshRow(resource)?.let { return it }
             }
         }
         NativeUiEvidence.capture("preload-missing-$resource")
         return null
+    }
+
+    private fun freshRow(resource: Int): UiObject2? {
+        // Compose updates existing virtual-node IDs when optional settings change.
+        // Refresh UiAutomation's cache before querying the new row labels.
+        if (Build.VERSION.SDK_INT >= 33) instrumentation.uiAutomation.clearCache()
+        else instrumentation.uiAutomation.rootInActiveWindow?.refresh()
+        return device.findObject(By.text(text(resource)))
     }
 
     private fun main(action: () -> Unit) = instrumentation.runOnMainSync(action)
