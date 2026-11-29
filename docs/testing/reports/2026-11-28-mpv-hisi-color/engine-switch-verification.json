@@ -1,0 +1,47 @@
+{
+  "date": "2026-11-29",
+  "appVersion": "5.8.7-mpv134.4",
+  "applicationId": "com.wobuhui666.android.tv.mpv134",
+  "sourceCommit": "ed0b9460fe9155c5e646239db6d408fe291cdfc0",
+  "apkSha256": "001357a5e38abaa0ac253e74f95d5f4a86493ee1cd331ee2332ed4f6da089036",
+  "abi": "armeabi-v7a",
+  "device": {
+    "model": "X20",
+    "hardware": "ums512_1h10",
+    "sdk": 29
+  },
+  "results": {
+    "settingsExoToMpv": "passed",
+    "playbackMpvToExoToMpv": "passed",
+    "fixed4kDecodedResolution": "3840x2160",
+    "dashLowFirstHighSecondSelectedResolution": "3840x2160",
+    "v55iDestroyTimeoutReproduced": false
+  },
+  "fixtures": {
+    "long-motion.mp4": "b64ccb27f0fcae37248d8b55365004f122c7de371df3f7f46afc64b8fb40d3d4",
+    "4k-hevc.mp4": "4194c57d592379ab1a9ce5bb1cc2c4d854b1c57db186607847e44e4e7b4ab249",
+    "dash/multi.mpd": "6350a3ff2263969f49dafe40036d359e2e6df25c3a5720c5f2def7589e98913e"
+  },
+  "logExcerpts": {
+    "v7-current-logcat.txt": [
+      "[2026-11-29 08:48:56.686] PlayerManager: 切换播放器内核: EXO -> MPV, isEmpty=false",
+      "[2026-11-29 08:48:56.687] PlayerManager: 重建播放器实例: EXO -> MPV",
+      "[2026-11-29 08:48:58.887] MpvPlayer: 视频链路: codec=hevc size=1920x1080 hwdec=mediacodec requested=mediacodec,mediacodec-copy format=mediacodec hw-format=? matrix=bt.709 levels=limited primaries=bt.709 transfer=bt.1886 vo=gpu context=android dolby-vision=no"
+    ],
+    "released-v7-4k-logcat.txt": [
+      "[2026-11-29 09:01:35.392] MpvPlayer: 视频链路: codec=hevc size=3840x2160 hwdec=no requested=mediacodec,mediacodec-copy format=yuv420p hw-format=? matrix=bt.709 levels=limited primaries=bt.709 transfer=bt.1886 vo=gpu context=android dolby-vision=no",
+      "[2026-11-29 09:02:06.644] MpvPlayer: destroy 完成, reason=release"
+    ],
+    "released-v7-dash-logcat.txt": [
+      "[2026-11-29 09:01:35.392] MpvPlayer: 视频链路: codec=hevc size=3840x2160 hwdec=no requested=mediacodec,mediacodec-copy format=yuv420p hw-format=? matrix=bt.709 levels=limited primaries=bt.709 transfer=bt.1886 vo=gpu context=android dolby-vision=no",
+      "[2026-11-29 09:02:06.644] MpvPlayer: destroy 完成, reason=release",
+      "[2026-11-29 09:03:48.053] MpvPlayer: 视频链路: codec=hevc size=3840x2160 hwdec=no requested=mediacodec,mediacodec-copy format=yuv420p hw-format=? matrix=bt.709 levels=limited primaries=bt.709 transfer=bt.1886 vo=gpu context=android dolby-vision=no"
+    ]
+  },
+  "limits": [
+    "X20 4K hardware initialization fails and MPV uses software decode.",
+    "Synthetic video-only clips; no audio listening or real source/credentials coverage.",
+    "V55i offered tracks and manifest remain unknown.",
+    "Fixture startup without HTTP Range and launch while X20 asleep were corrected before the recorded playback; these attempts are excluded from product failures."
+  ]
+}

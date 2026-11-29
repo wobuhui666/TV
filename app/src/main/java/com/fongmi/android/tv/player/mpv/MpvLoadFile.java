@@ -13,8 +13,29 @@ final class MpvLoadFile {
     }
 
     static String[] command(String url, long startPositionMs) {
-        if (startPositionMs <= 0 || deferInitialSeek(url)) return new String[]{"loadfile", url, "replace"};
-        return new String[]{"loadfile", url, "replace", "-1",
-                "start=" + String.format(Locale.US, "%.3f", startPositionMs / 1000.0)};
+        return command(url, startPositionMs, null);
+    }
+
+    static String[] command(String url, long startPositionMs, String mimeType) {
+        String format = manifestFormat(mimeType);
+        String options = format.isEmpty() ? "" : "demuxer=lavf,demuxer-lavf-format=" + format;
+        if (startPositionMs > 0 && !deferInitialSeek(url)) {
+            if (!options.isEmpty()) options += ",";
+            options += "start=" + String.format(Locale.US, "%.3f", startPositionMs / 1000.0);
+        }
+        if (options.isEmpty()) return new String[]{"loadfile", url, "replace"};
+        // File-local options expire when this item closes; an HLS hint must not
+        // leak into the next MP4. Never interpolate arbitrary source MIME text.
+        return new String[]{"loadfile", url, "replace", "-1", options};
+    }
+
+    static String manifestFormat(String mimeType) {
+        if (mimeType == null) return "";
+        return switch (mimeType.split(";", 2)[0].trim().toLowerCase(Locale.US)) {
+            case "application/x-mpegurl", "application/vnd.apple.mpegurl",
+                    "audio/mpegurl", "audio/x-mpegurl" -> "hls";
+            case "application/dash+xml" -> "dash";
+            default -> "";
+        };
     }
 }

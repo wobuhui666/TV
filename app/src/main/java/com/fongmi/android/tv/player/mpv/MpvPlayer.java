@@ -891,7 +891,11 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
                 ? startPositionMs : C.TIME_UNSET;
         pendingResumeSeekMs = C.TIME_UNSET;
         awaitingOutputStart = true;
-        command(MpvLoadFile.command(url, startPositionMs));
+        String mimeType = mediaItem != null && mediaItem.localConfiguration != null
+                ? mediaItem.localConfiguration.mimeType : null;
+        String manifestFormat = MpvLoadFile.manifestFormat(mimeType);
+        if (!manifestFormat.isEmpty()) MpvLogCollector.log("MpvPlayer", "按来源声明加载格式: " + manifestFormat);
+        command(MpvLoadFile.command(url, startPositionMs, mimeType));
         command("set", "pause", playWhenReady ? "no" : "yes");
     }
 

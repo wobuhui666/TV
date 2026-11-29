@@ -5,6 +5,26 @@ import java.util.Locale;
 import static org.junit.Assert.*;
 
 public class MpvLoadFileTest {
+    @Test public void explicitHlsHintWorksWithMisleadingExtensionAndKeepsDeferredSeek() {
+        String url = "https://media.test/cover.php?token=fixture";
+        for (String mime : new String[]{"application/x-mpegURL", " APPLICATION/VND.APPLE.MPEGURL ; charset=utf-8", "audio/x-mpegurl"}) {
+            assertArrayEquals(new String[]{"loadfile", url, "replace", "-1", "demuxer=lavf,demuxer-lavf-format=hls"},
+                    MpvLoadFile.command(url, 8_000, mime));
+        }
+    }
+    @Test public void explicitDashAndLocalStartShareThePerFileOptionsArgument() {
+        assertArrayEquals(new String[]{"loadfile", "/cache/manifest.data", "replace", "-1",
+                        "demuxer=lavf,demuxer-lavf-format=dash,start=8.125"},
+                MpvLoadFile.command("/cache/manifest.data", 8_125, "application/dash+xml"));
+    }
+    @Test public void unknownMimeAndNextFileDoNotInheritOrInjectDemuxerOptions() {
+        MpvLoadFile.command("https://media.test/data", 0, "application/x-mpegURL");
+        for (String mime : new String[]{null, "", "video/mp4", "image/png", "hls,script=untrusted"}) {
+            assertArrayEquals(new String[]{"loadfile", "https://media.test/video.mp4", "replace"},
+                    MpvLoadFile.command("https://media.test/video.mp4", 0, mime));
+        }
+    }
+
     @Test public void localResumeUsesIntegerIndexBeforePerFileOptions() {
         String url = "file:///data/user/0/fixture/有空格 video.mp4";
         String[] command = MpvLoadFile.command(url, 8_000);
