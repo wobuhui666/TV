@@ -1,0 +1,141 @@
+{
+  "home": {
+    "headSha": "64675ec4bb40729301a597f25761f621dabfaee6",
+    "passed": true,
+    "expectedTests": 88,
+    "completedTests": 88,
+    "passedTests": 88,
+    "fixtureReadableByTargetUid": true,
+    "groups": [
+      {
+        "name": "core",
+        "passed": true,
+        "instrumentationExitCode": 0,
+        "expectedTests": 32,
+        "completedTests": 32,
+        "classes": {
+          "com.fongmi.android.tv.test.HomeTouchScrollTest": 3,
+          "com.fongmi.android.tv.test.CompactHomeIntegrationTest": 11,
+          "com.fongmi.android.tv.test.ExperienceModePreviewTest": 3,
+          "com.fongmi.android.tv.ui.CompactDiscoveryIntegrationTest": 9,
+          "com.fongmi.android.tv.ui.TmdbConnectionSettingsIntegrationTest": 1,
+          "com.fongmi.android.tv.db.LibraryMigrationAndroidTest": 3,
+          "com.fongmi.android.tv.test.ConscryptLifecycleAndroidTest": 2
+        },
+        "passedTests": 32,
+        "failedOrSkipped": []
+      },
+      {
+        "name": "library",
+        "passed": true,
+        "instrumentationExitCode": 0,
+        "expectedTests": 56,
+        "completedTests": 56,
+        "classes": {
+          "com.fongmi.android.tv.ui.activity.LibraryExperienceAndroidTest": 53,
+          "com.fongmi.android.tv.ui.activity.LibraryResourcesControllerAndroidTest": 1,
+          "com.fongmi.android.tv.source.SourceReliabilityStoreAndroidTest": 2
+        },
+        "passedTests": 56,
+        "failedOrSkipped": []
+      }
+    ]
+  },
+  "folders_and_dialogs": {
+    "headSha": "64675ec4bb40729301a597f25761f621dabfaee6",
+    "passed": true,
+    "suites": [
+      {
+        "class": "com.fongmi.android.tv.test.FolderFilterNavigationTest",
+        "passed": true,
+        "tests": 6
+      },
+      {
+        "class": "com.fongmi.android.tv.test.SpiderDialogTest",
+        "passed": true,
+        "tests": 5
+      }
+    ],
+    "passedTests": 11
+  },
+  "wallpaper": {
+    "headSha": "b62dbb7a2f03a408b6bfc72d689ce7a5536d1f53",
+    "passed": true,
+    "suites": [
+      {
+        "class": "com.fongmi.android.tv.test.HomeBackgroundHomePreviewTest",
+        "passed": true,
+        "tests": 1,
+        "expectedTests": 1
+      },
+      {
+        "class": "com.fongmi.android.tv.ui.HomeBackgroundBlendAndroidTest",
+        "passed": true,
+        "tests": 6,
+        "expectedTests": 6
+      }
+    ],
+    "passedTests": 7
+  },
+  "web_accounts_playback": {
+    "headSha": "27443fc343f806ed95672e31741da08767cc1437",
+    "passed": true,
+    "suites": [
+      {
+        "class": "com.fongmi.android.tv.ui.QrThemeAndroidTest",
+        "passed": true,
+        "tests": 8,
+        "expectedTests": 8
+      },
+      {
+        "class": "com.fongmi.android.tv.server.RemoteKeyAndroidTest",
+        "passed": true,
+        "tests": 8,
+        "expectedTests": 8
+      },
+      {
+        "class": "com.fongmi.android.tv.server.LogSessionAndroidTest",
+        "passed": true,
+        "tests": 1,
+        "expectedTests": 1
+      },
+      {
+        "class": "com.fongmi.android.tv.ui.CalendarAccountPhoneAndroidTest",
+        "passed": true,
+        "tests": 7,
+        "expectedTests": 7
+      },
+      {
+        "class": "com.fongmi.android.tv.test.PlaybackSpeedToolbarTest",
+        "passed": true,
+        "tests": 1,
+        "expectedTests": 1
+      },
+      {
+        "class": "com.fongmi.android.tv.service.PlaybackRecreationAndroidTest",
+        "passed": true,
+        "tests": 1,
+        "expectedTests": 1
+      },
+      {
+        "class": "com.fongmi.android.tv.model.HomeContentRefreshAndroidTest",
+        "passed": true,
+        "tests": 3,
+        "expectedTests": 3
+      },
+      {
+        "class": "com.fongmi.android.tv.ui.PreloadSettingsAndroidTest",
+        "passed": true,
+        "tests": 2,
+        "expectedTests": 2
+      }
+    ],
+    "passedTests": 31
+  },
+  "totalAndroidTests": 137,
+  "browser": {
+    "tests": 28,
+    "passed": true,
+    "runId": 46240693656
+  }
+}

@@ -4,6 +4,7 @@
 
 | 日期 | 报告 | 主要范围与限制 |
 | --- | --- | --- |
+| 2026-11-29 | [未合并与本地改动整合发布](reports/2026-11-29-unified-release/README.md) | 单次正式发布，四种现有安装包；分支清单、合并后测试与 APK 验证 |
 | 2026-11-29 | [FongMi 三项稳定性适配](reports/2026-11-29-fongmi-stability/README.md) | 网络排队超时、首页分类刷新和播放页重建；构建与设备覆盖以报告为准 |
 | 2026-11-29 | [Exo／MPV 控制栏真实音浪](reports/2026-11-29-mpv-spectrum/README.md) | 新增「设置 → 播放 → 播放音浪」开关，默认开启；完整 ARM64 构建、X20 遥控设置及双内核开关回归通过。先前 15 项 JUnit、输出 PCM／FFT 与渲染验证保留；覆盖边界见报告 |
 | 2026-11-29 | [X20 MPV 格式兼容与根因修复](reports/2026-11-29-mpv-format-compatibility/README.md) | Mali framebuffer 提交与 HLS 内容探测修复；52 项单测，两 ARM 各 43 项矩阵、20 次连续播放／跳播通过；保留旧缺陷及 ARM64 熄屏中断证据，X20 不替代 V55i |
@@ -12,7 +13,6 @@
 | 2026-11-28 | [WEX 自建源迁移与 X20 实测](reports/2026-11-28-wex-x20/README.md) | 16 个点播源、3 个电视直播源；Kazumi Android 10／API 9 与上游同步、MP4 并发及双向拖动、斗鱼直连对照、哔哩 4K 抽测及直播帧证据；18 处引用迁至 zhhshss、9 处解析地址替换；Wex 官方入口同步、旧 JAR 清理和 MyPan 分类验证；23 处 jsdmirror 引用、自建 JAR 改后缀与 X20 加载验证；不覆盖全部频道与 MPV |
 | 2026-11-28 | [TV 播放器倍速工具栏](reports/2026-11-28-playback-speed/README.md) | GHA：Preview 构建、1,373 项单测与 API 34 六种布局／主题组合通过；含触摸、遥控确认和截图，未验证真实播放或实体电视 |
 | 2026-11-28 | [R8 混淆对照构建](reports/2026-11-28-r8-comparison/README.md) | GHA／API34 启动与 X20 对照；WEX 自动弹幕停顿 6.65–6.68 秒降至 0.62–0.67 秒，修复 MPV JNI 混淆崩溃；源媒体 NXDOMAIN，未验证真实视频弹幕显示 |
-| 2026-11-28 | [WEX 自建源迁移与 X20 实测](reports/2026-11-28-wex-x20/README.md) | 16 个点播源、3 个电视直播源；Kazumi Android 10 与站点适配修复、斗鱼直连对照、哔哩 4K 抽测及直播帧证据；18 处引用迁至 zhhshss、9 处解析地址替换；不覆盖全部频道与 MPV |
 | 2026-11-28 | [网页日志与图标对齐](reports/2026-11-28-web-logs/README.md) | GHA：18 项网页、10 项专项与 1,373 项完整应用单测、17 项 API34 回归及 Preview 构建通过；含真实 logcat → HTTP |
 | 2026-11-27 | [X20 页面与真实续播性能](reports/2026-11-27-x20-performance/README.md) | 同签名 release 型包实机比较，覆盖冷启动、海报焦点、片库、搜索、日历和 MPV 续播 |
 | 2026-11-24 | [日历账号、栏目筛选、媒体库提速与按钮居中合并发布](reports/2026-11-24-integrated-release/README.md) | 合并后 1656 项单测、API 24／34 日历与追剧各 23 项、API 34 首页／媒体库 88 项（首次 87，重跑通过）及推送页通过；按钮居中有修复前后截图；未在实体电视安装，海报墙界面回归未重跑 |

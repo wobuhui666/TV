@@ -1,0 +1,26 @@
+{
+  "pathspecs": [
+    "app/src/main",
+    "app/src/leanback",
+    "app/src/mobile",
+    "app/build.gradle",
+    "app/libs",
+    "catvod/src/main",
+    "quickjs/src/main",
+    "chaquo/src/main",
+    "wasm/src/main",
+    "mpv",
+    "subtitle-ass",
+    "media3-av3a",
+    "third_party",
+    "settings.gradle",
+    "build.gradle",
+    "gradle"
+  ],
+  "treeSha256ByCommit": {
+    "b62dbb7a2f03a408b6bfc72d689ce7a5536d1f53": "98e594218ff2783550ddcee8305e2c5ddfe7caac76a9b3f89b58e8b9daf79a50",
+    "64675ec4bb40729301a597f25761f621dabfaee6": "98e594218ff2783550ddcee8305e2c5ddfe7caac76a9b3f89b58e8b9daf79a50",
+    "24109397e9971e6ebddc7345dd8a1e0c0d33ed4d": "98e594218ff2783550ddcee8305e2c5ddfe7caac76a9b3f89b58e8b9daf79a50",
+    "27443fc343f806ed95672e31741da08767cc1437": "98e594218ff2783550ddcee8305e2c5ddfe7caac76a9b3f89b58e8b9daf79a50"
+  }
+}

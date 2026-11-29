@@ -9,7 +9,6 @@ import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
-import androidx.test.uiautomator.Until
 import com.fongmi.android.tv.R
 import com.fongmi.android.tv.setting.PreloadSetting
 import com.fongmi.android.tv.test.NativeUiEvidence

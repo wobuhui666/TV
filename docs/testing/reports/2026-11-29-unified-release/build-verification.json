@@ -1,0 +1,50 @@
+{
+  "runId": 46238754937,
+  "sourceCommit": "b62dbb7a2f03a408b6bfc72d689ce7a5536d1f53",
+  "unitTests": {
+    "wasm/build/test-results/testDebugUnitTest": {
+      "tests": 19,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "quickjs/build/test-results/testDebugUnitTest": {
+      "tests": 28,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "app/build/test-results/testLeanbackArm64_v8aDebugUnitTest": {
+      "tests": 1430,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "catvod/build/test-results/testDebugUnitTest": {
+      "tests": 248,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  },
+  "totalTests": 1725,
+  "lint": {
+    "baseline": {
+      "Error": 108,
+      "Warning": 394,
+      "Hint": 6
+    },
+    "current": {
+      "Error": 108,
+      "Warning": 393,
+      "Hint": 6
+    },
+    "newErrors": [],
+    "reportedNewWarnings": 5
+  },
+  "builds": [
+    "leanbackArm64_v8aDebug",
+    "leanbackArm64_v8aDebugAndroidTest",
+    "mobileArm64_v8aDebug"
+  ]
+}
