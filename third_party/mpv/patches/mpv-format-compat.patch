@@ -1,0 +1,63 @@
+--- a/video/out/opengl/ra_gl.c
++++ b/video/out/opengl/ra_gl.c
+@@ -11,6 +11,8 @@
+     GL *gl;
+     bool debug_enable;
+     bool timer_active; // hack for GL_TIME_ELAPSED limitations
++    bool flush_mali_fbo;
++    bool offscreen_pending;
+ };
+ 
+ // For ra_tex.priv
+@@ -87,6 +89,10 @@
+ 
+     struct ra_gl *p = ra->priv = talloc_zero(NULL, struct ra_gl);
+     p->gl = gl;
++    const char *renderer = gl->GetString(GL_RENDERER);
++    p->flush_mali_fbo = gl->es && renderer && strstr(renderer, "Mali-");
++    if (p->flush_mali_fbo)
++        MP_VERBOSE(ra, "Mali framebuffer submission synchronization enabled.\n");
+ 
+     ra_gl_set_debug(ra, true);
+ 
+@@ -1073,8 +1079,18 @@
+                                   map_blend(pass->params.blend_dst_alpha));
+             gl->Enable(GL_BLEND);
+         }
++        struct ra_gl *p = ra->priv;
++        // Mali GLES r21 can lose pending offscreen rendering when the default
++        // framebuffer consumes it in the same submission (black output, then
++        // asynchronous GL_OUT_OF_MEMORY). Submit the producer passes first.
++        // Flush does not wait for GPU completion; single-pass output is unchanged.
++        if (p->flush_mali_fbo && p->offscreen_pending && !target_gl->fbo) {
++            gl->Flush();
++            p->offscreen_pending = false;
++        }
+         gl_vao_draw_data(&pass_gl->vao, GL_TRIANGLES, params->vertex_data,
+                          params->vertex_count);
++        p->offscreen_pending |= target_gl->fbo != 0;
+         gl->Disable(GL_SCISSOR_TEST);
+         gl->Disable(GL_BLEND);
+         gl->BindFramebuffer(GL_FRAMEBUFFER, 0);
+--- a/demux/demux_lavf.c
++++ b/demux/demux_lavf.c
+@@ -514,6 +514,19 @@
+                 final_probe = true;
+             avpd.buf_size = nsize;
+ 
++            // Some HLS endpoints use script/image names and unrelated HTTP MIME.
++            // FFmpeg 9 requires matching metadata even after recognizing HLS
++            // tags. Derive that hint from bounded content, without forcing a
++            // demuxer or trusting a source-provided format over actual bytes.
++            bstr content = {avpd.buf, avpd.buf_size};
++            bool hls_header = bstr_startswith0(content, "#EXTM3U\n") ||
++                              bstr_startswith0(content, "#EXTM3U\r\n");
++            if (hls_header &&
++                (bstr_find0(content, "\n#EXT-X-STREAM-INF:") >= 0 ||
++                 bstr_find0(content, "\n#EXT-X-TARGETDURATION:") >= 0 ||
++                 bstr_find0(content, "\n#EXT-X-MEDIA-SEQUENCE:") >= 0)) {
++                avpd.mime_type = "application/vnd.apple.mpegurl";
++            }
+             priv->avif = av_probe_input_format2(&avpd, avpd.buf_size > 0, &score);
+         }
+ 

@@ -6,7 +6,7 @@ on:
     paths:
       - .github/workflows/mpv-native-hisi.yml
       - third_party/mpv/build_hisi_ffmpeg.py
-      - third_party/mpv/patches/**
+      - third_party/mpv/patches/ffmpeg-hisi-nv21.patch
   workflow_dispatch:
 
 permissions:
