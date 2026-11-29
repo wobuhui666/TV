@@ -5,6 +5,14 @@ import java.util.Locale;
 import static org.junit.Assert.*;
 
 public class MpvLoadFileTest {
+    @Test public void declaredNetworkHlsCombinesContentProbeWithNativeResume() {
+        String url = "https://media.test/show.m3u8?token=fixture";
+        assertArrayEquals(new String[]{"loadfile", url, "replace", "-1", "demuxer=lavf,start=8.125"},
+                MpvLoadFile.command(url, 8_125, "application/x-mpegURL"));
+        assertFalse(MpvLoadFile.deferInitialSeek(url));
+        assertArrayEquals(new String[]{"loadfile", "https://media.test/next.mp4", "replace"},
+                MpvLoadFile.command("https://media.test/next.mp4", 0, null));
+    }
     @Test public void explicitHlsHintWorksWithMisleadingExtensionAndKeepsDeferredSeek() {
         String url = "https://media.test/cover.php?token=fixture";
         for (String mime : new String[]{"application/x-mpegURL", " APPLICATION/VND.APPLE.MPEGURL ; charset=utf-8", "audio/x-mpegurl"}) {

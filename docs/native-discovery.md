@@ -69,7 +69,7 @@ Trakt 开发应用注册使用 Redirect URI `urn:ietf:wg:oauth:2.0:oob`，不需
 
 TV uses Trakt but is not endorsed or certified by Trakt.
 
-界面与追剧操作的验证见 [悬浮日期栏验证](testing/reports/2026-11-20-calendar-floating-dates/README.md)。
+界面、追剧和账号接口的验证见[账号同步与浅色模式报告](testing/reports/2026-11-22-calendar-accounts-light/README.md)，手机连接见[扫码授权验证](testing/reports/2026-11-28-bangumi-phone/README.md)。
 
 ## 搜索过滤怎么选
 

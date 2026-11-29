@@ -154,8 +154,8 @@ jobs:
           # The disposable Pixel launcher can retain a boot-time ANR dialog and steal app focus.
           adb shell am force-stop com.google.android.apps.nexuslauncher
           UPSTREAM_NATIVE_UI_EVIDENCE=true bash .github/scripts/verify-upstream-features.sh \
-            'com.fongmi.android.tv.ui.QrThemeAndroidTest,com.fongmi.android.tv.server.RemoteKeyAndroidTest,com.fongmi.android.tv.server.LogSessionAndroidTest,com.fongmi.android.tv.ui.CalendarAccountPhoneAndroidTest' \
-            artifacts/material-web-android '8,8,1,7'
+            'com.fongmi.android.tv.ui.QrThemeAndroidTest,com.fongmi.android.tv.server.RemoteKeyAndroidTest,com.fongmi.android.tv.server.LogSessionAndroidTest,com.fongmi.android.tv.ui.CalendarAccountPhoneAndroidTest,com.fongmi.android.tv.test.PlaybackSpeedToolbarTest,com.fongmi.android.tv.service.PlaybackRecreationAndroidTest,com.fongmi.android.tv.model.HomeContentRefreshAndroidTest,com.fongmi.android.tv.ui.PreloadSettingsAndroidTest' \
+            artifacts/material-web-android '8,8,1,7,1,1,3,2'
           VERIFY
       - name: Verify logs, QR themes and remote keys on Android API 34
         uses: reactivecircus/android-emulator-runner@v2

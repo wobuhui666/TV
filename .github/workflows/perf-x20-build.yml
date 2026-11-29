@@ -1,12 +1,13 @@
 name: Build profileable X20 performance package
 
-# Verification-only workflow. It lives on the verify/perf-x20 branch and is never merged.
+# Verification-only workflow retained with the integrated source.
 # It builds the release build type under a separate application ID so the package installs
 # beside the production app on the test device, signs it with one throwaway key kept in the
 # Actions cache (so later builds install over earlier ones), and marks it profileable so
 # simpleperf and atrace can attribute time inside the release code.
 
 on:
+  workflow_dispatch:
   push:
     branches: ['verify/perf-x20']
 
