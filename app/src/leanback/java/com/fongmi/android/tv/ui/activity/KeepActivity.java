@@ -134,6 +134,7 @@ public class KeepActivity extends BaseActivity implements KeepAdapter.OnClickLis
         if (item.getType() == Keep.TYPE_DISCOVER) {
             DiscoverMediaKey key = DiscoverMediaKey.parse(item.getKey());
             if (key != null) DiscoverDetailActivity.start(this, key, item.getVodName(), item.getVodPic(), "", "", "", "", null);
+            else if (com.fongmi.android.tv.calendar.CalendarLocalFollows.nativeProvider(item.getKey()) != null) SearchActivity.start(this, item.getVodName());
             return;
         }
         Config config = Config.find(item.getCid());

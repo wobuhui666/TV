@@ -4,6 +4,7 @@
 
 | 日期 | 报告 | 主要范围与限制 |
 | --- | --- | --- |
+| 2026-11-29 | [日历三源聚合](reports/2026-11-29-calendar-aggregation/README.md) | Bangumi／TMDB 实网读取与筛选一致性；GHA 单测、构建及 API 24／34 界面验证结果见报告 |
 | 2026-11-29 | [R2 宣传片在线播放](reports/2026-11-29-promo-r2/README.md) | 公网自动播放、清晰度切换、移动尺寸、分段读取和完整文件哈希验证 |
 | 2026-11-29 | [未合并与本地改动整合发布](reports/2026-11-29-unified-release/README.md) | 5.8.7+20261129.081144 单次正式发布；1,725 项 JVM、28 项网页、145 项 Android 通过，四 APK 与 OTA 校验通过 |
 | 2026-11-29 | [FongMi 三项稳定性适配](reports/2026-11-29-fongmi-stability/README.md) | 网络排队超时、首页分类刷新和播放页重建；构建与设备覆盖以报告为准 |

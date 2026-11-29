@@ -1,0 +1,128 @@
+package com.fongmi.android.tv.calendar
+
+import com.fongmi.android.tv.api.rex.RexGenreDict
+import com.fongmi.android.tv.bean.DiscoverMediaKey
+import com.google.gson.JsonObject
+import java.text.Collator
+import java.time.LocalDate
+import java.util.Locale
+
+/** A view selection is deliberately not an account provider. */
+enum class CalendarSelection(val id: String, val provider: CalendarProvider?) {
+    ALL("all", null), TMDB("tmdb", CalendarProvider.TMDB),
+    TRAKT("trakt", CalendarProvider.TRAKT), BANGUMI("bangumi", CalendarProvider.BANGUMI);
+    companion object {
+        fun fromId(id: String?) = entries.firstOrNull { it.id == id } ?: ALL
+    }
+}
+
+enum class CalendarSort { HEAT, RATING, PREMIERE, TITLE }
+
+data class CalendarFacts(
+    val genres: Set<String> = emptySet(),
+    val countries: Set<String> = emptySet(),
+    val premiere: LocalDate? = null,
+    val rating: Double? = null,
+    val heat: Double? = null
+) {
+    companion object {
+        internal fun date(value: String): LocalDate? = try { LocalDate.parse(value) } catch (_: RuntimeException) { null }
+        internal fun number(item: JsonObject, key: String): Double? = try {
+            item.get(key)?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }?.asDouble?.takeIf { it.isFinite() && it >= 0 }
+        } catch (_: RuntimeException) { null }
+        internal fun text(item: JsonObject, key: String): String =
+            item.get(key)?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }?.asString.orEmpty()
+        internal fun strings(item: JsonObject, key: String): Set<String> = item.get(key)?.takeIf { it.isJsonArray }?.asJsonArray
+            ?.mapNotNull { it.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }?.asString }
+            ?.filter(String::isNotBlank)?.toSet().orEmpty()
+
+        @JvmStatic fun tmdb(item: JsonObject): CalendarFacts {
+            val ids = item.getAsJsonArray("genre_ids")
+            val genres = ids?.mapNotNull { runCatching { RexGenreDict.nameOf(it.asInt) }.getOrNull()?.takeIf(String::isNotBlank) }?.toSet()
+                ?: item.get("genres")?.takeIf { it.isJsonArray }?.asJsonArray?.mapNotNull {
+                    it.takeIf { it.isJsonObject }?.asJsonObject?.let { genre -> number(genre, "id")?.toInt()?.let(RexGenreDict::nameOf) }
+                }?.filter(String::isNotBlank)?.toSet().orEmpty()
+            return CalendarFacts(genres, strings(item, "origin_country"), date(text(item, "first_air_date")),
+                number(item, "vote_average")?.takeIf { it in 0.0..10.0 && (number(item, "vote_count") ?: 0.0) > 0 }, number(item, "popularity"))
+        }
+
+        internal fun trakt(item: JsonObject) = CalendarFacts(
+            strings(item, "genres").flatMap { genre -> when (genre) {
+                "action", "adventure" -> listOf("动作冒险")
+                "science-fiction", "fantasy" -> listOf("科幻奇幻")
+                "war" -> listOf("战争政治")
+                "talk-show" -> listOf("脱口秀")
+                "game-show" -> listOf("真人秀")
+                else -> listOf(RexGenreDict.normalize(genre))
+            } }.toSet(), setOf(text(item, "country").uppercase(Locale.ROOT)).filter(String::isNotBlank).toSet(),
+            date(text(item, "first_aired").take(10)),
+            number(item, "rating")?.takeIf { it in 0.0..10.0 && (number(item, "votes") ?: 0.0) > 0 }, number(item, "votes"))
+    }
+}
+
+data class CalendarQuery(
+    val genre: String = "", val country: String = "", val year: Int = 0,
+    val minimumRating: Int = 0, val sort: CalendarSort = CalendarSort.HEAT,
+    val ascending: Boolean = false
+) {
+    fun apply(items: List<AiringCalendarEntry>): List<AiringCalendarEntry> {
+        val collator = Collator.getInstance(Locale.SIMPLIFIED_CHINESE)
+        return items.filter { entry -> entry.facts.let { facts ->
+            (genre.isBlank() || genre in facts.genres) && (country.isBlank() || country in facts.countries) &&
+                (year == 0 || facts.premiere?.year == year) &&
+                (minimumRating == 0 || facts.rating?.let { it >= minimumRating } == true)
+        } }.sortedWith { a, b ->
+            val first: Comparable<*>? = when (sort) {
+                CalendarSort.HEAT -> a.facts.heat; CalendarSort.RATING -> a.facts.rating
+                CalendarSort.PREMIERE -> a.facts.premiere; CalendarSort.TITLE -> a.media.name
+            }
+            val second: Comparable<*>? = when (sort) {
+                CalendarSort.HEAT -> b.facts.heat; CalendarSort.RATING -> b.facts.rating
+                CalendarSort.PREMIERE -> b.facts.premiere; CalendarSort.TITLE -> b.media.name
+            }
+            val order = if (first == null || second == null) {
+                if (first == second) 0 else if (first == null) 1 else -1
+            } else {
+                @Suppress("UNCHECKED_CAST")
+                val compared = if (sort == CalendarSort.TITLE) collator.compare(first, second)
+                    else (first as Comparable<Any>).compareTo(second)
+                if (ascending) compared else -compared
+            }
+            order.takeIf { it != 0 } ?: collator.compare(a.media.name, b.media.name).takeIf { it != 0 }
+                ?: a.stableKey.compareTo(b.stableKey)
+        }
+    }
+}
+
+object CalendarMerge {
+    fun references(entry: AiringCalendarEntry): Map<CalendarProvider, Long> = buildMap {
+        putAll(entry.sourceIds)
+        if (entry.remoteId > 0) put(entry.provider, entry.remoteId)
+        DiscoverMediaKey.parse(entry.media.id)?.takeUnless { it.isMovie }?.let { put(CalendarProvider.TMDB, it.id) }
+    }
+
+    /** Identity and calendar date are both required. Titles never establish a cross-service link. */
+    fun merge(items: List<AiringCalendarEntry>): List<AiringCalendarEntry> {
+        val ranks = items.groupBy { it.provider to it.date }.mapValues { (_, rows) ->
+            rows.distinctBy { it.media.id }.mapNotNull { it.facts.heat }.sortedDescending()
+        }
+        return items.groupBy { "${it.media.id}|${it.date}" }.values.map { group ->
+            val ordered = group.sortedWith(compareBy<AiringCalendarEntry>({ it.provider.ordinal }, { it.scheduleKind.ordinal }))
+            val base = ordered.first()
+            val facts = base.facts
+            val episodes = group.flatMap { it.episodes }.distinctBy { it.season() to it.number() }
+                .sortedWith(compareBy({ it.season() }, { it.number() }))
+            base.copy(identity = "${base.media.id}|${base.date}", sourceIds = ordered.flatMap { references(it).entries }.associate { it.toPair() },
+                keep = group.firstNotNullOfOrNull { it.keep }, episodes = episodes,
+                episodeDetails = ordered.sortedBy { if (it.provider == CalendarProvider.TRAKT) 0 else 1 }
+                    .flatMap { it.episodeDetails }.distinctBy { it.season() to it.number() },
+                scheduleKind = if (group.any { it.scheduleKind == CalendarScheduleKind.EXACT }) CalendarScheduleKind.EXACT else CalendarScheduleKind.WEEKLY,
+                facts = facts.copy(genres = group.flatMap { it.facts.genres }.toSet(), countries = group.flatMap { it.facts.countries }.toSet(),
+                    premiere = ordered.firstNotNullOfOrNull { it.facts.premiere }, rating = ordered.firstNotNullOfOrNull { it.facts.rating },
+                    heat = group.mapNotNull { entry -> entry.facts.heat?.let { heat ->
+                        val sorted = ranks.getValue(entry.provider to entry.date)
+                        if (sorted.size <= 1) 1.0 else 1.0 - sorted.indexOf(heat).toDouble() / (sorted.size - 1)
+                    } }.maxOrNull()))
+        }
+    }
+}

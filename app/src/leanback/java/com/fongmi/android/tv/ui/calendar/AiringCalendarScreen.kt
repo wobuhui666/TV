@@ -128,7 +128,9 @@ internal fun AiringCalendarScreen(state: AiringCalendarState, focusRequest: Cale
         if (state.provider != "tmdb") add("account")
         add("week:previous"); add("week:next")
         if (showToday) add("today")
-        if (state.mode == "following" && state.provider == "tmdb") add("keeps")
+        if (state.mode == "following" && state.provider in listOf("tmdb", "all")) add("keeps")
+        add("filters"); add("settings")
+        if (state.canUnfollow) add("unfollow")
         if (state.canFollow) add("follow")
     }
     val footers = buildList { if (state.failed) add("retry"); if (state.hasMore) add("loadMore") }
@@ -244,7 +246,7 @@ internal fun AiringCalendarScreen(state: AiringCalendarState, focusRequest: Cale
                                 registry.pendingDate = null; onAction("mode", "following")
                             }
                         }
-                        CalendarGlassButton(when (state.provider) { "trakt" -> "Trakt"; "bangumi" -> "Bangumi"; else -> "TMDB" },
+                        CalendarGlassButton(when (state.provider) { "all" -> stringResource(R.string.calendar_aggregate); "trakt" -> "Trakt"; "bangumi" -> "Bangumi"; else -> "TMDB" },
                             focus("provider")) { onAction("provider", "") }
                         if (state.provider != "tmdb") CalendarGlassButton(stringResource(R.string.calendar_account), focus("account"), state.connected) {
                             onAction("account", "")
@@ -265,7 +267,7 @@ internal fun AiringCalendarScreen(state: AiringCalendarState, focusRequest: Cale
                         if (showToday) CalendarGlassButton(stringResource(R.string.calendar_today), focus("today")) {
                             registry.pendingDate = null; onAction("today", "")
                         }
-                        if (state.mode == "following" && state.provider == "tmdb") CalendarGlassButton("☆", focus("keeps").semantics {
+                        if (state.mode == "following" && state.provider in listOf("tmdb", "all")) CalendarGlassButton("☆", focus("keeps").semantics {
                             contentDescription = host.context.getString(R.string.calendar_all_keeps)
                         }) { onAction("keeps", "") }
                     }
@@ -280,12 +282,19 @@ internal fun AiringCalendarScreen(state: AiringCalendarState, focusRequest: Cale
                             }
                         }
                         Spacer(Modifier.weight(1f))
-                        if (state.canFollow) CalendarGlassButton(stringResource(if (state.followingTitle)
+                        CalendarGlassButton(stringResource(R.string.calendar_filters), focus("filters")) { onAction("filters", "") }
+                        CalendarGlassButton(stringResource(R.string.calendar_settings), focus("settings")) { onAction("settings", "") }
+                        if (state.canUnfollow) CalendarGlassButton(stringResource(R.string.calendar_unfollow), focus("unfollow")) {
+                            if (!state.accountBusy) onAction("unfollow", "")
+                        }
+                        if (state.canFollow) CalendarGlassButton(state.followLabel.ifBlank { host.context.getString(if (state.followingTitle)
                             if (state.provider == "bangumi") R.string.calendar_pause else R.string.calendar_unfollow
-                            else R.string.calendar_follow), focus("follow"), state.followingTitle) {
+                            else R.string.calendar_follow) }, focus("follow"), state.followingTitle) {
                             if (!state.accountBusy) onAction("follow", "")
                         }
                     }
+                    if (state.statusMessage.isNotBlank()) Text(state.statusMessage, color = MaterialTheme.colorScheme.onBackground,
+                        fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.CenterStart) {
                         CalendarHero(state.preview, motion, Modifier.fillMaxWidth(.55f)) { onAction("logoFailed", state.preview.key) }
                         if (state.items.isEmpty()) CalendarEmpty(state, focus, onAction,

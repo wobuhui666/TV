@@ -72,6 +72,8 @@
 
 **「媒体库」模式目前仍可能不稳定，也可能不好用；欢迎到 [Issues](https://github.com/wobuhui666/TV/issues) 反馈操作、选源和播放问题。**
 
+追更日历支持 TMDB／Trakt／Bangumi 三源聚合、中文资料补全、独立筛选排序，以及固定多选的本地／Bangumi／Trakt 追剧目标。Bangumi 默认使用 Kazumi 镜像，可切官方或自定义反代。使用方法见 [追更日历](docs/native-discovery.md#追更日历)。
+
 各开关、默认值与恢复方式见 [原生海报墙与选源](docs/native-discovery.md)；海报墙筛选、表单滚动提示和字幕列表的最新验证与截图见 [界面完善验证](docs/testing/reports/2026-11-01-tv-polish/README.md)。
 
 ### 豆瓣云桥

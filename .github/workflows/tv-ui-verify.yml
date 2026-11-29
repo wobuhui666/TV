@@ -218,7 +218,12 @@ jobs:
               'com.fongmi.android.tv.calendar.AiringCalendarRepositoryTest': 19,
               'com.fongmi.android.tv.calendar.BangumiAccountApiTest': 17,
               'com.fongmi.android.tv.calendar.BangumiCalendarApiTest': 15,
+              'com.fongmi.android.tv.calendar.BangumiNetworkTest': 2,
+              'com.fongmi.android.tv.calendar.CalendarAccountPairingTest': 10,
+              'com.fongmi.android.tv.calendar.CalendarBrowserTest': 8,
+              'com.fongmi.android.tv.calendar.CalendarFollowCoordinatorTest': 4,
               'com.fongmi.android.tv.calendar.CalendarHttpClientTest': 7,
+              'com.fongmi.android.tv.calendar.CalendarLocalizationTest': 6,
               'com.fongmi.android.tv.calendar.TraktAccountApiTest': 14,
               'com.fongmi.android.tv.calendar.TraktCalendarApiTest': 12,
           }
@@ -315,6 +320,7 @@ jobs:
           gradle_status=0
           if ./gradlew -I "$RUNNER_TEMP/tv-sdk-compat.init.gradle" \
               :app:assembleLeanbackArm64_v8aDebug \
+              :app:assembleMobileArm64_v8aDebug \
               :app:assembleLeanbackArm64_v8aPreview \
               :app:assembleLeanbackArm64_v8aPreviewAndroidTest \
               -PtvPreview -Pkotlin.compiler.execution.strategy=in-process \
@@ -330,6 +336,7 @@ jobs:
           summary = {'headSha': os.environ['GITHUB_SHA'], 'passed': int(sys.argv[1]) == 0,
                      'gradleStatus': int(sys.argv[1]), 'tasks': [
                          ':app:assembleLeanbackArm64_v8aDebug',
+                         ':app:assembleMobileArm64_v8aDebug',
                          ':app:assembleLeanbackArm64_v8aPreview',
                          ':app:assembleLeanbackArm64_v8aPreviewAndroidTest',
                      ]}

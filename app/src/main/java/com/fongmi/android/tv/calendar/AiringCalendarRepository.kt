@@ -209,7 +209,7 @@ class AiringCalendarRepository internal constructor(
             return
         }
         val personalWork = personal[key]
-        val work = personalWork ?: Work(key, entry.keep, entry.media)
+        val work = personalWork ?: Work(key, entry.keep, CalendarCatalogApi.copyMedia(entry.media))
         focused = FocusWork(entry, work, focusToken, listener)
         if (personalWork == null) {
             val metadata = metadataFor(key)
@@ -305,7 +305,7 @@ class AiringCalendarRepository internal constructor(
             genreText = detail.genres
         }
         val base = focused?.takeIf { it.token == focus && it.work === work }?.base
-        val numbers = if (base != null && base.provider != CalendarProvider.TMDB) {
+        val numbers = if (base != null && (base.provider != CalendarProvider.TMDB || CalendarProvider.TRAKT in base.sourceIds)) {
             base.episodes.map { it.season() }.filter { it >= 0 }.distinct().sorted()
         } else AiringCalendarIndex.seasonNumbers(metadata)
         val currentSeasons = listOfNotNull(metadata.lastAired()?.season(), metadata.nextAiring()?.season()).toSet()
@@ -429,7 +429,7 @@ class AiringCalendarRepository internal constructor(
     private fun focusResult(focus: FocusWork): AiringCalendarFocusResult {
         val work = focus.work
         val metadata = work.metadata
-        val entry = if (focus.base.provider != CalendarProvider.TMDB) enrichedProviderEntry(focus) else metadata?.let {
+        val entry = if (focus.base.provider != CalendarProvider.TMDB || CalendarProvider.TRAKT in focus.base.sourceIds) enrichedProviderEntry(focus) else metadata?.let {
             AiringCalendarIndex.entries(work.media, work.keep, it, work.seasons,
                 AiringCalendarIndex.weekStart(focus.base.date)).firstOrNull { entry -> entry.date == focus.base.date }
         } ?: if (metadata == null) focus.base else focus.base.copy(episodes = emptyList(), episodeDetails = emptyList())
