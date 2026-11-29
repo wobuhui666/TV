@@ -1,0 +1,163 @@
+{
+  "testedCommit": "5d39e7a2d47be6931a65e80cd90c05800b355096",
+  "baselineCommit": "82f4d5c8c3232ae360350376413e2143a76befa2",
+  "workflowRuns": {
+    "ui": "https://github.com/wobuhui666/TV/actions/runs/46265439336",
+    "build": "https://github.com/wobuhui666/TV/actions/runs/46265462559"
+  },
+  "environment": {
+    "runner": "ubuntu-latest",
+    "jdk": "21",
+    "python": "3.10",
+    "gradle": "9.1.0",
+    "sdk": "37.0",
+    "media3": "342f6590e02ac390e0bd6b4488b8a1bff55747c1",
+    "androidUi": "API 34 x86_64 emulator, 1920x1080, density 320"
+  },
+  "unitTests": {
+    "appDebug": 1435,
+    "appPreview": 1435,
+    "catvod": 248,
+    "quickjs": 28,
+    "wasm": 19,
+    "note": "App Debug and Preview execute the same suite; do not add them as distinct tests."
+  },
+  "android": {
+    "compactHome": {
+      "headSha": "5d39e7a2d47be6931a65e80cd90c05800b355096",
+      "passed": true,
+      "expectedTests": 100,
+      "completedTests": 100,
+      "passedTests": 100,
+      "fixtureReadableByTargetUid": true,
+      "groups": [
+        {
+          "name": "core",
+          "passed": true,
+          "instrumentationExitCode": 0,
+          "expectedTests": 32,
+          "completedTests": 32,
+          "classes": {
+            "com.fongmi.android.tv.test.HomeTouchScrollTest": 3,
+            "com.fongmi.android.tv.test.CompactHomeIntegrationTest": 11,
+            "com.fongmi.android.tv.test.ExperienceModePreviewTest": 3,
+            "com.fongmi.android.tv.ui.CompactDiscoveryIntegrationTest": 9,
+            "com.fongmi.android.tv.ui.TmdbConnectionSettingsIntegrationTest": 1,
+            "com.fongmi.android.tv.db.LibraryMigrationAndroidTest": 3,
+            "com.fongmi.android.tv.test.ConscryptLifecycleAndroidTest": 2
+          },
+          "passedTests": 32,
+          "failedOrSkipped": []
+        },
+        {
+          "name": "library",
+          "passed": true,
+          "instrumentationExitCode": 0,
+          "expectedTests": 68,
+          "completedTests": 68,
+          "classes": {
+            "com.fongmi.android.tv.ui.activity.LibraryExperienceAndroidTest": 63,
+            "com.fongmi.android.tv.ui.activity.LibraryResourcesControllerAndroidTest": 3,
+            "com.fongmi.android.tv.source.SourceReliabilityStoreAndroidTest": 2
+          },
+          "passedTests": 68,
+          "failedOrSkipped": []
+        }
+      ]
+    },
+    "additionalSuites": {
+      "headSha": "5d39e7a2d47be6931a65e80cd90c05800b355096",
+      "passed": true,
+      "suites": [
+        {
+          "class": "com.fongmi.android.tv.test.FolderFilterNavigationTest",
+          "passed": true,
+          "tests": 6
+        },
+        {
+          "class": "com.fongmi.android.tv.test.SpiderDialogTest",
+          "passed": true,
+          "tests": 5
+        }
+      ],
+      "passedTests": 11
+    }
+  },
+  "lint": {
+    "baselineSha": "82f4d5c8c3232ae360350376413e2143a76befa2",
+    "currentSha": "5d39e7a2d47be6931a65e80cd90c05800b355096",
+    "baselineCounts": {
+      "Error": 108,
+      "Warning": 393,
+      "Hint": 6
+    },
+    "currentCounts": {
+      "Error": 108,
+      "Warning": 394,
+      "Hint": 6
+    },
+    "newErrors": [],
+    "newWarnings": [
+      {
+        "id": "LeanbackUsesWifi",
+        "severity": "Warning",
+        "message": "Requiring Wifi permissions limits app availability on TVs that support only Ethernet",
+        "locations": [
+          {
+            "file": "app/src/main/AndroidManifest.xml",
+            "line": "13"
+          }
+        ]
+      },
+      {
+        "id": "DataExtractionRules",
+        "severity": "Warning",
+        "message": "The attribute `android:allowBackup` is deprecated from Android 12 and higher and may be removed in future versions. Consider adding the attribute `android:dataExtractionRules` specifying an `@xml` resource which configures cloud backups and device transfers on Android 12 and higher.",
+        "locations": [
+          {
+            "file": "app/src/main/AndroidManifest.xml",
+            "line": "42"
+          }
+        ]
+      },
+      {
+        "id": "UnusedResources",
+        "severity": "Warning",
+        "message": "The resource `R.string.library_original_episodes` appears to be unused",
+        "locations": [
+          {
+            "file": "app/src/leanback/res/values/strings_library.xml",
+            "line": "43"
+          }
+        ]
+      }
+    ],
+    "passed": true
+  },
+  "arm64Artifact": {
+    "applicationCommit": "5d39e7a2d47be6931a65e80cd90c05800b355096",
+    "media3Commit": "342f6590e02ac390e0bd6b4488b8a1bff55747c1",
+    "abi": "arm64-v8a",
+    "buildType": "debug",
+    "instrumentationExecuted": false,
+    "files": [
+      {
+        "file": "preview-app-debug.apk",
+        "applicationId": "com.fongmi.android.tv.preview",
+        "sha256": "ce8a8c4be03a403edaa041d4ed1a474274044d23e41383431ad0e38684c622f0"
+      },
+      {
+        "file": "preview-test-debug.apk",
+        "applicationId": "com.fongmi.android.tv.preview.test",
+        "sha256": "d852bbc972d22ad2d09dc98e8f79406defbb159b9d4cef13e0ba9e723bb2a8e0"
+      }
+    ],
+    "media3FfmpegJniSha256": "b31aff67cb0179debfb85a4b3ae02368439e3c0fea4f71fa7ccdd42a6195e6bd",
+    "quickJsBudgetJniSha256": "99b99cfcce81f0ec59daf010fea491bc88b225938dd121574f4103ce2a43b145"
+  },
+  "coverageLimits": [
+    "No physical TV or live-source playback validation for this change.",
+    "No new TMDB queries or filters.",
+    "Local full Gradle attempts were interrupted by memory pressure; local changed-file compilation and 32 focused JUnit tests passed. Full builds and regression results come from the linked GHA runs."
+  ]
+}
