@@ -29,7 +29,7 @@ object CalendarPreferences {
 
     fun query(selection: CalendarSelection, mode: String): CalendarQuery = try {
         val obj = JsonParser.parseString(prefs.getString("query_${selection.id}_$mode", "{}")).asJsonObject
-        CalendarQuery(obj.get("genre")?.asString.orEmpty(), obj.get("country")?.asString.orEmpty(),
+        CalendarQuery(obj.get("genre")?.asString.orEmpty(), obj.get("country")?.asString.orEmpty().takeIf { it.matches(Regex("[A-Z]{2}")) }.orEmpty(),
             obj.get("year")?.asInt ?: 0, (obj.get("rating")?.asInt ?: 0).coerceIn(0, 10),
             CalendarSort.entries.firstOrNull { it.name == obj.get("sort")?.asString } ?: CalendarSort.HEAT,
             obj.get("ascending")?.asBoolean ?: false)

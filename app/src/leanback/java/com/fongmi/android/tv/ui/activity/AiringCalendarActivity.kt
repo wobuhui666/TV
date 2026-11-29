@@ -444,8 +444,11 @@ class AiringCalendarActivity : BaseActivity(), AiringCalendarView.Listener {
             today = now
         }
         resumed = true
-        if (remoteFollowing() && CalendarAccountStore.token(provider) != null &&
-            System.currentTimeMillis() - CalendarAccountStore.lastSync(provider) >= 5 * 60_000) load()
+        val staleAccount = mode == "following" && (selection.provider?.let(::listOf) ?: CalendarProvider.entries)
+            .filter { it != CalendarProvider.TMDB }.any {
+                CalendarAccountStore.token(it) != null && System.currentTimeMillis() - CalendarAccountStore.lastSync(it) >= 5 * 60_000
+            }
+        if (staleAccount) load()
         else if (keepsDirty && mode == "following") load()
         else if (reloadOnResume) load()
         reloadOnResume = false

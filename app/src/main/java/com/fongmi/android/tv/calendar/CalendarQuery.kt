@@ -42,7 +42,8 @@ data class CalendarFacts(
                 ?: item.get("genres")?.takeIf { it.isJsonArray }?.asJsonArray?.mapNotNull {
                     it.takeIf { it.isJsonObject }?.asJsonObject?.let { genre -> number(genre, "id")?.toInt()?.let(RexGenreDict::nameOf) }
                 }?.filter(String::isNotBlank)?.toSet().orEmpty()
-            return CalendarFacts(genres, strings(item, "origin_country"), date(text(item, "first_air_date")),
+            return CalendarFacts(genres, strings(item, "origin_country").map { it.uppercase(Locale.ROOT) }
+                .filter { it.matches(Regex("[A-Z]{2}")) }.toSet(), date(text(item, "first_air_date")),
                 number(item, "vote_average")?.takeIf { it in 0.0..10.0 && (number(item, "vote_count") ?: 0.0) > 0 }, number(item, "popularity"))
         }
 
@@ -54,7 +55,7 @@ data class CalendarFacts(
                 "talk-show" -> listOf("脱口秀")
                 "game-show" -> listOf("真人秀")
                 else -> listOf(RexGenreDict.normalize(genre))
-            } }.toSet(), setOf(text(item, "country").uppercase(Locale.ROOT)).filter(String::isNotBlank).toSet(),
+            } }.toSet(), setOf(text(item, "country").uppercase(Locale.ROOT)).filter { it.matches(Regex("[A-Z]{2}")) }.toSet(),
             date(text(item, "first_aired").take(10)),
             number(item, "rating")?.takeIf { it in 0.0..10.0 && (number(item, "votes") ?: 0.0) > 0 }, number(item, "votes"))
     }
