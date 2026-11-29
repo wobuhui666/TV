@@ -1,9 +1,9 @@
 {
-  "testedCommit": "5d39e7a2d47be6931a65e80cd90c05800b355096",
-  "baselineCommit": "82f4d5c8c3232ae360350376413e2143a76befa2",
+  "testedCommit": "2a0c098fd88ebbbb419db86db6fda6b76a9cf753",
+  "baselineCommit": "5d39e7a2d47be6931a65e80cd90c05800b355096",
   "workflowRuns": {
-    "ui": "https://github.com/wobuhui666/TV/actions/runs/46265439336",
-    "build": "https://github.com/wobuhui666/TV/actions/runs/46265462559"
+    "ui": "https://github.com/wobuhui666/TV/actions/runs/46271644297",
+    "build": "https://github.com/wobuhui666/TV/actions/runs/46271647051"
   },
   "environment": {
     "runner": "ubuntu-latest",
@@ -15,16 +15,16 @@
     "androidUi": "API 34 x86_64 emulator, 1920x1080, density 320"
   },
   "unitTests": {
-    "appDebug": 1435,
-    "appPreview": 1435,
-    "catvod": 248,
-    "quickjs": 28,
-    "wasm": 19,
-    "note": "App Debug and Preview execute the same suite; do not add them as distinct tests."
+    "wasm/build/test-results/testDebugUnitTest": 19,
+    "quickjs/build/test-results/testDebugUnitTest": 28,
+    "app/build/test-results/testLeanbackArm64_v8aDebugUnitTest": 1439,
+    "catvod/build/test-results/testDebugUnitTest": 248,
+    "app/build/test-results/testLeanbackArm64_v8aPreviewUnitTest": 1439
   },
+  "note": "App Debug and Preview run the same suite; do not add them as distinct tests.",
   "android": {
     "compactHome": {
-      "headSha": "5d39e7a2d47be6931a65e80cd90c05800b355096",
+      "headSha": "2a0c098fd88ebbbb419db86db6fda6b76a9cf753",
       "passed": true,
       "expectedTests": 100,
       "completedTests": 100,
@@ -66,7 +66,7 @@
       ]
     },
     "additionalSuites": {
-      "headSha": "5d39e7a2d47be6931a65e80cd90c05800b355096",
+      "headSha": "2a0c098fd88ebbbb419db86db6fda6b76a9cf753",
       "passed": true,
       "suites": [
         {
@@ -84,11 +84,11 @@
     }
   },
   "lint": {
-    "baselineSha": "82f4d5c8c3232ae360350376413e2143a76befa2",
-    "currentSha": "5d39e7a2d47be6931a65e80cd90c05800b355096",
+    "baselineSha": "5d39e7a2d47be6931a65e80cd90c05800b355096",
+    "currentSha": "2a0c098fd88ebbbb419db86db6fda6b76a9cf753",
     "baselineCounts": {
       "Error": 108,
-      "Warning": 393,
+      "Warning": 394,
       "Hint": 6
     },
     "currentCounts": {
@@ -119,23 +119,12 @@
             "line": "42"
           }
         ]
-      },
-      {
-        "id": "UnusedResources",
-        "severity": "Warning",
-        "message": "The resource `R.string.library_original_episodes` appears to be unused",
-        "locations": [
-          {
-            "file": "app/src/leanback/res/values/strings_library.xml",
-            "line": "43"
-          }
-        ]
       }
     ],
     "passed": true
   },
   "arm64Artifact": {
-    "applicationCommit": "5d39e7a2d47be6931a65e80cd90c05800b355096",
+    "applicationCommit": "2a0c098fd88ebbbb419db86db6fda6b76a9cf753",
     "media3Commit": "342f6590e02ac390e0bd6b4488b8a1bff55747c1",
     "abi": "arm64-v8a",
     "buildType": "debug",
@@ -144,12 +133,12 @@
       {
         "file": "preview-app-debug.apk",
         "applicationId": "com.fongmi.android.tv.preview",
-        "sha256": "ce8a8c4be03a403edaa041d4ed1a474274044d23e41383431ad0e38684c622f0"
+        "sha256": "44e1e21e14b23893bbede4f4e8a0b68836adc4e0f1816e2221ba064ec663cdc3"
       },
       {
         "file": "preview-test-debug.apk",
         "applicationId": "com.fongmi.android.tv.preview.test",
-        "sha256": "d852bbc972d22ad2d09dc98e8f79406defbb159b9d4cef13e0ba9e723bb2a8e0"
+        "sha256": "169c0a505f55e488f938e5cdb546d69475fa013a384273804bcc8cf7aa66a8f3"
       }
     ],
     "media3FfmpegJniSha256": "b31aff67cb0179debfb85a4b3ae02368439e3c0fea4f71fa7ccdd42a6195e6bd",
@@ -157,7 +146,7 @@
   },
   "coverageLimits": [
     "No physical TV or live-source playback validation for this change.",
-    "No new TMDB queries or filters.",
-    "Local full Gradle attempts were interrupted by memory pressure; local changed-file compilation and 32 focused JUnit tests passed. Full builds and regression results come from the linked GHA runs."
+    "Card labels only summarize text in the source filename; actual format is not probed.",
+    "No new TMDB queries or filters."
   ]
 }

@@ -4,7 +4,7 @@
 
 | 日期 | 报告 | 主要范围与限制 |
 | --- | --- | --- |
-| 2026-11-29 | [媒体库页内版本选择](reports/2026-11-29-library-inline-versions/README.md) | GHA：TV／手机构建、1,730 项 JVM、111 项 API 34 回归通过；lint 无新增错误，真实来源／实体电视未测 |
+| 2026-11-29 | [媒体库横排版本卡片](reports/2026-11-29-library-inline-versions/README.md) | 横排小卡／完整文件名；GHA：TV／手机构建、1,734 项 JVM、111 项 API 34 回归通过；lint 无新增错误，真实来源／实体电视未测 |
 | 2026-11-29 | [R2 宣传片在线播放](reports/2026-11-29-promo-r2/README.md) | 公网自动播放、清晰度切换、移动尺寸、分段读取和完整文件哈希验证 |
 | 2026-11-29 | [未合并与本地改动整合发布](reports/2026-11-29-unified-release/README.md) | 5.8.7+20261129.081144 单次正式发布；1,725 项 JVM、28 项网页、145 项 Android 通过，四 APK 与 OTA 校验通过 |
 | 2026-11-29 | [FongMi 三项稳定性适配](reports/2026-11-29-fongmi-stability/README.md) | 网络排队超时、首页分类刷新和播放页重建；构建与设备覆盖以报告为准 |
