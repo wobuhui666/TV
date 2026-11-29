@@ -151,6 +151,9 @@ jobs:
           adb shell wm size 1920x1080
           adb shell wm density 320
           adb shell settings put secure immersive_mode_confirmations confirmed
+          # Home requests notifications on API 33+; grant it in this disposable fixture
+          # before startActivitySync waits for the application window to resume.
+          adb shell pm grant com.fongmi.android.tv.preview android.permission.POST_NOTIFICATIONS
           # The disposable Pixel launcher can retain a boot-time ANR dialog and steal app focus.
           adb shell am force-stop com.google.android.apps.nexuslauncher
           UPSTREAM_NATIVE_UI_EVIDENCE=true bash .github/scripts/verify-upstream-features.sh \

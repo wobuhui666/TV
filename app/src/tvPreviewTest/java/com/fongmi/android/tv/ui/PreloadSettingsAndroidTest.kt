@@ -5,7 +5,9 @@ import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
+import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import com.fongmi.android.tv.R
 import com.fongmi.android.tv.setting.PreloadSetting
@@ -80,6 +82,7 @@ class PreloadSettingsAndroidTest {
             !device.hasObject(By.text(text(R.string.preload_next_size))) && !device.hasObject(By.text(text(R.string.preload_next_time)))
         }
         main { activity!!.onSettingAction(JetStreamSettingView.KEY_PRELOAD) }
+        assertTrue("Current-video preload is enabled independently", PreloadSetting.isPreload())
         assertVisible(R.string.player_preload_size)
         assertVisible(R.string.player_preload_time)
         click(R.string.preload_next_episode)
@@ -134,13 +137,30 @@ class PreloadSettingsAndroidTest {
     private fun text(resource: Int) = instrumentation.targetContext.getString(resource)
 
     private fun assertVisible(resource: Int) {
-        assertNotNull(text(resource), device.wait(Until.findObject(By.text(text(resource))), 5000))
+        assertNotNull(text(resource), findVisibleRow(resource))
     }
 
     private fun click(resource: Int) {
-        val row = device.wait(Until.findObject(By.text(text(resource))), 5000)
+        val row = findVisibleRow(resource)
         assertNotNull(text(resource), row)
         row!!.click()
+    }
+
+    private fun findVisibleRow(resource: Int): UiObject2? {
+        val selector = By.text(text(resource))
+        device.wait(Until.findObject(selector), 1000)?.let { return it }
+        // LazyColumn retains its scroll anchor when optional rows disappear.
+        // Navigate the real list before requiring a newly inserted row to be visible.
+        for (direction in listOf(Direction.UP, Direction.DOWN)) {
+            repeat(6) {
+                val list = device.findObjects(By.scrollable(true)).maxByOrNull { it.visibleBounds.centerX() }
+                    ?: return@repeat
+                list.scroll(direction, 0.8f)
+                device.wait(Until.findObject(selector), 500)?.let { return it }
+            }
+        }
+        NativeUiEvidence.capture("preload-missing-$resource")
+        return null
     }
 
     private fun main(action: () -> Unit) = instrumentation.runOnMainSync(action)
