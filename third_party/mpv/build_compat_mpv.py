@@ -51,11 +51,20 @@ def main():
     sdk = scripts / "sdk"
     sdk.mkdir(exist_ok=True)
     (sdk / "android-ndk-r29").symlink_to(ndk, target_is_directory=True)
-    env = dict(os.environ, IN_CI="1", SHELLOPTS="errexit:pipefail", LIBASS_GIT_COMMIT=LIBASS_REF,
+    env = dict(os.environ, IN_CI="1", LIBASS_GIT_COMMIT=LIBASS_REF,
                LIBPLACEBO_GIT_COMMIT=LIBPLACEBO_REF, cores=str(args.jobs))
     # The pinned producer fixes all release versions; movable git inputs above
     # are immutable. The already verified FFmpeg/dependency archives are reused.
-    run("bash", "include/download-deps.sh", cwd=scripts, env=env)
+    run("bash", "-e", "-o", "pipefail", "include/download-deps.sh", cwd=scripts, env=env)
+    # An explicit `bash script` ignores the script's `#!/bin/bash -e`.
+    # Apply errexit to the producer scripts, not configure's intentional failed
+    # feature probes (exporting SHELLOPTS to all child shells breaks Autoconf).
+    buildall = scripts / "buildall.sh"
+    recipe = buildall.read_text()
+    invocation = 'bash "$BUILDSCRIPT"'
+    if recipe.count(invocation) != 2:
+        raise RuntimeError("Unexpected producer script invocations")
+    buildall.write_text(recipe.replace(invocation, 'bash -e "$BUILDSCRIPT"'))
     revisions = {}
     for dep in sorted((scripts / "deps").iterdir()):
         if not dep.is_dir():
@@ -72,7 +81,7 @@ def main():
         run("git", "apply", "--check", ROOT / "patches" / name, cwd=target)
         run("git", "apply", ROOT / "patches" / name, cwd=target)
     arch = "arm64" if args.abi == "arm64-v8a" else "armv7l"
-    run("bash", "buildall.sh", "--arch", arch, "mpv", cwd=scripts, env=env)
+    run("bash", "-e", "buildall.sh", "--arch", arch, "mpv", cwd=scripts, env=env)
     output.mkdir(parents=True, exist_ok=True)
     library = output / "libmpv.so"
     shutil.copyfile(scripts / "prefix" / arch / "lib/libmpv.so", library)
