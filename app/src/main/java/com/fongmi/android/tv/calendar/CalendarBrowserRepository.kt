@@ -14,13 +14,17 @@ internal class CalendarBrowserRepository(
     constructor(apiKey: String, clientId: String, listener: (AiringCalendarResult) -> Unit) :
         this(CalendarCatalogApi(apiKey, clientId), listener)
 
-    private data class Job(val key: String, val provider: CalendarProvider, val run: (Int) -> Unit)
+    private data class Job(val key: String, val provider: CalendarProvider, val priority: Int = 0, val order: Long = 0, val run: (Int) -> Unit)
     private data class Cached(val time: Long, val page: AiringCalendarPage)
     private val tag = Any()
-    private val queue = ArrayDeque<Job>()
+    private val queue = java.util.PriorityQueue<Job>(compareBy<Job> { it.priority }.thenBy { it.order })
+    private val queuedKeys = mutableSetOf<String>()
+    private var nextOrder = 0L
     private val active = linkedMapOf<String, Job>()
     private val failures = linkedMapOf<String, Job>()
     private val rows = linkedMapOf<String, AiringCalendarEntry>()
+    private var rowsDirty = true
+    private var rowSnapshot = emptyList<AiringCalendarEntry>()
     private val issues = linkedMapOf<CalendarProvider, String>()
     private val updateDates = linkedSetOf<LocalDate>()
     private val pageCache = object : LinkedHashMap<String, Cached>(64, .75f, true) {
@@ -147,7 +151,7 @@ internal class CalendarBrowserRepository(
             }
             val cached = pageCache[cacheKey]?.takeIf { clock() - it.time in 0 until TTL }
             if (cached != null) callback.onSuccess(cached.page) else source.page(provider, date, page, tag, callback)
-        }, page > 1)
+        })
     }
 
     private fun probe(provider: CalendarProvider, date: LocalDate) {
@@ -178,7 +182,9 @@ internal class CalendarBrowserRepository(
         val cached = enriched[metadataKey]?.takeIf { clock() - it.first in 0 until TTL }?.second
         val value = if (cached == null) incoming else incoming.copy(media = cached.media, facts = cached.facts)
         rows[key] = value
-        if (cached != null || entry.provider == CalendarProvider.TMDB && entry.facts != CalendarFacts()) return
+        rowsDirty = true
+        // Public Bangumi's weekly feed already carries filter fields. Fetch its overview only on focus.
+        if (cached != null || entry.provider in listOf(CalendarProvider.TMDB, CalendarProvider.BANGUMI) && entry.facts != CalendarFacts()) return
         val jobKey = "metadata|$metadataKey"
         enqueue(Job(jobKey, entry.provider) { ticket ->
             source.enrich(entry, tag, object : TmdbLibraryApi.Listener<AiringCalendarEntry> {
@@ -188,6 +194,7 @@ internal class CalendarBrowserRepository(
                     rows.entries.filter { it.value.provider == entry.provider && it.value.media.id == entry.media.id }.forEach {
                         it.setValue(it.value.copy(media = value.media, facts = value.facts))
                     }
+                    rowsDirty = true
                     finish(jobKey, ticket, null)
                 }
                 override fun onError(error: Exception) = finish(jobKey, ticket, error)
@@ -195,9 +202,15 @@ internal class CalendarBrowserRepository(
         })
     }
 
-    private fun enqueue(job: Job, first: Boolean = false) {
-        if (job.key in active || queue.any { it.key == job.key } || job.key in failures) return
-        if (first) queue.addFirst(job) else queue.addLast(job)
+    private fun enqueue(job: Job) {
+        if (job.key in active || job.key in queuedKeys || job.key in failures) return
+        val priority = when {
+            job.key.startsWith("page|") -> 0
+            job.key.startsWith("metadata|") -> 1
+            else -> 2
+        }
+        queuedKeys.add(job.key)
+        queue.add(job.copy(priority = priority, order = ++nextOrder))
     }
 
     private fun pump() {
@@ -205,7 +218,11 @@ internal class CalendarBrowserRepository(
         pumping = true
         try {
             while (active.size < 4 && queue.isNotEmpty()) {
-                val job = queue.removeFirst()
+                val next = queue.peek()
+                // Leave one metadata slot for the focused work; other dates never fill the queue.
+                if (next.priority > 0 && active.size >= 3 || next.priority == 2 && active.values.any { it.priority == 2 }) break
+                val job = queue.remove()
+                queuedKeys.remove(job.key)
                 active[job.key] = job
                 try { job.run(generation) } catch (error: Exception) { finish(job.key, generation, error) }
             }
@@ -235,18 +252,21 @@ internal class CalendarBrowserRepository(
 
     private fun publish() {
         if (closed) return
-        val items = rows.values.toList().let { if (aggregate) CalendarMerge.merge(it) else it }
-        listener(AiringCalendarResult(items, loadingFollowing || following.isNotEmpty() || queue.isNotEmpty() || active.isNotEmpty(),
-            issues.isNotEmpty(), hasKeeps = hasKeeps, knownUpdateDates = updateDates + items.map { it.date }, issues = issues.toMap()))
+        if (rowsDirty) { rowSnapshot = rows.values.toList(); rowsDirty = false }
+        val jobs = queue.asSequence() + active.values.asSequence()
+        val loading = loadingFollowing || following.isNotEmpty() || jobs.any { it.priority == 0 }
+        listener(AiringCalendarResult(rowSnapshot, loading,
+            issues.isNotEmpty(), hasKeeps = hasKeeps, knownUpdateDates = updateDates + rowSnapshot.map { it.date }, issues = issues.toMap(),
+            enriching = !loading && (queue.isNotEmpty() || active.isNotEmpty())))
     }
 
     private fun reset(selection: CalendarSelection) {
-        cancel(); rows.clear(); issues.clear(); updateDates.clear(); followingFailures.clear()
+        cancel(); rows.clear(); rowsDirty = true; issues.clear(); updateDates.clear(); followingFailures.clear()
         aggregate = selection == CalendarSelection.ALL; hasKeeps = false
     }
     private fun current(ticket: Int) = !closed && ticket == generation
     fun cancel() {
-        generation++; queue.clear(); active.clear(); failures.clear(); following.clear(); loadingFollowing = false; localRetryDone = null
+        generation++; queue.clear(); queuedKeys.clear(); active.clear(); failures.clear(); following.clear(); loadingFollowing = false; localRetryDone = null
         source.cancel(tag); localLoader?.cancel(); accountLoaders.values.forEach { it.cancel() }
     }
     fun close() {

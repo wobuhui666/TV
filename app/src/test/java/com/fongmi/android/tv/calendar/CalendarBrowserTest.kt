@@ -148,14 +148,29 @@ class CalendarBrowserTest {
         repository.close()
     }
 
+    @Test fun shouldShowSelectedDateWithoutWaitingForOtherDatesOrFetchingEveryBangumiDetail() {
+        val source = FakeCatalog()
+        val results = mutableListOf<AiringCalendarResult>()
+        val repository = CalendarBrowserRepository(source, results::add)
+        repository.loadPublic(CalendarSelection.BANGUMI, day)
+        source.complete(day, 1, AiringCalendarPage((1..30).map { entry("bangumi:subject:$it", CalendarProvider.BANGUMI) }))
+        assertEquals(30, results.last().items.size)
+        assertFalse(results.last().loading)
+        assertTrue(results.last().enriching)
+        assertEquals(0, source.detailCalls)
+        assertEquals(1, source.pending.size)
+        repository.close()
+    }
+
     private class FakeCatalog : CalendarCatalogSource {
         data class Request(val day: LocalDate, val page: Int, val listener: TmdbLibraryApi.Listener<AiringCalendarPage>, val provider: CalendarProvider)
         val pending = mutableListOf<Request>()
         val calls = mutableListOf<Request>()
+        var detailCalls = 0
         override fun page(provider: CalendarProvider, date: LocalDate, page: Int, tag: Any, listener: TmdbLibraryApi.Listener<AiringCalendarPage>) {
             Request(date, page, listener, provider).also { pending.add(it); calls.add(it) }
         }
-        override fun enrich(entry: AiringCalendarEntry, tag: Any, listener: TmdbLibraryApi.Listener<AiringCalendarEntry>) = listener.onSuccess(entry)
+        override fun enrich(entry: AiringCalendarEntry, tag: Any, listener: TmdbLibraryApi.Listener<AiringCalendarEntry>) { detailCalls++; listener.onSuccess(entry) }
         override fun cancel(tag: Any) { pending.clear() }
         fun complete(day: LocalDate, page: Int, value: AiringCalendarPage) = succeed(pending.first { it.day == day && it.page == page }, value)
         fun succeed(request: Request, value: AiringCalendarPage) { pending.remove(request); request.listener.onSuccess(value) }

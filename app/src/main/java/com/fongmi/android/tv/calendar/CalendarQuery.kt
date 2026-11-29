@@ -68,30 +68,33 @@ data class CalendarQuery(
 ) {
     fun apply(items: List<AiringCalendarEntry>): List<AiringCalendarEntry> {
         val collator = Collator.getInstance(Locale.SIMPLIFIED_CHINESE)
+        // Vod.name decodes HTML on Android. Extract and collate it once, never inside the comparator.
+        data class Row(val entry: AiringCalendarEntry, val title: java.text.CollationKey, val identity: String)
         return items.filter { entry -> entry.facts.let { facts ->
             (genre.isBlank() || genre in facts.genres) && (country.isBlank() || country in facts.countries) &&
                 (year == 0 || facts.premiere?.year == year) &&
                 (minimumRating == 0 || facts.rating?.let { it >= minimumRating } == true)
-        } }.sortedWith { a, b ->
+        } }.map { Row(it, collator.getCollationKey(it.media.name), it.stableKey) }.sortedWith { left, right ->
+            val a = left.entry
+            val b = right.entry
             val first: Comparable<*>? = when (sort) {
                 CalendarSort.HEAT -> a.facts.heat; CalendarSort.RATING -> a.facts.rating
-                CalendarSort.PREMIERE -> a.facts.premiere; CalendarSort.TITLE -> a.media.name
+                CalendarSort.PREMIERE -> a.facts.premiere; CalendarSort.TITLE -> left.title
             }
             val second: Comparable<*>? = when (sort) {
                 CalendarSort.HEAT -> b.facts.heat; CalendarSort.RATING -> b.facts.rating
-                CalendarSort.PREMIERE -> b.facts.premiere; CalendarSort.TITLE -> b.media.name
+                CalendarSort.PREMIERE -> b.facts.premiere; CalendarSort.TITLE -> right.title
             }
             val order = if (first == null || second == null) {
                 if (first == second) 0 else if (first == null) 1 else -1
             } else {
                 @Suppress("UNCHECKED_CAST")
-                val compared = if (sort == CalendarSort.TITLE) collator.compare(first, second)
-                    else (first as Comparable<Any>).compareTo(second)
+                val compared = (first as Comparable<Any>).compareTo(second)
                 if (ascending) compared else -compared
             }
-            order.takeIf { it != 0 } ?: collator.compare(a.media.name, b.media.name).takeIf { it != 0 }
-                ?: a.stableKey.compareTo(b.stableKey)
-        }
+            order.takeIf { it != 0 } ?: left.title.compareTo(right.title).takeIf { it != 0 }
+                ?: left.identity.compareTo(right.identity)
+        }.map { it.entry }
     }
 }
 
@@ -105,7 +108,11 @@ object CalendarMerge {
     /** Identity and calendar date are both required. Titles never establish a cross-service link. */
     fun merge(items: List<AiringCalendarEntry>): List<AiringCalendarEntry> {
         val ranks = items.groupBy { it.provider to it.date }.mapValues { (_, rows) ->
-            rows.distinctBy { it.media.id }.mapNotNull { it.facts.heat }.sortedDescending()
+            val sorted = rows.distinctBy { it.media.id }.mapNotNull { it.facts.heat }.sortedDescending()
+            buildMap<Double, Double> {
+                sorted.forEachIndexed { index, value -> putIfAbsent(value,
+                    if (sorted.size <= 1) 1.0 else 1.0 - index.toDouble() / (sorted.size - 1)) }
+            }
         }
         return items.groupBy { "${it.media.id}|${it.date}" }.values.map { group ->
             val ordered = group.sortedWith(compareBy<AiringCalendarEntry>({ it.provider.ordinal }, { it.scheduleKind.ordinal }))
@@ -128,8 +135,7 @@ object CalendarMerge {
                 facts = facts.copy(genres = group.flatMap { it.facts.genres }.toSet(), countries = group.flatMap { it.facts.countries }.toSet(),
                     premiere = ordered.firstNotNullOfOrNull { it.facts.premiere }, rating = ordered.firstNotNullOfOrNull { it.facts.rating },
                     heat = group.mapNotNull { entry -> entry.facts.heat?.let { heat ->
-                        val sorted = ranks.getValue(entry.provider to entry.date)
-                        if (sorted.size <= 1) 1.0 else 1.0 - sorted.indexOf(heat).toDouble() / (sorted.size - 1)
+                        ranks.getValue(entry.provider to entry.date)[heat]
                     } }.maxOrNull()))
         }
     }

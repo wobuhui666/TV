@@ -154,6 +154,51 @@ class CalendarBrowserAndroidTest {
         }
     }
 
+    @Test fun shouldProjectLargeCalendarOffMainThreadAndReuseItForRepeatedStatusUpdates() {
+        val worker = java.util.concurrent.Executors.newSingleThreadExecutor()
+        val computations = java.util.concurrent.atomic.AtomicInteger()
+        val timings = mutableListOf<Long>()
+        val date = LocalDate.of(2026, 11, 29)
+        val rows = (1..500).flatMap { id ->
+            listOf(CalendarProvider.TMDB, CalendarProvider.TRAKT, CalendarProvider.BANGUMI).map { provider ->
+                AiringCalendarEntry(Vod().apply {
+                    this.id = if (provider == CalendarProvider.BANGUMI) "bangumi:subject:$id" else "tmdb:tv:$id"
+                    name = "作品 $id"; content = "中文简介"
+                }, date, provider = provider, remoteId = id.toLong(), facts = CalendarFacts(heat = id.toDouble(), rating = 8.0))
+            }
+        }
+        val projection = CalendarProjection({ task -> worker.execute(task) }, { task -> com.fongmi.android.tv.App.post(Runnable { task() }) }) { items, aggregate, query, day ->
+            assertNotEquals(android.os.Looper.getMainLooper(), android.os.Looper.myLooper())
+            computations.incrementAndGet()
+            val start = SystemClock.elapsedRealtime()
+            query.apply(if (aggregate) CalendarMerge.merge(items.filter { it.date == day }) else items)
+                .also { timings.add(SystemClock.elapsedRealtime() - start) }
+        }
+        try {
+            repeat(3) { index ->
+                val done = java.util.concurrent.CountDownLatch(1)
+                main { projection.submit(AiringCalendarResult(rows, false, false), true, CalendarQuery(ascending = index % 2 == 0), date) {
+                    assertEquals(android.os.Looper.getMainLooper(), android.os.Looper.myLooper())
+                    assertEquals(1000, it.items.size)
+                    done.countDown()
+                } }
+                assertTrue("Large projection completes without blocking main", done.await(15, java.util.concurrent.TimeUnit.SECONDS))
+            }
+            val before = computations.get()
+            val done = java.util.concurrent.CountDownLatch(1)
+            main { repeat(100) {
+                projection.submit(AiringCalendarResult(rows, false, false, enriching = true), true, CalendarQuery(ascending = true), date) { done.countDown() }
+            } }
+            assertTrue(done.await(5, java.util.concurrent.TimeUnit.SECONDS))
+            assertEquals("Status changes reuse the sorted projection", before, computations.get())
+            val output = File(context.getExternalFilesDir(null), "native-usability-evidence/calendar-performance.json")
+            output.parentFile!!.mkdirs()
+            output.writeText(org.json.JSONObject().put("inputRows", rows.size).put("uniqueRows", 1000)
+                .put("projectionMillis", org.json.JSONArray(timings)).put("repeatedStatusUpdates", 100)
+                .put("additionalComputations", computations.get() - before).put("offMainThread", true).toString(2))
+        } finally { projection.cancel(); worker.shutdownNow() }
+    }
+
     private fun main(action: () -> Unit) = instrumentation.runOnMainSync(action)
     private fun saveScreenshot(name: String) {
         val directory = File(context.getExternalFilesDir(null), "native-usability-evidence").apply { mkdirs() }

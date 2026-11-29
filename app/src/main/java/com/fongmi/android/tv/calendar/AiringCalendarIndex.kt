@@ -37,7 +37,8 @@ data class AiringCalendarResult(
     val knownUpdateDates: Set<LocalDate> = emptySet(),
     /** The account service rejected the saved token; retrying cannot succeed until the user reconnects. */
     val unauthorized: Boolean = false,
-    val issues: Map<CalendarProvider, String> = emptyMap()
+    val issues: Map<CalendarProvider, String> = emptyMap(),
+    val enriching: Boolean = false
 )
 
 data class AiringCalendarFocusResult(

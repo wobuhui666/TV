@@ -78,6 +78,9 @@ internal class CalendarFollowCoordinator(
 private class AccountFollowWriter : CalendarFollowWriter {
     private val tag = Any()
     private var generation = 0
+    private val followLists = mutableMapOf<CalendarProvider, List<CalendarFollow>>()
+    private val followIds = mutableMapOf<CalendarProvider, Set<Long>>()
+    private val mediaIds = mutableMapOf<CalendarProvider, Set<String>>()
     private fun provider(target: CalendarFollowTarget) = if (target == CalendarFollowTarget.BANGUMI) CalendarProvider.BANGUMI else CalendarProvider.TRAKT
     override fun status(entry: AiringCalendarEntry, target: CalendarFollowTarget): CalendarWriteStatus? {
         if (target == CalendarFollowTarget.LOCAL) return null
@@ -90,9 +93,13 @@ private class AccountFollowWriter : CalendarFollowWriter {
     override fun followed(entry: AiringCalendarEntry, target: CalendarFollowTarget): Boolean {
         if (target == CalendarFollowTarget.LOCAL) return CalendarLocalFollows.matching(entry).isNotEmpty()
         val provider = provider(target)
-        return CalendarAccountStore.follows(provider).any {
-            it.remoteId == CalendarMerge.references(entry)[provider] || it.media.id == entry.media.id
+        val follows = CalendarAccountStore.follows(provider)
+        if (followLists[provider] !== follows) {
+            followLists[provider] = follows
+            followIds[provider] = follows.map { it.remoteId }.toSet()
+            mediaIds[provider] = follows.map { it.media.id }.toSet()
         }
+        return CalendarMerge.references(entry)[provider] in followIds[provider].orEmpty() || entry.media.id in mediaIds[provider].orEmpty()
     }
     override fun write(entry: AiringCalendarEntry, target: CalendarFollowTarget, following: Boolean, listener: TmdbLibraryApi.Listener<Boolean>) {
         if (target == CalendarFollowTarget.LOCAL) {

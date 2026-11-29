@@ -61,7 +61,7 @@ if [ "$api" -ge 33 ]; then
 fi
 # Calendar's BeforeClass clears old evidence inside the app; the following suite keeps it.
 run_status=0
-if UPSTREAM_NATIVE_UI_EVIDENCE=true bash .github/scripts/verify-upstream-features.sh "$classes" "$out" '12,4,7,4'; then
+if UPSTREAM_NATIVE_UI_EVIDENCE=true bash .github/scripts/verify-upstream-features.sh "$classes" "$out" '12,4,7,5'; then
     run_status=0
 else
     run_status=$?
@@ -80,7 +80,7 @@ expected = {
     'com.fongmi.android.tv.ui.activity.AiringCalendarAndroidTest': 12,
     'com.fongmi.android.tv.ui.activity.LibraryFollowAndroidTest': 4,
     'com.fongmi.android.tv.ui.activity.CalendarProvidersAndroidTest': 7,
-    'com.fongmi.android.tv.ui.activity.CalendarBrowserAndroidTest': 4,
+    'com.fongmi.android.tv.ui.activity.CalendarBrowserAndroidTest': 5,
 }
 path = root / 'suite-summary.json'
 suites = json.loads(path.read_text()) if path.is_file() else {}

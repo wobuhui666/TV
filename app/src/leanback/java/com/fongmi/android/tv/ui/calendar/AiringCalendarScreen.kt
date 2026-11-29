@@ -251,7 +251,7 @@ internal fun AiringCalendarScreen(state: AiringCalendarState, focusRequest: Cale
                         if (state.provider in listOf("trakt", "bangumi")) CalendarGlassButton(stringResource(R.string.calendar_account), focus("account"), state.connected) {
                             onAction("account", "")
                         }
-                        if (state.accountBusy) CircularProgressIndicator(Modifier.size(18.dp), color = MaterialTheme.colorScheme.onBackground, strokeWidth = 2.dp)
+                        if (state.accountBusy || state.enriching) CircularProgressIndicator(Modifier.size(18.dp), color = MaterialTheme.colorScheme.onBackground, strokeWidth = 2.dp)
                         Spacer(Modifier.weight(1f))
                         Row(Modifier.calendarGlass().padding(horizontal = 3.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {

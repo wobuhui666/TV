@@ -56,7 +56,8 @@ data class AiringCalendarState @JvmOverloads constructor(
     val accountBusy: Boolean = false,
     val followLabel: String = "",
     val canUnfollow: Boolean = false,
-    val statusMessage: String = ""
+    val statusMessage: String = "",
+    val enriching: Boolean = false
 ) {
     class Builder {
         @JvmField var mode = "public"
