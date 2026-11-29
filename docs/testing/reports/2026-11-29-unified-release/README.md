@@ -56,4 +56,8 @@ Android 首轮截图显示 API 34 通知权限弹窗拦截了首页启动，补�
 
 [统一 PR #140](https://github.com/wobuhui666/TV/pull/140) 已合并为 `67070433983093db5450db3437590673c992bd67`，#133、#137、#139 同时记录为已合并，#138 自动关闭；#118、#134 保持关联。只触发 [46241418857](https://github.com/wobuhui666/TV/actions/runs/46241418857) 一次正式发布构建。
 
-正式发布完成后记录四个实际下载 APK 的版本、包名、ABI、签名连续性、原生库及 OTA 大小／SHA-256。
+[5.8.7+20261129.081144 统一整合版](https://github.com/wobuhui666/TV/releases/tag/build-46241418857-1) 已正式发布并设为 Latest；版本码 `219103104`。发布 run、tag 和 Release target 均指向 `67070433983093db5450db3437590673c992bd67`。本轮前后发布清单核对确认仅新增这一个 Release。
+
+四个实际下载 APK 全部通过 ZIP、单一 ABI、包名、Android 7.0 最低版本和 v2 签名校验；四包证书均与上一正式版一致，版本统一且高于旧版。两份 OTA 清单和 GitHub 资产的 SHA-256／大小与下载文件一致，URL 固定到本次 tag。FFmpeg、MPV 和 JNI 桥均逐文件匹配整合源码，账号／日志网页、音浪／播放重建类及三语言横幅均存在且与源码匹配。[发布校验摘要](release-verification.json) · [单次发布检查](single-release-check.json)。正式 release APK 未在设备覆盖安装，X20 使用上述同生产源码的隔离 debug 包。
+
+发布任务：`assembleLeanbackArm64_v8aRelease assembleLeanbackArmeabi_v7aRelease --no-daemon --build-cache --max-workers=2`；共存版加 `-PtvApplicationId=com.wobuhui666.android.tv`。验证完成后仅推送文档更新，未再次发包。主工作区同步正式分支，全部 31 个已登记工作树无未提交文件。

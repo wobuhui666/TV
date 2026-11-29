@@ -4,7 +4,7 @@
 
 | 日期 | 报告 | 主要范围与限制 |
 | --- | --- | --- |
-| 2026-11-29 | [未合并与本地改动整合发布](reports/2026-11-29-unified-release/README.md) | 单次正式发布，四种现有安装包；分支清单、合并后测试与 APK 验证 |
+| 2026-11-29 | [未合并与本地改动整合发布](reports/2026-11-29-unified-release/README.md) | 5.8.7+20261129.081144 单次正式发布；1,725 项 JVM、28 项网页、145 项 Android 通过，四 APK 与 OTA 校验通过 |
 | 2026-11-29 | [FongMi 三项稳定性适配](reports/2026-11-29-fongmi-stability/README.md) | 网络排队超时、首页分类刷新和播放页重建；构建与设备覆盖以报告为准 |
 | 2026-11-29 | [Exo／MPV 控制栏真实音浪](reports/2026-11-29-mpv-spectrum/README.md) | 新增「设置 → 播放 → 播放音浪」开关，默认开启；完整 ARM64 构建、X20 遥控设置及双内核开关回归通过。先前 15 项 JUnit、输出 PCM／FFT 与渲染验证保留；覆盖边界见报告 |
 | 2026-11-29 | [X20 MPV 格式兼容与根因修复](reports/2026-11-29-mpv-format-compatibility/README.md) | Mali framebuffer 提交与 HLS 内容探测修复；52 项单测，两 ARM 各 43 项矩阵、20 次连续播放／跳播通过；保留旧缺陷及 ARM64 熄屏中断证据，X20 不替代 V55i |
