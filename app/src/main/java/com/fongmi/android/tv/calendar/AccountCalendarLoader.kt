@@ -106,7 +106,8 @@ internal class AccountCalendarLoader internal constructor(
                     knownUpdateDates = value.items.map { it.date }.toSet()))
             }
             override fun onError(error: Exception) {
-                if (current(ticket)) listener(AiringCalendarResult(emptyList(), false, true, hasKeeps = true))
+                if (current(ticket)) listener(AiringCalendarResult(emptyList(), false, true, hasKeeps = true,
+                    unauthorized = error is CalendarAccountHttpException && error.status == 401))
             }
         }
         try { source.week(provider, week, follows, token, tag, callback) }

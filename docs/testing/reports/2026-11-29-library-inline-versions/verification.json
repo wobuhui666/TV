@@ -1,0 +1,213 @@
+{
+  "testedCommit": "2a0c098fd88ebbbb419db86db6fda6b76a9cf753",
+  "baselineCommit": "5d39e7a2d47be6931a65e80cd90c05800b355096",
+  "workflowRuns": {
+    "ui": "https://github.com/wobuhui666/TV/actions/runs/46271644297",
+    "build": "https://github.com/wobuhui666/TV/actions/runs/46271647051"
+  },
+  "environment": {
+    "runner": "ubuntu-latest",
+    "jdk": "21",
+    "python": "3.10",
+    "gradle": "9.1.0",
+    "sdk": "37.0",
+    "media3": "342f6590e02ac390e0bd6b4488b8a1bff55747c1",
+    "androidUi": "API 34 x86_64 emulator, 1920x1080, density 320"
+  },
+  "unitTests": {
+    "wasm/build/test-results/testDebugUnitTest": 19,
+    "quickjs/build/test-results/testDebugUnitTest": 28,
+    "app/build/test-results/testLeanbackArm64_v8aDebugUnitTest": 1439,
+    "catvod/build/test-results/testDebugUnitTest": 248,
+    "app/build/test-results/testLeanbackArm64_v8aPreviewUnitTest": 1439
+  },
+  "note": "App Debug and Preview run the same suite; do not add them as distinct tests.",
+  "android": {
+    "compactHome": {
+      "headSha": "2a0c098fd88ebbbb419db86db6fda6b76a9cf753",
+      "passed": true,
+      "expectedTests": 100,
+      "completedTests": 100,
+      "passedTests": 100,
+      "fixtureReadableByTargetUid": true,
+      "groups": [
+        {
+          "name": "core",
+          "passed": true,
+          "instrumentationExitCode": 0,
+          "expectedTests": 32,
+          "completedTests": 32,
+          "classes": {
+            "com.fongmi.android.tv.test.HomeTouchScrollTest": 3,
+            "com.fongmi.android.tv.test.CompactHomeIntegrationTest": 11,
+            "com.fongmi.android.tv.test.ExperienceModePreviewTest": 3,
+            "com.fongmi.android.tv.ui.CompactDiscoveryIntegrationTest": 9,
+            "com.fongmi.android.tv.ui.TmdbConnectionSettingsIntegrationTest": 1,
+            "com.fongmi.android.tv.db.LibraryMigrationAndroidTest": 3,
+            "com.fongmi.android.tv.test.ConscryptLifecycleAndroidTest": 2
+          },
+          "passedTests": 32,
+          "failedOrSkipped": []
+        },
+        {
+          "name": "library",
+          "passed": true,
+          "instrumentationExitCode": 0,
+          "expectedTests": 68,
+          "completedTests": 68,
+          "classes": {
+            "com.fongmi.android.tv.ui.activity.LibraryExperienceAndroidTest": 63,
+            "com.fongmi.android.tv.ui.activity.LibraryResourcesControllerAndroidTest": 3,
+            "com.fongmi.android.tv.source.SourceReliabilityStoreAndroidTest": 2
+          },
+          "passedTests": 68,
+          "failedOrSkipped": []
+        }
+      ]
+    },
+    "additionalSuites": {
+      "headSha": "2a0c098fd88ebbbb419db86db6fda6b76a9cf753",
+      "passed": true,
+      "suites": [
+        {
+          "class": "com.fongmi.android.tv.test.FolderFilterNavigationTest",
+          "passed": true,
+          "tests": 6
+        },
+        {
+          "class": "com.fongmi.android.tv.test.SpiderDialogTest",
+          "passed": true,
+          "tests": 5
+        }
+      ],
+      "passedTests": 11
+    }
+  },
+  "lint": {
+    "baselineSha": "5d39e7a2d47be6931a65e80cd90c05800b355096",
+    "currentSha": "2a0c098fd88ebbbb419db86db6fda6b76a9cf753",
+    "baselineCounts": {
+      "Error": 108,
+      "Warning": 394,
+      "Hint": 6
+    },
+    "currentCounts": {
+      "Error": 108,
+      "Warning": 394,
+      "Hint": 6
+    },
+    "newErrors": [],
+    "newWarnings": [
+      {
+        "id": "LeanbackUsesWifi",
+        "severity": "Warning",
+        "message": "Requiring Wifi permissions limits app availability on TVs that support only Ethernet",
+        "locations": [
+          {
+            "file": "app/src/main/AndroidManifest.xml",
+            "line": "13"
+          }
+        ]
+      },
+      {
+        "id": "DataExtractionRules",
+        "severity": "Warning",
+        "message": "The attribute `android:allowBackup` is deprecated from Android 12 and higher and may be removed in future versions. Consider adding the attribute `android:dataExtractionRules` specifying an `@xml` resource which configures cloud backups and device transfers on Android 12 and higher.",
+        "locations": [
+          {
+            "file": "app/src/main/AndroidManifest.xml",
+            "line": "42"
+          }
+        ]
+      }
+    ],
+    "passed": true
+  },
+  "arm64Artifact": {
+    "applicationCommit": "2a0c098fd88ebbbb419db86db6fda6b76a9cf753",
+    "media3Commit": "342f6590e02ac390e0bd6b4488b8a1bff55747c1",
+    "abi": "arm64-v8a",
+    "buildType": "debug",
+    "instrumentationExecuted": false,
+    "files": [
+      {
+        "file": "preview-app-debug.apk",
+        "applicationId": "com.fongmi.android.tv.preview",
+        "sha256": "44e1e21e14b23893bbede4f4e8a0b68836adc4e0f1816e2221ba064ec663cdc3"
+      },
+      {
+        "file": "preview-test-debug.apk",
+        "applicationId": "com.fongmi.android.tv.preview.test",
+        "sha256": "169c0a505f55e488f938e5cdb546d69475fa013a384273804bcc8cf7aa66a8f3"
+      }
+    ],
+    "media3FfmpegJniSha256": "b31aff67cb0179debfb85a4b3ae02368439e3c0fea4f71fa7ccdd42a6195e6bd",
+    "quickJsBudgetJniSha256": "99b99cfcce81f0ec59daf010fea491bc88b225938dd121574f4103ce2a43b145"
+  },
+  "coverageLimits": [
+    "X20 playback sampled on two Guazi titles. Authenticated Quark playback and decoded format were not verified.",
+    "Card labels only summarize text in the source filename; actual format is not probed.",
+    "No new TMDB queries or filters."
+  ],
+  "x20": {
+    "dateUtc": "2026-11-30",
+    "device": "X20",
+    "androidApi": 29,
+    "abi": "arm64-v8a",
+    "installedApkSha256": "44e1e21e14b23893bbede4f4e8a0b68836adc4e0f1816e2221ba064ec663cdc3",
+    "wexConfigSha256": "61cd2afded0c2d87d0e1635cdb4939cc502c25b64caa2064e82f5d457fa55972",
+    "cases": [
+      {
+        "source": "瓜子秒播",
+        "title": "庆余年第一季",
+        "selection": "episode-2",
+        "positionsMsWhilePlaying": [
+          142048,
+          146318,
+          156783
+        ],
+        "distinctPresentedFrames": 340,
+        "finalWindowAtEndOfSampling": "VideoActivity"
+      },
+      {
+        "source": "瓜子秒播",
+        "title": "流浪地球",
+        "selection": "HD1080P中字",
+        "positionsMsWhilePlaying": [
+          1444,
+          5568,
+          8631,
+          18853
+        ],
+        "distinctPresentedFrames": 352,
+        "finalWindowAtEndOfSampling": "VideoActivity"
+      },
+      {
+        "source": "蜡笔4K",
+        "title": "流浪地球",
+        "selection": "9.3GB 4K60 MP4",
+        "positionsMsWhilePlaying": [],
+        "distinctPresentedFrames": 0,
+        "finalWindowAtEndOfSampling": "LibraryDetailActivity",
+        "sourceResult": "Quark login/Cookie required; no playback URL returned."
+      },
+      {
+        "source": "蜡笔4K",
+        "title": "流浪地球",
+        "selection": "19.1GB 4K高码 MKV",
+        "positionsMsWhilePlaying": [],
+        "distinctPresentedFrames": 0,
+        "finalWindowAtEndOfSampling": "LibraryDetailActivity",
+        "sourceResult": "Quark login/Cookie required; no playback URL returned."
+      },
+      {
+        "source": "蜡笔4K",
+        "title": "庆余年第一季",
+        "selection": "S01.EP02",
+        "positionsMsWhilePlaying": [],
+        "distinctPresentedFrames": 0,
+        "finalWindowAtEndOfSampling": "LibraryDetailActivity"
+      }
+    ]
+  }
+}

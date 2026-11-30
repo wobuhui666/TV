@@ -16,6 +16,7 @@ import com.fongmi.android.tv.setting.PosterSourcePrioritySetting;
 import com.fongmi.android.tv.source.EpisodeTarget;
 import com.fongmi.android.tv.source.LibraryIdentity;
 import com.fongmi.android.tv.source.LibrarySourceMatcher;
+import com.fongmi.android.tv.source.LibrarySourceVersions;
 import com.fongmi.android.tv.source.MediaMatcher;
 import com.fongmi.android.tv.source.SmartSourceSelector;
 import com.fongmi.android.tv.source.SourceReliabilityStore;
@@ -41,6 +42,8 @@ final class LibraryResourcesController {
         void onSelectionFailed(Vod source);
         default void onSourceDetail(Vod source) { }
         default void onPrepared(Vod source, Flag flag, Episode episode) { }
+        default void onVersionsLoaded(LibrarySourceVersions versions, SmartSourceSelector.FlagSelection single) { }
+        default void onVersionsFailed(Vod source) { }
     }
     private final Listener listener;
     private final DiscoverSourceSearch search = new DiscoverSourceSearch();
@@ -54,6 +57,7 @@ final class LibraryResourcesController {
     private boolean preparing;
     private record Prepared(Vod source, Flag flag, Episode episode, EpisodeTarget target) { }
     private record Resolved(Vod source, SmartSourceSelector.FlagSelection selection) { }
+    private record VersionsResolved(LibrarySourceVersions versions, SmartSourceSelector.FlagSelection single) { }
     private record Found(Vod source, LibrarySourceMatcher.PreparedSource summary) { }
     /** Beyond this many summaries, refined metadata searches again rather than holding them all. */
     private static final int FOUND_LIMIT = 2000;
@@ -231,6 +235,43 @@ final class LibraryResourcesController {
         beginDeadline(manual != null);
         if (manual != null) attempt(manual, true);
         else attemptNext();
+    }
+
+    /** Manual browsing reuses hydrated detail, never the automatic/prepared file choice. */
+    void loadVersions(EpisodeTarget target, Vod source) {
+        loadVersions(target, source, false);
+    }
+
+    void loadVersions(EpisodeTarget target, Vod source, boolean refresh) {
+        if (closed) return;
+        cancelSelection();
+        selecting = true;
+        int ticket = generation;
+        Vod cached = refresh ? null : hydrated.get(LibraryIdentity.sourceKey(source));
+        History requestHistory = history;
+        boolean requestMovie = movie;
+        Integer requestSeason = season;
+        boolean previous = requestHistory != null && source.getSiteKey().equals(previousSite) && source.getId().equals(previousId);
+        ListenableFuture<VersionsResolved> request = Task.submit(() -> {
+            Vod detail = cached == null ? hydrate(source) : cached;
+            LibrarySourceVersions versions = LibrarySourceVersions.create(detail, target, requestHistory);
+            SmartSourceSelector.FlagSelection single = versions.getFileCount() == 1
+                    ? find(detail, requestMovie, target, previous, requestHistory, requestSeason) : null;
+            return new VersionsResolved(versions, single);
+        }, Constant.TIMEOUT_VOD, true);
+        pending = request;
+        Futures.addCallback(request, Task.callback(result -> App.post(() -> {
+            if (closed || !selecting || ticket != generation) return;
+            pending = null;
+            finishSelection();
+            hydrated.put(LibraryIdentity.sourceKey(source), result.versions().getSource());
+            listener.onVersionsLoaded(result.versions(), result.single());
+        }), problem -> App.post(() -> {
+            if (closed || !selecting || ticket != generation) return;
+            pending = null;
+            finishSelection();
+            listener.onVersionsFailed(source);
+        })), MoreExecutors.directExecutor());
     }
 
     void retryAfterPlayback(Vod failed, EpisodeTarget current) {

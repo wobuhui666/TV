@@ -74,7 +74,7 @@ internal object TraktCalendarApi {
                 ?: return@forEach
             val runtime = episode.integer("runtime")?.takeIf { it in 1..Int.MAX_VALUE }?.toInt() ?: 0
             val images = show.get("images").objectOrNull()
-            val work = works.getOrPut(id) { Work(media(show, id, title), images.image("logo"), trakt ?: 0) }
+            val work = works.getOrPut(id) { Work(media(show, id, title), images.image("logo"), trakt ?: 0, CalendarFacts.trakt(show)) }
             work.episodes.putIfAbsent(season to number, LibraryMedia.Episode(season, number,
                 episode.text("title"), episode.text("overview"),
                 episode.get("images").objectOrNull().image("screenshot"), date.toString(), runtime))
@@ -84,7 +84,7 @@ internal object TraktCalendarApi {
             AiringCalendarEntry(work.media, date, episodes.map {
                 LibraryMedia.AiringEpisode(it.season(), it.number(), it.name(), it.airDate(), it.runtime())
             }, episodeDetails = episodes, provider = CalendarProvider.TRAKT,
-                scheduleKind = CalendarScheduleKind.EXACT, logo = work.logo, remoteId = work.remoteId)
+                scheduleKind = CalendarScheduleKind.EXACT, logo = work.logo, remoteId = work.remoteId, facts = work.facts)
         })
     }
 
@@ -115,12 +115,10 @@ internal object TraktCalendarApi {
             ?.asBigDecimal?.takeIf { it >= BigDecimal.ZERO && it <= BigDecimal.TEN }
             ?.stripTrailingZeros()?.toPlainString().orEmpty() }
         catch (_: RuntimeException) { "" }
-        genreText = show.get("genres")?.takeIf { it.isJsonArray }?.asJsonArray
-            ?.mapNotNull { it.stringOrNull()?.takeIf(String::isNotBlank) }
-            ?.distinct()?.joinToString(" · ").orEmpty()
+        genreText = CalendarFacts.trakt(show).genres.joinToString(" · ")
     }
 
-    private class Work(val media: Vod, val logo: String, val remoteId: Long,
+    private class Work(val media: Vod, val logo: String, val remoteId: Long, val facts: CalendarFacts,
         val episodes: MutableMap<Pair<Int, Int>, LibraryMedia.Episode> = linkedMapOf())
 
     private fun JsonElement?.objectOrNull(): JsonObject? =

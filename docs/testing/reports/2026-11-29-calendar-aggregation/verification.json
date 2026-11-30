@@ -1,0 +1,74 @@
+{
+  "commit": "e969ad2db2eccae2c39ae0125c7f087a5cf68d81",
+  "run": "https://github.com/wobuhui666/TV/actions/runs/46282432598",
+  "unit": {
+    "passed": true,
+    "tests": 153,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "build": {
+    "passed": true,
+    "tasks": [
+      ":app:assembleLeanbackArm64_v8aDebug",
+      ":app:assembleMobileArm64_v8aDebug",
+      ":app:assembleLeanbackArm64_v8aPreview",
+      ":app:assembleLeanbackArm64_v8aPreviewAndroidTest"
+    ]
+  },
+  "lint": {
+    "currentCounts": {
+      "Error": 108,
+      "Warning": 399,
+      "Hint": 6
+    },
+    "passedTaskScope": true,
+    "fullLintPassed": false
+  },
+  "android": {
+    "24": {
+      "passed": true,
+      "tests": 28,
+      "failures": 0,
+      "skipped": 0,
+      "screenshots": 26,
+      "performance": {
+        "inputRows": 1500,
+        "uniqueRows": 1000,
+        "projectionMillis": [
+          214,
+          135,
+          111
+        ],
+        "repeatedStatusUpdates": 100,
+        "additionalComputations": 0,
+        "offMainThread": true
+      }
+    },
+    "34": {
+      "passed": true,
+      "tests": 28,
+      "failures": 0,
+      "skipped": 0,
+      "screenshots": 26,
+      "performance": {
+        "inputRows": 1500,
+        "uniqueRows": 1000,
+        "projectionMillis": [
+          1045,
+          909,
+          889
+        ],
+        "repeatedStatusUpdates": 100,
+        "additionalComputations": 0,
+        "offMainThread": true
+      }
+    }
+  },
+  "coverage_limits": [
+    "Real Trakt API and account writes not tested; no Client ID in local environment.",
+    "Android timings are GHA x86_64 emulator measurements, not physical TV frame-time or network latency measurements.",
+    "Full lint still contains existing errors; the calendar regression gate passed."
+  ]
+}

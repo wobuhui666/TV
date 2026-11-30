@@ -36,8 +36,10 @@
 | TV 播放器倍速工具栏 | [GHA 构建、1,373 项单测、六种布局与主题组合及截图](testing/reports/2026-11-28-playback-speed/README.md) |
 | R8 混淆对照 | [ARM64 release、MPV JNI 与 X20 自动弹幕停顿对照](testing/reports/2026-11-28-r8-comparison/README.md) |
 | 网页日志与图标对齐 | [2026-11-28 验证、浏览器截图与覆盖限制](testing/reports/2026-11-28-web-logs/README.md) |
+| 日历三源聚合 | [反代、中文补全、筛选排序与多目标追剧验证](testing/reports/2026-11-29-calendar-aggregation/README.md) |
 | Trakt / Bangumi 手机扫码连接 | [官网设备码授权、手机配置与令牌提交验证](testing/reports/2026-11-28-bangumi-phone/README.md) |
 | 合并发布与按钮居中 | [Release 195 合并后验证、固定尺寸按钮内容居中的前后对照](testing/reports/2026-11-24-integrated-release/README.md) |
+| 媒体库横排版本选择 | [横排小卡、遥控器焦点、GHA 与 X20 真实片源](testing/reports/2026-11-29-library-inline-versions/README.md) |
 | 媒体库选集与选源性能 | [焦点重绘、按需列表、后台匹配、搜索复用与计算基准](testing/reports/2026-11-22-media-library-performance/README.md) |
 | 首页栏目完整筛选 | [完整片库、综艺／节目性质与 TMDB 真实内容验证](testing/reports/2026-11-22-home-wall-filters/README.md) |
 | 追更日历账号与浅色模式 | [主题刷新信号、账号页浅色像素与焦点、未实测范围](testing/reports/2026-11-22-calendar-accounts-light/README.md) |

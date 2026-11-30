@@ -16,4 +16,8 @@
     <string name="library_detail_kept">已收藏</string>
     <string name="library_detail_follow">追剧</string>
     <string name="library_detail_following">已追剧</string>
+    <string name="library_versions_loading">正在加载版本…</string>
+    <string name="library_versions_empty">暂无可播文件</string>
+    <string name="library_versions_error">版本加载失败</string>
+    <string name="library_versions_retry">重试</string>
 </resources>

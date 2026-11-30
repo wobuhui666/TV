@@ -39,6 +39,10 @@ public final class LibraryNavigation {
     }
 
     public static void keep(Activity activity, Keep keep, View poster) {
+        if (keep.getType() == Keep.TYPE_DISCOVER && com.fongmi.android.tv.calendar.CalendarLocalFollows.nativeProvider(keep.getKey()) != null) {
+            SearchActivity.start(activity, keep.getVodName());
+            return;
+        }
         Vod item = new Vod(); item.setName(keep.getVodName()); item.setPic(keep.getVodPic());
         DiscoverMediaKey key = DiscoverMediaKey.parse(keep.getMediaRef());
         if (key == null && keep.getType() == Keep.TYPE_DISCOVER) key = DiscoverMediaKey.parse(keep.getKey());
