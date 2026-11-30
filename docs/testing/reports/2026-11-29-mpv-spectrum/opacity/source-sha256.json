@@ -1,0 +1,12 @@
+{
+  "baseCommit": "82f4d5c8c3232ae360350376413e2143a76befa2",
+  "files": {
+    "app/src/leanback/java/com/fongmi/android/tv/ui/custom/PlaybackSpectrumView.kt": "7618d61774447be9a54b0b78facba18742c5377342db34633f35f1bacf0acd94",
+    "app/src/leanback/java/com/fongmi/android/tv/ui/custom/JetStreamVodControlView.kt": "7c9a3c43a480fde3f0acbabc1da7f3038df15c6109fc906692fb7b86dd8af362",
+    "app/src/androidTest/java/com/fongmi/android/tv/player/mpv/AlwaveRenderingAndroidTest.kt": "e7a684307615a671ba8b6b297abd510734af01fffce44938dfe4ee7e2d57150a",
+    "tools/testing/compare-alwave-rendering.py": "67b8522bccfd7132d5e7f238c5133a75d5792bc8888a3ada936e147872ba4a98"
+  },
+  "gradleTask": ":app:compileLeanbackArm64_v8aDebugKotlin",
+  "device": "X20 / Android 10 / API 29 / ARM64",
+  "mode": "Existing rendering regression invoked with newly compiled classes through app_process; production APK not rebuilt or installed."
+}

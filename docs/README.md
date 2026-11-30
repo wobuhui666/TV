@@ -51,7 +51,7 @@
 | aiwex 实际配置 | [在线加载、片源与搜索验证](testing/reports/2026-11-14-aiwex-live/README.md) |
 | aiwex 配置弹窗回归 | [页面保留修复、真实源双入口验收与回归](testing/reports/2026-11-19-aiwex-config-dialog/README.md) |
 | 播放器、字幕与预加载 | [内核同步说明](player-core-sync.md) |
-| Exo／MPV 控制栏音浪 | [行为与支持范围](player-core-sync.md#control-bar-spectrum) · [开关、白色渲染、Exo FFT 与 MPV 频段验证](testing/reports/2026-11-29-mpv-spectrum/README.md) |
+| Exo／MPV 控制栏音浪 | [行为与支持范围](player-core-sync.md#control-bar-spectrum) · [开关、深浅主题渲染、Exo FFT 与 MPV 频段验证](testing/reports/2026-11-29-mpv-spectrum/README.md) |
 | 媒体库搜索与界面 | [后台关联、卡片回收与压力验证](testing/reports/2026-11-14-library-search/README.md) |
 | 首页精选与模式预览 | [真实首页、24 项回归与覆盖限制](testing/reports/2026-11-16-home-modes/README.md) |
 | 媒体库与全屏播放器打磨 | [真实片源、画面与遥控器验证](testing/reports/2026-11-15-library-polish/README.md) |

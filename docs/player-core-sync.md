@@ -17,14 +17,17 @@ Media3 source: `release-1.11.0-fongmi`, `3c2cbe8ac742c2fe15eff52f03eeb3b1b648848
 
 ## Control-bar spectrum
 
-The TV Exo and MPV controls show six pure-white capsules beside the title, using the
+The TV Exo and MPV controls show six capsules at 85% opacity beside the title, using the
 geometry and spring equations ported from [apple-like-waves](https://github.com/kmgcc/apple-like-waves)
 at `a9599c679a7e29429a1fcc556285d9e80b4f77a1`. Capsule width/spacing are 4/3 logical units;
 height reaches 90% of the 36-unit reference height and width expands by up to 14.5%. Playback
 uses duration/damping 0.325/0.83, pause collapse 0.60/1.0, matching upstream.
 The 44 × 36 reference shape scales uniformly into a 28 × 24 dp view with an 8 dp
 gap before the title. It uses display frame callbacks, with upstream's 1/30 s delta
-clamp and 120 Hz physics substeps. Cover artwork mode is not enabled.
+clamp and 120 Hz physics substeps. Their color follows the title's theme foreground:
+soft white in dark mode, dark gray in light mode, updated on theme changes.
+Paint applies the opacity directly without adding a compositing layer.
+Cover artwork mode is not enabled.
 Settings → Playback → Playback spectrum turns the feature on or off (default on).
 The saved setting applies to Exo and MPV in VOD, live and cast controls. Turning
 it off removes the capsules and title gap and stops analysis without restarting

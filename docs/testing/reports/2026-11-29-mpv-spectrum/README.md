@@ -1,5 +1,29 @@
 # Exo／MPV 控制栏真实音浪验证
 
+## 透明度与深浅主题
+
+音浪跟随片名的主题前景色，以 85% 不透明度（alpha 217/255）绘制：深色主题
+为柔白 `#F2F2F2`，浅色主题为深灰 `#1A2030`。控制栏重组时传入新颜色，
+原生 View 立即重绘；不因换色重置弹簧或重新启用采集。颜色与透明度直接通过
+Paint 生效，无额外 View 透明图层。28 × 24 dp 尺寸和开关行为沿用上一版。
+这是用户后续指定的视觉调整，与上游不透明白色有意不同。
+
+验证基于本节 [源码指纹](opacity/source-sha256.json) 所列提交和工作区。
+`:app:compileLeanbackArm64_v8aDebugKotlin` 通过；新编译的原生 View 和既有
+`AlwaveRenderingAndroidTest` 通过独立 `app_process` 在 X20 上执行，
+同一个 View 顺序绑定深、浅颜色，各 7 帧（播放、收缩、暂停）通过颜色混合、
+透明度及可见性断言。上游 Canvas 指定相同颜色／alpha 的 14 帧画面对照通过。
+抗锯齿和混色取整仍有细微差异，不作逐像素一致保证。本轮只检查绘制，
+未重装完整 APK，未重跑音频算法、实际播放或完整页面的主题切换。
+
+[明暗效果对比](opacity/themes.png) 使用设备绘制的胶囊帧，加上相应主题色
+标题排版展示，并非完整应用截图。
+证据：[原生检查输出](opacity/native-check.txt)、[深色原生结果](opacity/dark-native.json)、
+[浅色原生结果](opacity/light-native.json)、[深色对照](opacity/dark-comparison.json)、
+[浅色对照](opacity/light-comparison.json)。复现绘制回归使用
+`AlwaveRenderingAndroidTest`，再分别把 `alwave-frames/` 和
+`alwave-frames/light/` 传给 `tools/testing/compare-alwave-rendering.py`。
+
 ## 音浪开关
 
 TV「设置 → 播放 → 播放音浪」新增持久化开关，默认开启，Exo／MPV 共用。
