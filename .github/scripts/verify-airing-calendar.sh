@@ -4,7 +4,7 @@ set -euo pipefail
 api="${1:?Pass the emulator API level}"
 [[ "$api" == 24 || "$api" == 34 ]] || { printf 'Expected emulator API 24 or 34\n' >&2; exit 1; }
 out="${2:-artifacts/airing-calendar/ui-api-$api}"
-classes=com.fongmi.android.tv.ui.activity.AiringCalendarAndroidTest,com.fongmi.android.tv.ui.activity.LibraryFollowAndroidTest,com.fongmi.android.tv.ui.activity.CalendarProvidersAndroidTest
+classes=com.fongmi.android.tv.ui.activity.AiringCalendarAndroidTest,com.fongmi.android.tv.ui.activity.LibraryFollowAndroidTest,com.fongmi.android.tv.ui.activity.CalendarProvidersAndroidTest,com.fongmi.android.tv.ui.activity.CalendarBrowserAndroidTest
 mkdir -p "$out"
 
 collect() {
@@ -61,7 +61,7 @@ if [ "$api" -ge 33 ]; then
 fi
 # Calendar's BeforeClass clears old evidence inside the app; the following suite keeps it.
 run_status=0
-if UPSTREAM_NATIVE_UI_EVIDENCE=true bash .github/scripts/verify-upstream-features.sh "$classes" "$out" '12,4,7'; then
+if UPSTREAM_NATIVE_UI_EVIDENCE=true bash .github/scripts/verify-upstream-features.sh "$classes" "$out" '12,4,7,5'; then
     run_status=0
 else
     run_status=$?
@@ -80,6 +80,7 @@ expected = {
     'com.fongmi.android.tv.ui.activity.AiringCalendarAndroidTest': 12,
     'com.fongmi.android.tv.ui.activity.LibraryFollowAndroidTest': 4,
     'com.fongmi.android.tv.ui.activity.CalendarProvidersAndroidTest': 7,
+    'com.fongmi.android.tv.ui.activity.CalendarBrowserAndroidTest': 5,
 }
 path = root / 'suite-summary.json'
 suites = json.loads(path.read_text()) if path.is_file() else {}
@@ -133,6 +134,8 @@ required_images = (
     'library-follow-no-source.png', 'library-follow-calendar.png',
     'calendar-providers-light.png', 'calendar-providers-dark.png',
     'calendar-account-light.png', 'calendar-account-dark.png',
+    'calendar-follow-targets.png', 'calendar-filter-sort.png',
+    'calendar-aggregate-light.png', 'calendar-aggregate-dark.png',
 )
 images = []
 for name in required_images:

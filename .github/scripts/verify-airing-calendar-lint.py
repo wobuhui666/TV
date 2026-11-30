@@ -25,6 +25,8 @@ TASK_FILES = {
     "app/src/main/java/com/fongmi/android/tv/bean/LibraryMedia.java",
     "app/src/leanback/AndroidManifest.xml",
     "app/src/leanback/java/com/fongmi/android/tv/ui/activity/AiringCalendarActivity.kt",
+    "app/src/leanback/java/com/fongmi/android/tv/ui/activity/KeepActivity.java",
+    "app/src/leanback/java/com/fongmi/android/tv/ui/activity/LibraryNavigation.java",
     "app/src/leanback/java/com/fongmi/android/tv/ui/activity/HomeActivity.java",
     "app/src/leanback/java/com/fongmi/android/tv/ui/activity/LibraryDetailActivity.java",
     "app/src/leanback/java/com/fongmi/android/tv/ui/library/LibraryDetailScreen.kt",

@@ -92,6 +92,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.graphics.toArgb
 import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.tv.material3.IconButton
@@ -665,7 +666,8 @@ class JetStreamVodControlView @JvmOverloads constructor(
                     AndroidView(
                         factory = { PlaybackSpectrumView(it) },
                         modifier = Modifier.size(width = 28.dp, height = 24.dp),
-                        update = { it.bind(spectrum, controlPanelVisible && isPlaying) }
+                        update = { it.bind(spectrum, controlPanelVisible && isPlaying,
+                            colorScheme.onSurface.copy(alpha = 0.85f).toArgb()) }
                     )
                     Spacer(Modifier.width(8.dp))
                 }

@@ -1,0 +1,46 @@
+{
+  "date": "2026-11-29",
+  "tmdb_key_available": true,
+  "trakt_client_id_available": false,
+  "checks": [
+    {
+      "source": "tmdb",
+      "pages": 16,
+      "rows": 318,
+      "unique_ids": 314,
+      "has_genres_after_second": 47
+    },
+    {
+      "source": "tmdb-filter",
+      "filter": "JP, animation, rating >= 7",
+      "local_count": 13,
+      "remote_count": 13,
+      "remote_first_page_ids_match_local": true
+    },
+    {
+      "source": "official-legacy",
+      "status": 200,
+      "shape": "list",
+      "days": 7,
+      "items": 113
+    },
+    {
+      "source": "official-next",
+      "status": 200,
+      "shape": "dict",
+      "days": 7,
+      "items": 113
+    },
+    {
+      "source": "kazumi-next",
+      "status": 200,
+      "shape": "dict",
+      "days": 7,
+      "items": 113
+    },
+    {
+      "source": "kazumi-legacy",
+      "status": 404
+    }
+  ]
+}

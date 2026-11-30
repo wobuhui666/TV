@@ -2,6 +2,8 @@ package com.fongmi.android.tv.ui.activity;
 
 import android.app.Instrumentation;
 import android.content.Intent;
+import com.fongmi.android.tv.calendar.CalendarPreferences;
+import com.fongmi.android.tv.calendar.CalendarSelection;
 import android.content.SharedPreferences;
 import android.os.ParcelFileDescriptor;
 import android.provider.Settings;
@@ -110,6 +112,7 @@ public final class AiringCalendarAndroidTest {
     private volatile boolean validLogo;
     private volatile boolean provideEpisodeStills = true;
     private LocalDate fixtureDate;
+    private CalendarSelection originalCalendarSelection;
     private volatile String heldDate = "";
     private volatile int pageSize = 3, totalPages = 1;
 
@@ -117,6 +120,8 @@ public final class AiringCalendarAndroidTest {
         assertEquals("Isolated preview only", "com.fongmi.android.tv.preview",
                 instrumentation.getTargetContext().getPackageName());
         fixtureDate = LocalDate.now(AiringCalendarRepository.TIME_ZONE);
+        originalCalendarSelection = CalendarPreferences.INSTANCE.getSelection();
+        CalendarPreferences.INSTANCE.setSelection(CalendarSelection.TMDB);
         main(() -> {
             savedPreferences = new HashMap<>(Prefers.getPrefers().getAll());
             original = OkHttp.client();
@@ -163,6 +168,7 @@ public final class AiringCalendarAndroidTest {
     }
 
     @After public void cleanup() {
+        CalendarPreferences.INSTANCE.setSelection(originalCalendarSelection);
         releaseHeld.countDown();
         main(() -> {
             for (AiringCalendarActivity active : activities) if (!active.isDestroyed()) active.finish();
@@ -287,20 +293,20 @@ public final class AiringCalendarAndroidTest {
         assertFocused("week:next");
     }
 
-    @Test public void shouldLoadNextPageWhenScrollingToTheVisibleTail() {
+    @Test public void shouldLoadAllPagesBeforeSortingAndRevealMoreAtTheVisibleTail() {
         pageSize = 20;
-        totalPages = 2;
+        totalPages = 3;
         open(true);
-        assertFalse("The next page waits for the tail", requestSnapshot().stream().anyMatch(url -> "2".equals(url.queryParameter("page"))));
+        assertTrue("Global sorting includes the final API page", requestSnapshot().stream().anyMatch(url -> "3".equals(url.queryParameter("page"))));
+        assertEquals("The interface initially shows forty works", 40, state().getItems().size());
         focus("item:" + state().getItems().get(0).getKey());
-        for (int column = 0; column < 20 && state().getItems().size() == 20; column++) {
+        for (int column = 0; column < 40 && state().getItems().size() == 40; column++) {
             String before = focused();
             device.pressDPadRight();
-            await("Right reaches the next poster in the horizontal row", () -> !before.equals(focused()) || state().getItems().size() == 40);
+            await("Right reaches another card or reveals the next batch", () -> !before.equals(focused()) || state().getItems().size() == 60);
         }
-        await("Visible tail requests page two", () -> requestSnapshot().stream().anyMatch(url -> "2".equals(url.queryParameter("page")))
-                && state().getItems().size() == 40 && !state().getLoading());
-        assertEquals("Each page has distinct works", 40, state().getItems().stream().map(item -> item.getKey()).distinct().count());
+        await("Visible tail reveals the remaining works", () -> state().getItems().size() == 60 && !state().getLoading());
+        assertEquals("Each page has distinct works", 60, state().getItems().stream().map(item -> item.getKey()).distinct().count());
         assertTrue("Pagination keeps the remote on a poster", focused().startsWith("item:"));
     }
 

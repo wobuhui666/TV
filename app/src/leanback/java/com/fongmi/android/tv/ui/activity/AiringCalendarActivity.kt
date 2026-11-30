@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
 import androidx.viewbinding.ViewBinding
+import com.fongmi.android.tv.App
 import com.fongmi.android.tv.BuildConfig
 import com.fongmi.android.tv.R
 import com.fongmi.android.tv.api.TmdbLibraryApi
@@ -13,11 +14,11 @@ import com.fongmi.android.tv.bean.LibraryMedia
 import com.fongmi.android.tv.calendar.AiringCalendarEntry
 import com.fongmi.android.tv.calendar.AiringCalendarRepository
 import com.fongmi.android.tv.calendar.AiringCalendarResult
-import com.fongmi.android.tv.calendar.AccountCalendarLoader
 import com.fongmi.android.tv.calendar.CalendarAccountStore
-import com.fongmi.android.tv.calendar.CalendarFollow
 import com.fongmi.android.tv.calendar.CalendarProvider
-import com.fongmi.android.tv.calendar.CalendarScheduleKind
+import com.fongmi.android.tv.calendar.*
+import com.fongmi.android.tv.ui.calendar.CalendarBrowserDialogs
+import com.fongmi.android.tv.utils.Notify
 import com.fongmi.android.tv.databinding.ActivityAiringCalendarBinding
 import com.fongmi.android.tv.event.RefreshEvent
 import com.fongmi.android.tv.ui.base.BaseActivity
@@ -50,7 +51,14 @@ class AiringCalendarActivity : BaseActivity(), AiringCalendarView.Listener {
 
     private lateinit var binding: ActivityAiringCalendarBinding
     private lateinit var repository: AiringCalendarRepository
-    private lateinit var accountLoader: AccountCalendarLoader
+    private lateinit var browser: CalendarBrowserRepository
+    private lateinit var browserDialogs: CalendarBrowserDialogs
+    private lateinit var followCoordinator: CalendarFollowCoordinator
+    private var selection = CalendarSelection.ALL
+    private var query = CalendarQuery()
+    private var visibleLimit = 40
+    private var writeResult: CalendarWriteResult? = null
+    private val focusedDetails = mutableMapOf<String, AiringCalendarEntry>()
     private lateinit var accountDialogs: CalendarAccountDialogs
     private var provider = CalendarProvider.TMDB
     private var accountBusy = false
@@ -59,11 +67,22 @@ class AiringCalendarActivity : BaseActivity(), AiringCalendarView.Listener {
     private var selectedDate = today
     private var weekStart = AiringCalendarRepository.weekStart(today)
     private var result = AiringCalendarResult(emptyList(), false, false)
-    private var pendingPage = 1
+    private var rawResult = result
+    private val displayWorker = java.util.concurrent.Executors.newSingleThreadExecutor { task -> Thread(task, "calendar-display").apply { isDaemon = true } }
+    private val projection = CalendarProjection({ task -> displayWorker.execute(task) }, { task -> App.post(Runnable { task() }) })
+    private var loadGeneration = 0
+    private var keepGeneration = 0
+    private var localKeeps = emptyList<Keep>()
+    private var localFollowIds = emptySet<String>()
+    private var savedTargets = CalendarPreferences.targets
+    private var imageAcceleration = CalendarPreferences.imageAcceleration
+    private var renderedEntries: List<AiringCalendarEntry>? = null
+    private var renderedItems = emptyList<AiringCalendarItem>()
+    private var renderedLimit = 0
+    private var renderedImageAcceleration = true
     private var reloadOnResume = false
     private var resumed = false
     private var keepsDirty = false
-    private var indicatorsRequested: LocalDate? = null
     private var previewKey = ""
     private var enrichmentKey = ""
     private var preview = AiringCalendarPreview()
@@ -84,7 +103,8 @@ class AiringCalendarActivity : BaseActivity(), AiringCalendarView.Listener {
     override fun customWall() = false
 
     override fun initView(savedInstanceState: Bundle?) {
-        provider = CalendarProvider.fromId(savedInstanceState?.getString("provider") ?: CalendarAccountStore.provider.id)
+        selection = CalendarSelection.fromId(savedInstanceState?.getString("provider") ?: CalendarPreferences.selection.id)
+        provider = selection.provider ?: CalendarProvider.TMDB
         mode = savedInstanceState?.getString("mode")?.takeIf { it == "following" } ?: "public"
         selectedDate = parseDate(savedInstanceState?.getString("date")) ?: today
         weekStart = AiringCalendarRepository.weekStart(selectedDate)
@@ -93,8 +113,38 @@ class AiringCalendarActivity : BaseActivity(), AiringCalendarView.Listener {
             if (sync) mode = "following"
             createRepository()
             load(sync)
-        }, { busy -> accountBusy = busy; render() })
-        accountLoader = AccountCalendarLoader(::acceptResult)
+        }, { busy -> accountBusy = busy || writeResult?.busy == true; render() })
+        browserDialogs = CalendarBrowserDialogs(this, accountDialogs::show) { reload ->
+            query = CalendarPreferences.query(selection, mode)
+            savedTargets = CalendarPreferences.targets
+            imageAcceleration = CalendarPreferences.imageAcceleration
+            visibleLimit = 40
+            if (reload) { createRepository(); load() } else projectResult(rawResult)
+        }
+        followCoordinator = CalendarFollowCoordinator { value ->
+            writeResult = value
+            accountBusy = value.busy
+            render()
+            if (!value.busy) {
+                refreshKeeps()
+                val message = value.targets.entries.joinToString(" · ") { (target, status) ->
+                    targetName(target) + ": " + getString(when (status) {
+                        CalendarWriteStatus.SAVED -> R.string.calendar_saved
+                        CalendarWriteStatus.REMOVED -> R.string.calendar_removed
+                        CalendarWriteStatus.DISCONNECTED -> R.string.calendar_connected_required
+                        CalendarWriteStatus.NO_LINK -> R.string.calendar_no_link
+                        CalendarWriteStatus.UNCHANGED -> R.string.calendar_kept_completed
+                        else -> R.string.calendar_action_failed
+                    })
+                }
+                if (value.targets.values.all { it == CalendarWriteStatus.SAVED || it == CalendarWriteStatus.REMOVED }) Notify.show(message)
+                else JetStreamDialogDecor.tintButtons(MaterialAlertDialogBuilder(this).setTitle(R.string.calendar_save_targets)
+                    .setMessage(message).apply {
+                        if (CalendarWriteStatus.FAILED in value.targets.values) setPositiveButton(R.string.calendar_retry) { _, _ -> followCoordinator.retry() }
+                    }.setNegativeButton(R.string.dialog_positive, null).show())
+                if (mode == "following") load()
+            }
+        }
         createRepository()
         load()
         binding.calendarRoot.focusKey(savedInstanceState?.getString("focus") ?: "content")
@@ -102,13 +152,45 @@ class AiringCalendarActivity : BaseActivity(), AiringCalendarView.Listener {
 
     private fun createRepository() {
         if (::repository.isInitialized) repository.close()
-        repository = AiringCalendarRepository(BuildConfig.TMDB_API_KEY, provider, CalendarAccountStore.traktClientId) {
-            if (!remoteFollowing()) acceptResult(it)
+        repository = AiringCalendarRepository(BuildConfig.TMDB_API_KEY, 1) { }
+        if (::browser.isInitialized) browser.close()
+        browser = CalendarBrowserRepository(BuildConfig.TMDB_API_KEY, CalendarAccountStore.traktClientId, ::projectResult)
+    }
+
+    private fun projectResult(value: AiringCalendarResult) {
+        rawResult = value
+        projection.submit(value, selection == CalendarSelection.ALL, query, selectedDate) { projected ->
+            if (!isFinishing && !isDestroyed) {
+                val items = if (focusedDetails.isEmpty()) projected.items else projected.items.map { entry -> focusedDetails[entry.stableKey]?.let { detail ->
+                    if (entry.provider == CalendarProvider.BANGUMI) entry.copy(media = detail.media)
+                    else entry.copy(episodes = detail.episodes, episodeDetails = detail.episodeDetails)
+                } ?: entry }
+                acceptResult(projected.copy(items = items))
+            }
         }
     }
 
+    private fun refreshKeeps(done: (() -> Unit)? = null) {
+        val ticket = keepGeneration
+        displayWorker.execute {
+            val keeps = Keep.getVodAndDiscover()
+            val ids = keeps.flatMap { listOf(it.mediaRef, if (it.type == Keep.TYPE_DISCOVER) it.key else "") }.filter(String::isNotBlank).toSet()
+            App.post {
+                if (ticket == keepGeneration && !isFinishing && !isDestroyed) {
+                    localKeeps = keeps; localFollowIds = ids
+                    done?.invoke() ?: render()
+                }
+            }
+        }
+    }
+
+    private fun isFollowing(entry: AiringCalendarEntry, target: CalendarFollowTarget): Boolean =
+        if (target == CalendarFollowTarget.LOCAL) entry.media.id in localFollowIds
+        else followCoordinator.followed(entry, target)
+
     private fun acceptResult(value: AiringCalendarResult) {
         if (!isFinishing && !isDestroyed) {
+            if (value.loading && !result.loading) cancelArtwork()
             result = value
             val entries = selectedEntries()
             val retained = entries.firstOrNull { it.stableKey == previewKey }
@@ -116,7 +198,6 @@ class AiringCalendarActivity : BaseActivity(), AiringCalendarView.Listener {
             else if (enrichmentKey != retained.stableKey) setPreview(retained)
             else preview = previewFor(retained, metadataFor(retained))
             render()
-            requestIndicators()
             requestLogoFallback()
         }
     }
@@ -124,21 +205,27 @@ class AiringCalendarActivity : BaseActivity(), AiringCalendarView.Listener {
     override fun onAction(action: String, key: String) {
         when (action) {
             "provider" -> JetStreamDialogDecor.tintButtons(MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.calendar_provider).setSingleChoiceItems(arrayOf("TMDB", "Trakt", "Bangumi"), provider.ordinal) { dialog, index ->
+                .setTitle(R.string.calendar_provider).setSingleChoiceItems(arrayOf(getString(R.string.calendar_aggregate), "TMDB", "Trakt", "Bangumi"), selection.ordinal) { dialog, index ->
                     dialog.dismiss()
-                    val next = CalendarProvider.entries[index]
-                    if (next != provider) {
+                    val next = CalendarSelection.entries[index]
+                    if (next != selection) {
                         accountDialogs.cancel()
-                        provider = next
-                        CalendarAccountStore.provider = provider
+                        selection = next
+                        provider = next.provider ?: CalendarProvider.TMDB
+                        CalendarPreferences.selection = next
                         createRepository()
                         load()
                     }
                 }.setNegativeButton(R.string.dialog_negative, null).show())
-            "account" -> accountDialogs.show(provider)
-            "follow" -> selectedEntries().firstOrNull { it.stableKey == previewKey }?.takeIf { it.remoteId > 0 && !accountBusy }?.let { entry ->
-                val existing = CalendarAccountStore.follows(provider).firstOrNull { it.remoteId == entry.remoteId }
-                accountDialogs.setFollowing(existing ?: CalendarFollow(provider, entry.remoteId, entry.media), existing == null)
+            "account" -> if (selection.provider == CalendarProvider.TRAKT || selection.provider == CalendarProvider.BANGUMI) accountDialogs.show(provider) else browserDialogs.settings()
+            "settings" -> browserDialogs.settings()
+            "filters" -> browserDialogs.filters(selection, mode, rawResult.items)
+            "follow" -> selectedEntries().firstOrNull { it.stableKey == previewKey }?.takeUnless { accountBusy }?.let { entry ->
+                val followed = savedTargets.all { isFollowing(entry, it) }
+                followCoordinator.apply(entry, !followed, savedTargets)
+            }
+            "unfollow" -> selectedEntries().firstOrNull { it.stableKey == previewKey }?.takeUnless { accountBusy }?.let {
+                followCoordinator.apply(it, false, savedTargets)
             }
             "mode" -> if (key in listOf("public", "following") && key != mode) {
                 mode = key
@@ -149,8 +236,7 @@ class AiringCalendarActivity : BaseActivity(), AiringCalendarView.Listener {
                     selectedDate = date
                     setPreview(null)
                     if (mode == "public") load() else {
-                        setPreview(selectedEntries().firstOrNull())
-                        render()
+                        projectResult(rawResult)
                     }
                 }
             }
@@ -167,16 +253,8 @@ class AiringCalendarActivity : BaseActivity(), AiringCalendarView.Listener {
                 load()
             }
             "keeps" -> KeepActivity.start(this)
-            "retry" -> {
-                cancelArtwork()
-                if (remoteFollowing()) load(true) else repository.retry()
-            }
-            "loadMore" -> if (mode == "public" && !result.loading && !result.failed && result.page < result.totalPages) {
-                pendingPage = result.page + 1
-                indicatorsRequested = null
-                cancelArtwork()
-                repository.loadPublic(selectedDate, pendingPage)
-            }
+            "retry" -> browser.retry()
+            "loadMore" -> { visibleLimit += 40; render() }
             "open" -> selectedEntries().firstOrNull { it.stableKey == key }?.let { entry ->
                 if (entry.keep != null) LibraryNavigation.keep(this, entry.keep, null)
                 else if (DiscoverMediaKey.parse(entry.media.id) == null) SearchActivity.start(this, entry.media.name)
@@ -195,42 +273,59 @@ class AiringCalendarActivity : BaseActivity(), AiringCalendarView.Listener {
         }
     }
 
-    private fun remoteFollowing() = mode == "following" && provider != CalendarProvider.TMDB
+    private fun remoteFollowing() = mode == "following" && selection.provider in listOf(CalendarProvider.TRAKT, CalendarProvider.BANGUMI)
 
     private fun load(sync: Boolean = false) {
-        if (!::repository.isInitialized) return
+        if (!::browser.isInitialized) return
         repository.cancel()
-        accountLoader.cancel()
+        browser.cancel()
+        projection.cancel()
+        val ticket = ++loadGeneration
+        focusedDetails.clear()
         setPreview(null)
+        query = CalendarPreferences.query(selection, mode)
         result = AiringCalendarResult(emptyList(), true, false)
-        pendingPage = 1
-        indicatorsRequested = null
+        rawResult = result
+        visibleLimit = 40
         keepsDirty = false
         render()
-        if (mode == "public" && provider == CalendarProvider.TRAKT && CalendarAccountStore.traktClientId.isBlank()) {
-            result = AiringCalendarResult(emptyList(), false, false)
-            render()
-        } else if (remoteFollowing() && CalendarAccountStore.token(provider) == null) {
-            result = AiringCalendarResult(emptyList(), false, false)
-            render()
-        } else if (remoteFollowing()) accountLoader.load(provider, weekStart, sync)
-        else if (mode == "public") repository.loadPublic(selectedDate)
-        else repository.loadPersonal(weekStart, Keep.getVodAndDiscover())
+        if (mode == "public") {
+            browser.loadPublic(selection, selectedDate)
+            refreshKeeps()
+        } else refreshKeeps {
+            if (ticket == loadGeneration) browser.loadFollowing(selection, weekStart, localKeeps, BuildConfig.TMDB_API_KEY, sync)
+        }
     }
 
-    private fun selectedEntries() = result.items.filter { it.date == selectedDate }
+    private fun selectedEntries() = result.items
 
-    private fun requestIndicators() {
-        if (mode != "public" || result.loading || result.failed || indicatorsRequested == weekStart) return
-        indicatorsRequested = weekStart
-        repository.loadWeekIndicators(weekStart)
+    private fun cardItems(entries: List<AiringCalendarEntry>): List<AiringCalendarItem> {
+        if (renderedEntries !== entries || renderedLimit != visibleLimit || renderedImageAcceleration != imageAcceleration) {
+            renderedEntries = entries; renderedLimit = visibleLimit; renderedImageAcceleration = imageAcceleration
+            renderedItems = entries.take(visibleLimit).map {
+                AiringCalendarItem(it.stableKey, it.media.name, artwork(it.media.pic), episodeLabel(it), episodeStill(it), actualBackdrop(it))
+            }
+        }
+        return renderedItems
     }
+
+    private fun targetName(target: CalendarFollowTarget) = when (target) {
+        CalendarFollowTarget.LOCAL -> getString(R.string.calendar_local)
+        CalendarFollowTarget.TRAKT -> "Trakt"
+        CalendarFollowTarget.BANGUMI -> "Bangumi"
+    }
+
+    private fun artwork(url: String) = BangumiNetwork.image(url, imageAcceleration)
 
     private fun render() {
         if (!::binding.isInitialized) return
         val entries = selectedEntries()
         val selected = entries.firstOrNull { it.stableKey == previewKey }
-        val connected = provider != CalendarProvider.TMDB && CalendarAccountStore.token(provider) != null
+        val focusedIndex = entries.indexOfFirst { it.stableKey == previewKey }
+        if (focusedIndex >= visibleLimit) visibleLimit = (focusedIndex / 40 + 1) * 40
+        val connected = selection.provider?.let { it != CalendarProvider.TMDB && CalendarAccountStore.token(it) != null } == true
+        val allFollowed = selected != null && ::followCoordinator.isInitialized && savedTargets.all { isFollowing(selected, it) }
+        val anyFollowed = selected != null && ::followCoordinator.isInitialized && savedTargets.any { isFollowing(selected, it) }
         val end = weekStart.plusDays(6)
         val range = if (weekStart.year == end.year) {
             "${weekStart.format(DATE_FORMAT)} – ${end.format(DATE_FORMAT)}"
@@ -245,13 +340,11 @@ class AiringCalendarActivity : BaseActivity(), AiringCalendarView.Listener {
                 AiringCalendarDay(date.toString(), getString(WEEKDAYS[offset]), date == today,
                     date in result.knownUpdateDates)
             },
-            items = entries.map {
-                AiringCalendarItem(it.stableKey, it.media.name, it.media.pic, episodeLabel(it),
-                    episodeStill(it), actualBackdrop(it))
-            },
+            items = cardItems(entries),
             // A rejected token is shown as a reconnect prompt; retrying the same token cannot help.
-            preview = preview, loading = result.loading, failed = result.failed && !result.unauthorized,
-            hasKeeps = result.hasKeeps, hasMore = mode == "public" && result.page < result.totalPages,
+            preview = preview.copy(backdrop = artwork(preview.backdrop)), loading = result.loading, failed = result.failed,
+            enriching = result.enriching,
+            hasKeeps = result.hasKeeps, hasMore = entries.size > visibleLimit,
             emptyMessage = getString(when {
                 remoteFollowing() && !connected -> R.string.calendar_connected_required
                 remoteFollowing() && result.unauthorized -> R.string.calendar_auth_failed
@@ -261,11 +354,19 @@ class AiringCalendarActivity : BaseActivity(), AiringCalendarView.Listener {
                 mode == "following" && !result.hasKeeps -> R.string.calendar_empty_following
                 else -> R.string.calendar_empty_day
             }),
-            todayDate = today.toString(), provider = provider.id,
-            connected = connected, canFollow = connected && (selected?.remoteId ?: 0) > 0,
-            followingTitle = selected?.takeIf { connected }?.let { entry ->
-                CalendarAccountStore.follows(provider).any { it.remoteId == entry.remoteId }
-            } == true, accountBusy = accountBusy
+            todayDate = today.toString(), provider = selection.id,
+            connected = connected, canFollow = selected != null,
+            followingTitle = allFollowed, accountBusy = accountBusy,
+            followLabel = getString(if (allFollowed) R.string.calendar_unfollow else if (anyFollowed) R.string.calendar_complete_follow else R.string.calendar_follow),
+            canUnfollow = anyFollowed && !allFollowed,
+            statusMessage = result.issues.entries.joinToString(" · ") { (source, reason) ->
+                source.name + ": " + getString(when (reason) {
+                    "limit" -> R.string.calendar_incomplete
+                    "account" -> R.string.calendar_connected_required
+                    "metadata" -> R.string.calendar_metadata_failed
+                    else -> if (source == CalendarProvider.TRAKT && CalendarAccountStore.traktClientId.isBlank()) R.string.calendar_client_id_required else R.string.calendar_partial_failed
+                })
+            }
         ))
     }
 
@@ -287,20 +388,22 @@ class AiringCalendarActivity : BaseActivity(), AiringCalendarView.Listener {
         val runtime = entry.episodes.map { it.runtime() }.filter { it > 0 }.distinct()
             .ifEmpty { detail?.runtimeMinutes?.takeIf { it > 0 }?.let { listOf(it) } ?: emptyList() }
         val facts = buildList {
-            (detail?.rating?.ifBlank { entry.media.remarks } ?: entry.media.remarks).takeIf { it.isNotBlank() }?.let(::add)
+            (if (entry.provider != CalendarProvider.TMDB) entry.media.remarks else detail?.rating?.ifBlank { entry.media.remarks } ?: entry.media.remarks).takeIf { it.isNotBlank() }?.let(::add)
             episodeLabel(entry).takeIf { it.isNotBlank() }?.let(::add)
             if (runtime.isNotEmpty()) add(runtime.joinToString(" / ") { getString(R.string.calendar_runtime_minutes, it) })
             metadata?.networkNames()?.takeIf { it.isNotEmpty() }?.joinToString(" · ")?.let(::add)
             if (entry.scheduleKind == CalendarScheduleKind.EXACT) add(entry.date.toString())
         }
         return AiringCalendarPreview(
-            key = entry.stableKey, title = detail?.title?.ifBlank { entry.media.name } ?: entry.media.name,
+            key = entry.stableKey, title = entry.media.name.ifBlank { detail?.title.orEmpty() },
             backdrop = episodeStill(entry).ifBlank { detail?.backdrop.orEmpty() }
                 .ifBlank { actualBackdrop(entry) }.ifBlank { entry.media.pic },
             logo = logos[entry.media.id]?.firstOrNull() ?: entry.logo.takeUnless { it in failedLogos }.orEmpty(),
             subtitle = entry.episodeDetails.map { it.name() }.filter { it.isNotBlank() }.distinct().joinToString(" · "),
-            overview = entry.episodeDetails.firstOrNull { it.overview().isNotBlank() }?.overview()
-                ?: detail?.overview?.ifBlank { entry.media.content } ?: entry.media.content,
+            overview = entry.episodeDetails.firstOrNull { CalendarCatalogApi.chinese(it.overview()) }?.overview()
+                ?: entry.media.content.takeIf { CalendarCatalogApi.chinese(it) }
+                ?: entry.episodeDetails.firstOrNull { it.overview().isNotBlank() }?.overview()
+                ?: entry.media.content.ifBlank { detail?.overview.orEmpty() },
             metadata = facts,
             airingStatus = when {
                 entry.scheduleKind == CalendarScheduleKind.WEEKLY -> "weekly"
@@ -315,10 +418,22 @@ class AiringCalendarActivity : BaseActivity(), AiringCalendarView.Listener {
         cancelArtwork()
         previewKey = entry?.stableKey.orEmpty()
         preview = if (entry == null) AiringCalendarPreview() else previewFor(entry, metadataFor(entry))
-        if (entry == null) return
+        if (entry == null || result.loading) return
         enrichmentKey = entry.stableKey
         val ticket = artworkGeneration
         artworkTask = Runnable {
+            if (entry.provider == CalendarProvider.BANGUMI && entry.media.content.isBlank()) {
+                BangumiCalendarApi.detail(entry, artworkTag, object : TmdbLibraryApi.Listener<AiringCalendarEntry> {
+                    override fun onSuccess(value: AiringCalendarEntry) {
+                        if (!artworkCurrent(ticket, entry.stableKey)) return
+                        focusedDetails[entry.stableKey] = value
+                        result = result.copy(items = result.items.map { if (it.stableKey == entry.stableKey) value else it })
+                        preview = previewFor(value, null); render()
+                    }
+                    override fun onError(error: Exception) = Unit
+                })
+                return@Runnable
+            }
             repository.focus(entry) { focused ->
                 if (!artworkCurrent(ticket, entry.stableKey)) return@focus
                 focused.metadata?.let { value ->
@@ -326,7 +441,11 @@ class AiringCalendarActivity : BaseActivity(), AiringCalendarView.Listener {
                     originalLanguages[id] = value.originalLanguage()
                     if (!logos.containsKey(id)) logos[id] = value.logos().filter { it !in failedLogos }
                 }
-                preview = previewFor(focused.entry, focused.metadata)
+                focusedDetails[entry.stableKey] = focused.entry
+                result = result.copy(items = result.items.map { value -> if (value.stableKey == entry.stableKey)
+                    value.copy(episodes = focused.entry.episodes, episodeDetails = focused.entry.episodeDetails) else value })
+                val current = selectedEntries().firstOrNull { it.stableKey == previewKey }
+                preview = previewFor(focused.entry.copy(media = current?.media ?: entry.media), focused.metadata)
                 render()
                 requestLogoFallback()
             }
@@ -343,7 +462,7 @@ class AiringCalendarActivity : BaseActivity(), AiringCalendarView.Listener {
     }
 
     private fun requestLogoFallback() {
-        if (preview.logo.isNotEmpty() || activeFallback != null || repository.hasPendingRequests()) return
+        if (result.loading || preview.logo.isNotEmpty() || activeFallback != null || repository.hasPendingRequests()) return
         val entry = selectedEntries().firstOrNull { it.stableKey == previewKey } ?: return
         val key = DiscoverMediaKey.parse(entry.media.id) ?: return
         if (!logos.containsKey(key.toString()) || key.toString() in logoFallbacks) return
@@ -380,52 +499,55 @@ class AiringCalendarActivity : BaseActivity(), AiringCalendarView.Listener {
         enrichmentKey = ""
         if (::repository.isInitialized) repository.cancelFocus()
         TmdbLibraryApi.cancel(artworkTag)
+        CalendarHttpClient.cancel(artworkTag)
     }
 
     @Subscribe(threadMode = ThreadMode.MAIN)
     fun onCalendarRefresh(event: RefreshEvent) {
         if (event.type != RefreshEvent.Type.KEEP) return
         keepsDirty = true
-        if (resumed && mode == "following") load()
+        refreshKeeps()
+        if (resumed && mode == "following" && !accountBusy) load()
     }
 
     override fun onResume() {
         super.onResume()
         if (!::repository.isInitialized) return
         binding.calendarRoot.refreshTheme()
+        refreshKeeps()
         val now = LocalDate.now(AiringCalendarRepository.TIME_ZONE)
         if (now != today) {
             val browsingCurrentWeek = weekStart == AiringCalendarRepository.weekStart(today)
             if (browsingCurrentWeek && (selectedDate == today || now.dayOfWeek.value < today.dayOfWeek.value)) {
                 selectedDate = now
                 weekStart = AiringCalendarRepository.weekStart(now)
-                pendingPage = 1
                 reloadOnResume = true
             }
             today = now
         }
         resumed = true
-        if (remoteFollowing() && CalendarAccountStore.token(provider) != null &&
-            System.currentTimeMillis() - CalendarAccountStore.lastSync(provider) >= 5 * 60_000) load()
+        val staleAccount = mode == "following" && (selection.provider?.let(::listOf) ?: CalendarProvider.entries)
+            .filter { it != CalendarProvider.TMDB }.any {
+                CalendarAccountStore.token(it) != null && System.currentTimeMillis() - CalendarAccountStore.lastSync(it) >= 5 * 60_000
+            }
+        if (staleAccount) load()
         else if (keepsDirty && mode == "following") load()
-        else if (reloadOnResume) {
-            if (remoteFollowing()) accountLoader.load(provider, weekStart)
-            else if (mode == "public") repository.loadPublic(selectedDate, pendingPage)
-            else repository.loadPersonal(weekStart, Keep.getVodAndDiscover())
-        }
+        else if (reloadOnResume) load()
         reloadOnResume = false
         val current = selectedEntries().firstOrNull { it.stableKey == previewKey } ?: selectedEntries().firstOrNull()
         if (current != null && enrichmentKey != current.stableKey) setPreview(current)
-        requestIndicators()
         render()
     }
 
     override fun onPause() {
         resumed = false
-        reloadOnResume = result.loading || result.failed
-        indicatorsRequested = null
+        reloadOnResume = result.loading || result.failed || result.enriching
+        loadGeneration++; keepGeneration++; projection.cancel()
         if (::repository.isInitialized) repository.cancel()
-        if (::accountLoader.isInitialized) accountLoader.cancel()
+        if (::browser.isInitialized) browser.cancel()
+        if (::followCoordinator.isInitialized) followCoordinator.cancel()
+        writeResult = writeResult?.copy(busy = false)
+        accountBusy = false
         if (::accountDialogs.isInitialized) accountDialogs.cancel()
         cancelArtwork()
         super.onPause()
@@ -435,7 +557,7 @@ class AiringCalendarActivity : BaseActivity(), AiringCalendarView.Listener {
 
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putString("mode", mode)
-        outState.putString("provider", provider.id)
+        outState.putString("provider", selection.id)
         outState.putString("date", selectedDate.toString())
         outState.putString("focus", binding.calendarRoot.focusedKey())
         super.onSaveInstanceState(outState)
@@ -443,9 +565,11 @@ class AiringCalendarActivity : BaseActivity(), AiringCalendarView.Listener {
 
     override fun onDestroy() {
         if (::repository.isInitialized) repository.close()
-        if (::accountLoader.isInitialized) accountLoader.close()
+        if (::browser.isInitialized) browser.close()
+        if (::followCoordinator.isInitialized) followCoordinator.cancel()
         if (::accountDialogs.isInitialized) accountDialogs.close()
         if (::binding.isInitialized) cancelArtwork()
+        projection.cancel(); keepGeneration++; loadGeneration++; displayWorker.shutdownNow()
         super.onDestroy()
     }
 

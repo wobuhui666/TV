@@ -16,4 +16,8 @@
     <string name="library_detail_kept">Saved</string>
     <string name="library_detail_follow">Follow</string>
     <string name="library_detail_following">Following</string>
+    <string name="library_versions_loading">Loading versions…</string>
+    <string name="library_versions_empty">No playable files</string>
+    <string name="library_versions_error">Could not load versions</string>
+    <string name="library_versions_retry">Retry</string>
 </resources>

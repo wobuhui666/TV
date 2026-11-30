@@ -21,7 +21,12 @@ import java.util.concurrent.TimeUnit
 /** Shared metadata transport. Cache identities include authentication headers. */
 internal object CalendarHttpClient {
     private val client by lazy {
-        CalendarRequestClient({ request -> OkHttp.trustedClient().newCall(request) },
+        val publicClient = OkHttp.trustedClient().newBuilder().apply {
+            // Metadata must not inherit credentials remembered for playable sites on the same host.
+            interceptors().removeAll { it.javaClass.simpleName in setOf("AuthInterceptor", "RequestInterceptor") }
+            networkInterceptors().removeAll { it.javaClass.simpleName == "ResponseInterceptor" }
+        }.build()
+        CalendarRequestClient({ request -> publicClient.newCall(request) },
             { action -> App.post(Runnable { action() }) })
     }
 

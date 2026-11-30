@@ -28,6 +28,16 @@ data class LibraryDetailChoice @JvmOverloads constructor(
 data class LibraryDetailBadge(val label: String, val value: String)
 
 @Immutable
+data class LibraryDetailVersions(
+    val sourceKey: String,
+    val lines: List<LibraryDetailChoice>,
+    val files: List<LibraryDetailItem>,
+    val entryKey: String,
+    val loading: Boolean,
+    val status: String
+)
+
+@Immutable
 data class LibraryDetailState(
     val identity: String = "",
     val title: String = "",
@@ -62,7 +72,8 @@ data class LibraryDetailState(
     val mediaInformation: String = "",
     val productionLogos: List<String> = emptyList(),
     val showMoreAction: Boolean = true,
-    val followable: Boolean = false
+    val followable: Boolean = false,
+    val versions: LibraryDetailVersions? = null
 ) {
     /** Java fills a builder; submit() takes an immutable snapshot once per update. */
     class Builder {
@@ -100,6 +111,7 @@ data class LibraryDetailState(
         @JvmField var productionLogos: List<String> = emptyList()
         @JvmField var showMoreAction = true
         @JvmField var followable = false
+        @JvmField var versions: LibraryDetailVersions? = null
 
         fun build() = LibraryDetailState(identity, title, backdrop, logo, metadata, overview,
             seriesStatus, ratings.toList(), formats.toList(), playLabel, playHint,
@@ -107,6 +119,6 @@ data class LibraryDetailState(
             episodesLoading, episodes.toList(), ranges.toList(), resources.toList(),
             resourceStatus, resourcesLoading, resourceFilters.toList(), cast.toList(),
             genres.toList(), trailers.toList(), stills.toList(), similar.toList(),
-            mediaInformation, productionLogos.toList(), showMoreAction, followable)
+            mediaInformation, productionLogos.toList(), showMoreAction, followable, versions)
     }
 }

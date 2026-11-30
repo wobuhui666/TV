@@ -4,10 +4,12 @@
 
 | 日期 | 报告 | 主要范围与限制 |
 | --- | --- | --- |
+| 2026-11-29 | [日历三源聚合](reports/2026-11-29-calendar-aggregation/README.md) | Bangumi／TMDB 实网读取与筛选一致性；GHA 单测、构建及 API 24／34 界面验证结果见报告 |
+| 2026-11-29 | [媒体库横排版本卡片](reports/2026-11-29-library-inline-versions/README.md) | 横排小卡／完整文件名；GHA：TV／手机构建、1,734 项 JVM、111 项 API 34 回归通过；lint 无新增错误。11-30 X20 瓜子剧集和电影实播、返回焦点通过，蜡笔电影两个版本均要求夸克登录 |
 | 2026-11-29 | [R2 宣传片在线播放](reports/2026-11-29-promo-r2/README.md) | 公网自动播放、清晰度切换、移动尺寸、分段读取和完整文件哈希验证 |
 | 2026-11-29 | [未合并与本地改动整合发布](reports/2026-11-29-unified-release/README.md) | 5.8.7+20261129.081144 单次正式发布；1,725 项 JVM、28 项网页、145 项 Android 通过，四 APK 与 OTA 校验通过 |
 | 2026-11-29 | [FongMi 三项稳定性适配](reports/2026-11-29-fongmi-stability/README.md) | 网络排队超时、首页分类刷新和播放页重建；构建与设备覆盖以报告为准 |
-| 2026-11-29 | [Exo／MPV 控制栏真实音浪](reports/2026-11-29-mpv-spectrum/README.md) | 新增「设置 → 播放 → 播放音浪」开关，默认开启；完整 ARM64 构建、X20 遥控设置及双内核开关回归通过。先前 15 项 JUnit、输出 PCM／FFT 与渲染验证保留；覆盖边界见报告 |
+| 2026-11-29 | [Exo／MPV 控制栏真实音浪](reports/2026-11-29-mpv-spectrum/README.md) | 新增 85% 不透明度与深浅主题前景色适配；TV Kotlin 编译、X20 原生 14 帧及上游 Canvas 对照通过。此前开关、播放与音频验证保留，范围和限制见报告 |
 | 2026-11-29 | [X20 MPV 格式兼容与根因修复](reports/2026-11-29-mpv-format-compatibility/README.md) | Mali framebuffer 提交与 HLS 内容探测修复；52 项单测，两 ARM 各 43 项矩阵、20 次连续播放／跳播通过；保留旧缺陷及 ARM64 熄屏中断证据，X20 不替代 V55i |
 | 2026-11-28 | [Trakt / Bangumi 手机扫码连接](reports/2026-11-28-bangumi-phone/README.md) | GHA：28 项网页、40 项专项与 1,389 项完整应用单测、24 项 API 34 检查及 Preview 构建通过；含 Trakt 官网授权／手机 Client ID，真实账号未覆盖 |
 | 2026-11-28 | [MPV 海思偏色与卡顿](reports/2026-11-28-mpv-hisi-color/README.md) | NV21／裁剪修复、39 项回归及新版共存 APK 通过；X20 运动片段未复现持续欠载，4K 回退软解；两个 ARM 包配置入口通过；11-29 V55i 确认 720p 颜色正常，原 4K 未验收；退出超时与 HDR 实际 480p 分别追踪，HLS 误识别修正已由 GHA、44 单测与 X20 4 项设备回归通过，发布 `.6` 共存包 |

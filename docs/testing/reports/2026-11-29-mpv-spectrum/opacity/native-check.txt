@@ -1,0 +1,1 @@
+PASS: existing native rendering regression, 14 frames, dark/light, at alpha 217/255

@@ -3,11 +3,11 @@ package com.fongmi.android.tv.ui.custom
 import android.content.Context
 import android.animation.ValueAnimator
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Paint
 import android.os.Build
 import android.view.Choreographer
 import android.view.View
+import androidx.annotation.ColorInt
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
@@ -15,9 +15,9 @@ import androidx.lifecycle.findViewTreeLifecycleOwner
 import com.fongmi.android.tv.player.audio.AudioSpectrumSource
 import com.fongmi.android.tv.player.audio.AlwaveCapsules
 
-/** Upstream white capsules at display refresh rate; redraws only this small native View. */
+/** Upstream capsules tinted by the control theme; redraws only this small native View. */
 internal class PlaybackSpectrumView(context: Context) : View(context), Choreographer.FrameCallback {
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val samples = FloatArray(6)
     private val targets = DoubleArray(6)
     private val frameRect = DoubleArray(5)
@@ -35,7 +35,11 @@ internal class PlaybackSpectrumView(context: Context) : View(context), Choreogra
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
     }
 
-    fun bind(source: AudioSpectrumSource?, playing: Boolean) {
+    fun bind(source: AudioSpectrumSource?, playing: Boolean, @ColorInt color: Int) {
+        if (paint.color != color) {
+            paint.color = color
+            invalidate()
+        }
         if (this.source !== source) {
             this.source?.setSpectrumEnabled(false)
             this.source = source

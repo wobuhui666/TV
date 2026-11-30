@@ -19,9 +19,12 @@ data class AiringCalendarEntry @JvmOverloads constructor(
     val scheduleKind: CalendarScheduleKind = CalendarScheduleKind.EXACT,
     val logo: String = "",
     val remoteId: Long = 0,
-    val episodeLabel: String = ""
+    val episodeLabel: String = "",
+    val facts: CalendarFacts = CalendarFacts(),
+    val sourceIds: Map<CalendarProvider, Long> = emptyMap(),
+    val identity: String = ""
 ) {
-    val stableKey: String get() = (if (provider == CalendarProvider.TMDB) "" else "${provider.id}|") + "${media.id}|$date"
+    val stableKey: String get() = identity.ifBlank { (if (provider == CalendarProvider.TMDB) "" else "${provider.id}|") + "${media.id}|$date" }
 }
 
 data class AiringCalendarResult(
@@ -33,7 +36,9 @@ data class AiringCalendarResult(
     val hasKeeps: Boolean = false,
     val knownUpdateDates: Set<LocalDate> = emptySet(),
     /** The account service rejected the saved token; retrying cannot succeed until the user reconnects. */
-    val unauthorized: Boolean = false
+    val unauthorized: Boolean = false,
+    val issues: Map<CalendarProvider, String> = emptyMap(),
+    val enriching: Boolean = false
 )
 
 data class AiringCalendarFocusResult(
