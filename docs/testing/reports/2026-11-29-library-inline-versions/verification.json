@@ -145,8 +145,69 @@
     "quickJsBudgetJniSha256": "99b99cfcce81f0ec59daf010fea491bc88b225938dd121574f4103ce2a43b145"
   },
   "coverageLimits": [
-    "No physical TV or live-source playback validation for this change.",
+    "X20 playback sampled on two Guazi titles. Authenticated Quark playback and decoded format were not verified.",
     "Card labels only summarize text in the source filename; actual format is not probed.",
     "No new TMDB queries or filters."
-  ]
+  ],
+  "x20": {
+    "dateUtc": "2026-11-30",
+    "device": "X20",
+    "androidApi": 29,
+    "abi": "arm64-v8a",
+    "installedApkSha256": "44e1e21e14b23893bbede4f4e8a0b68836adc4e0f1816e2221ba064ec663cdc3",
+    "wexConfigSha256": "61cd2afded0c2d87d0e1635cdb4939cc502c25b64caa2064e82f5d457fa55972",
+    "cases": [
+      {
+        "source": "瓜子秒播",
+        "title": "庆余年第一季",
+        "selection": "episode-2",
+        "positionsMsWhilePlaying": [
+          142048,
+          146318,
+          156783
+        ],
+        "distinctPresentedFrames": 340,
+        "finalWindowAtEndOfSampling": "VideoActivity"
+      },
+      {
+        "source": "瓜子秒播",
+        "title": "流浪地球",
+        "selection": "HD1080P中字",
+        "positionsMsWhilePlaying": [
+          1444,
+          5568,
+          8631,
+          18853
+        ],
+        "distinctPresentedFrames": 352,
+        "finalWindowAtEndOfSampling": "VideoActivity"
+      },
+      {
+        "source": "蜡笔4K",
+        "title": "流浪地球",
+        "selection": "9.3GB 4K60 MP4",
+        "positionsMsWhilePlaying": [],
+        "distinctPresentedFrames": 0,
+        "finalWindowAtEndOfSampling": "LibraryDetailActivity",
+        "sourceResult": "Quark login/Cookie required; no playback URL returned."
+      },
+      {
+        "source": "蜡笔4K",
+        "title": "流浪地球",
+        "selection": "19.1GB 4K高码 MKV",
+        "positionsMsWhilePlaying": [],
+        "distinctPresentedFrames": 0,
+        "finalWindowAtEndOfSampling": "LibraryDetailActivity",
+        "sourceResult": "Quark login/Cookie required; no playback URL returned."
+      },
+      {
+        "source": "蜡笔4K",
+        "title": "庆余年第一季",
+        "selection": "S01.EP02",
+        "positionsMsWhilePlaying": [],
+        "distinctPresentedFrames": 0,
+        "finalWindowAtEndOfSampling": "LibraryDetailActivity"
+      }
+    ]
+  }
 }
