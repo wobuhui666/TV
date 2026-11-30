@@ -1,0 +1,131 @@
+{
+  "releaseTag": "build-46459160387-1",
+  "releaseUrl": "https://github.com/wobuhui666/TV/releases/tag/build-46459160387-1",
+  "sourceCommit": "9e1f4974bb76beff352394c7e8c862198f12cab1",
+  "draft": false,
+  "prerelease": false,
+  "latest": true,
+  "versionCode": 219218359,
+  "versionName": "5.8.7+20261130.161239",
+  "previousVersionCode": 219103104,
+  "certificateMatchesPreviousRelease": true,
+  "files": [
+    {
+      "file": "leanback-arm64_v8a.apk",
+      "packageName": "com.fongmi.android.tv",
+      "abi": "arm64-v8a",
+      "size": 106898306,
+      "sha256": "bc4eaac8e27c6e9e400ed46ce01d8797a9b05299f1a210afba736602e3789c2a",
+      "certificateSha256": "d02c97644246b64be6d3971c7a6604f95b06232d7c33a4333f9b00660a8f7d28",
+      "signatureV2": true,
+      "calendarVersionPickerAndSpectrumClassesPresent": true,
+      "nativeLibrariesMatchIntegratedSource": true,
+      "webAssetsAndSpectrumPresent": true,
+      "banners": {
+        "en": {
+          "resource": "res/aC.png",
+          "pixelsMatchSource": true,
+          "opaque": true
+        },
+        "zh-CN": {
+          "resource": "res/Ed.png",
+          "pixelsMatchSource": true,
+          "opaque": true
+        },
+        "zh-TW": {
+          "resource": "res/rz.png",
+          "pixelsMatchSource": true,
+          "opaque": true
+        }
+      }
+    },
+    {
+      "file": "leanback-armeabi_v7a.apk",
+      "packageName": "com.fongmi.android.tv",
+      "abi": "armeabi-v7a",
+      "size": 103215206,
+      "sha256": "11520a836bca0fea59e0acaf5d69cfc3572840dca85d1605fb16111cc8467a29",
+      "certificateSha256": "d02c97644246b64be6d3971c7a6604f95b06232d7c33a4333f9b00660a8f7d28",
+      "signatureV2": true,
+      "calendarVersionPickerAndSpectrumClassesPresent": true,
+      "nativeLibrariesMatchIntegratedSource": true,
+      "webAssetsAndSpectrumPresent": true,
+      "banners": {
+        "en": {
+          "resource": "res/aC.png",
+          "pixelsMatchSource": true,
+          "opaque": true
+        },
+        "zh-CN": {
+          "resource": "res/Ed.png",
+          "pixelsMatchSource": true,
+          "opaque": true
+        },
+        "zh-TW": {
+          "resource": "res/rz.png",
+          "pixelsMatchSource": true,
+          "opaque": true
+        }
+      }
+    },
+    {
+      "file": "leanback-arm64_v8a-coexist.apk",
+      "packageName": "com.wobuhui666.android.tv",
+      "abi": "arm64-v8a",
+      "size": 106898158,
+      "sha256": "43b98f0ad049d9a4dbde692d876b86966ac4853e302e3632e7f90847518641da",
+      "certificateSha256": "d02c97644246b64be6d3971c7a6604f95b06232d7c33a4333f9b00660a8f7d28",
+      "signatureV2": true,
+      "calendarVersionPickerAndSpectrumClassesPresent": true,
+      "nativeLibrariesMatchIntegratedSource": true,
+      "webAssetsAndSpectrumPresent": true,
+      "banners": {
+        "en": {
+          "resource": "res/aC.png",
+          "pixelsMatchSource": true,
+          "opaque": true
+        },
+        "zh-CN": {
+          "resource": "res/Ed.png",
+          "pixelsMatchSource": true,
+          "opaque": true
+        },
+        "zh-TW": {
+          "resource": "res/rz.png",
+          "pixelsMatchSource": true,
+          "opaque": true
+        }
+      }
+    },
+    {
+      "file": "leanback-armeabi_v7a-coexist.apk",
+      "packageName": "com.wobuhui666.android.tv",
+      "abi": "armeabi-v7a",
+      "size": 103215086,
+      "sha256": "963886ab3e37f23ab481736f320e4ac3f5fdd559dbccb3a9aa87278c4e15462a",
+      "certificateSha256": "d02c97644246b64be6d3971c7a6604f95b06232d7c33a4333f9b00660a8f7d28",
+      "signatureV2": true,
+      "calendarVersionPickerAndSpectrumClassesPresent": true,
+      "nativeLibrariesMatchIntegratedSource": true,
+      "webAssetsAndSpectrumPresent": true,
+      "banners": {
+        "en": {
+          "resource": "res/aC.png",
+          "pixelsMatchSource": true,
+          "opaque": true
+        },
+        "zh-CN": {
+          "resource": "res/Ed.png",
+          "pixelsMatchSource": true,
+          "opaque": true
+        },
+        "zh-TW": {
+          "resource": "res/rz.png",
+          "pixelsMatchSource": true,
+          "opaque": true
+        }
+      }
+    }
+  ],
+  "coverageLimits": "Downloaded APK structure, signatures, versions, OTA and banner resources verified; release APKs were not installed on a physical TV."
+}

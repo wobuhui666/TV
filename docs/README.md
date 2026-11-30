@@ -31,6 +31,7 @@
 
 | 主题 | 从这里开始 |
 | --- | --- |
+| 2026-11-30 整合发布 | [三源日历、媒体库选版、播放音浪与正式包验证](testing/reports/2026-11-30-calendar-library-spectrum-release/README.md) |
 | 2026-11-29 统一发布 | [未合并分支、本地改动与合并后验证](testing/reports/2026-11-29-unified-release/README.md) |
 | WEX 自建源迁移与 X20 实测 | [19 个源、Wex 入口与 CDN 迁移、自建 JAR 改后缀及 X20 验证](testing/reports/2026-11-28-wex-x20/README.md) |
 | TV 播放器倍速工具栏 | [GHA 构建、1,373 项单测、六种布局与主题组合及截图](testing/reports/2026-11-28-playback-speed/README.md) |
