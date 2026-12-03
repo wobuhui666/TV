@@ -815,7 +815,12 @@ public final class LibraryExperienceAndroidTest {
         focus(detail, state(detail).getVersions().getFiles().get(0).getKey());
         device.pressDPadUp();
         await("Up reaches selected line", () -> state(detail).getVersions().getLines().get(0).getKey().equals(focused(detail)));
-        device.pressDPadRight(); device.pressDPadCenter();
+        String secondLine = state(detail).getVersions().getLines().get(1).getKey();
+        device.pressDPadRight();
+        await("Right moves focus to the second line", () -> secondLine.equals(focused(detail)));
+        assertTrue("Moving focus keeps the first line selected", state(detail).getVersions().getLines().get(0).getSelected());
+        capturePage(detail, "library-inline-lines-focused");
+        device.pressDPadCenter();
         await("Second line selected", () -> state(detail).getVersions().getLines().get(1).getSelected());
         device.pressDPadDown();
         await("Down enters the new line", () -> state(detail).getVersions().getFiles().get(0).getKey().equals(focused(detail)));

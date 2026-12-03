@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -794,30 +795,32 @@ private fun VersionSection(versions: LibraryDetailVersions, registry: DetailFocu
     }
     val focusedFile = versions.files.firstOrNull { it.key == versionFileEntry(versions, registry) }
         ?: versions.files.firstOrNull()
+    val colors = MaterialTheme.colorScheme
     SectionColumn {
         if (versions.lines.isNotEmpty()) {
             LazyRow(state = lines, modifier = Modifier.fillMaxWidth().focusGroup(),
-                horizontalArrangement = Arrangement.spacedBy(20.dp), contentPadding = PaddingValues(8.dp)) {
+                horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(horizontal = 8.dp)) {
                 items(versions.lines, key = { it.key }) { line ->
                     val interactions = remember { MutableInteractionSource() }
                     val onClick = { onAction("versionLine", line.key) }
                     Button(onClick = onClick, interactionSource = interactions,
                         modifier = focus(line.key).height(40.dp).tvTouchInput(true, onClick, null, interactions)
                             .semantics { selected = line.selected },
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                        shape = ButtonDefaults.shape(RoundedCornerShape(6.dp)),
+                        contentPadding = PaddingValues(0.dp),
+                        shape = ButtonDefaults.shape(CircleShape),
                         scale = ButtonDefaults.scale(focusedScale = 1f),
-                        colors = ButtonDefaults.colors(containerColor = Color.Transparent,
-                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            focusedContainerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = .08f),
-                            focusedContentColor = MaterialTheme.colorScheme.onSurface),
-                        border = ButtonDefaults.border(focusedBorder = Border(BorderStroke(1.dp,
-                            MaterialTheme.colorScheme.onSurface.copy(alpha = .8f)), shape = RoundedCornerShape(6.dp)))) {
-                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Text(line.label, style = MaterialTheme.typography.labelLarge,
-                                color = if (line.selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
-                            Box(Modifier.width(24.dp).height(2.dp).background(
-                                if (line.selected) MaterialTheme.colorScheme.onSurface else Color.Transparent))
+                        colors = ButtonDefaults.colors(
+                            containerColor = if (line.selected) colors.onSurface.copy(alpha = .18f) else Color.Transparent,
+                            contentColor = if (line.selected) colors.onSurface else colors.onSurfaceVariant,
+                            focusedContainerColor = colors.inverseSurface,
+                            focusedContentColor = colors.inverseOnSurface
+                        )
+                    ) {
+                        Box(
+                            Modifier.fillMaxHeight().widthIn(min = 64.dp, max = 192.dp).padding(horizontal = 14.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(line.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
