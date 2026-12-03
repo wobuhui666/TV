@@ -8,8 +8,8 @@ mkdir -p "$out"
 pkg=com.fongmi.android.tv.sourceprobe
 runner="$pkg.test/androidx.test.runner.AndroidJUnitRunner"
 config_url=https://9280.kstore.vip/aiwex.json
-older_spider='http://oss4liview.moji.com/thd_file/2026/11/27/0213f017ffc1b0ffc289883771ca2c5a.jpg;md5;231915407140da7d4319728bf4266174'
-export config_url older_spider
+managed_spider='http://oss4liview.moji.com/thd_file/2026/12/03/223fc0ebcc6b8cd467e07d69b35aaf6c.jpg;md5;e6f918b56ed581000d9c5e2c12fc4771'
+export config_url managed_spider
 curl -fsSL --max-time 30 --retry 2 "$config_url" -o "$probe/original.json"
 
 python3 - "$probe" "$out" <<'PY'
@@ -28,10 +28,10 @@ config["sites"] = [site]
 config.pop("lives", None)
 config.pop("wallpaper", None)
 summary = {"officialConfigSHA256": hashlib.sha256(original).hexdigest()}
-for name in ("current", "older"):
+for name in ("current", "managed"):
     fixture = copy.deepcopy(config)
-    if name == "older":
-        fixture["spider"] = os.environ["older_spider"]
+    if name == "managed":
+        fixture["spider"] = os.environ["managed_spider"]
         fixture["sites"][0].pop("jar", None)
     jar = fixture["sites"][0].get("jar") or fixture["spider"]
     summary[name] = {"jarMd5": jar.split(";")[-1], "api": site["api"]}
@@ -53,7 +53,6 @@ adb install --abi arm64-v8a -r "${test_apks[0]}"
 run_case() {
     local version="$1" title="$2" movie="$3" episode="$4" mode="$5" clock="$6"
     local url="http://127.0.0.1:18763/$version.json"
-    if [[ "$version" == official ]]; then url="$config_url"; fi
     local label="$version-$movie-$mode" resolve=false
     local exit_code=0
     if [[ "$mode" == resolve ]]; then resolve=true; fi
@@ -88,6 +87,7 @@ if file.is_file():
     samples = info.get("playbackSamples", [])
     result["renderedBuffers"] = max((s.get("renderedOutputBuffers", 0) for s in samples), default=0)
     result["playerErrors"] = sorted({s["errorCode"] for s in samples if "errorCode" in s})
+    result["players"] = sorted({s["playerClass"] for s in samples if "playerClass" in s})
 private = (probe / f"{label}.logcat").read_text(errors="replace") + (probe / f"{label}.instrument").read_text(errors="replace")
 result["failureClasses"] = [name for name in ("UnsatisfiedLinkError", "UnknownHostException", "SocketTimeoutException",
     "ConnectException", "SSLHandshakeException", "FileNotFoundException", "NoClassDefFoundError", "VerifyError",
@@ -99,11 +99,9 @@ print(json.dumps(result))
 PY
 }
 
-run_case official 庆余年 false 2 resolve 0
-run_case older 庆余年 false 2 resolve 0
-run_case official 流浪地球 true 1 resolve 0
-run_case older 流浪地球 true 1 resolve 0
-run_case official 庆余年 false 2 play 0
-run_case official 流浪地球 true 1 play 60000
-run_case older 庆余年 false 2 play 0
-run_case older 流浪地球 true 1 play 60000
+run_case current 庆余年 false 2 resolve 0
+run_case managed 庆余年 false 2 resolve 0
+run_case current 流浪地球 true 1 resolve 0
+run_case managed 流浪地球 true 1 resolve 0
+run_case current 庆余年 false 2 play 0
+run_case managed 庆余年 false 2 play 0

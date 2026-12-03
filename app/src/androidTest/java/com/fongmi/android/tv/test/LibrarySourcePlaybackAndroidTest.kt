@@ -57,7 +57,7 @@ class LibrarySourcePlaybackAndroidTest {
         assertEquals("Only the separate validation app", "com.fongmi.android.tv.sourceprobe", context.packageName)
         assumeTrue("Explicit opt-in for real decoded playback", arguments.getString("source_playback") == "true")
         val configUrl = arguments.getString("source_config_url")
-        assertTrue(configUrl in setOf(CONFIG_URL, "http://127.0.0.1:18763/current.json", "http://127.0.0.1:18763/older.json"))
+        assertTrue(configUrl in setOf(CONFIG_URL, "http://127.0.0.1:18763/current.json", "http://127.0.0.1:18763/managed.json"))
         val title = arguments.getString("source_title", "庆余年")!!
         val movie = arguments.getString("source_movie", "false").toBoolean()
         val episode = arguments.getString("source_episode", "1")!!.toInt()
