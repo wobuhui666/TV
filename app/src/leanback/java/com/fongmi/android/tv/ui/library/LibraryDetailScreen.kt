@@ -543,7 +543,7 @@ private fun PrimaryPlayButton(state: LibraryDetailState, modifier: Modifier, onC
         interactionSource = interactions,
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
     ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
             Icon(painterResource(if (state.selecting) R.drawable.msr_pause else R.drawable.msr_play_arrow), null, Modifier.size(24.dp))
             Spacer(Modifier.width(10.dp))
             Column(horizontalAlignment = Alignment.CenterHorizontally) {

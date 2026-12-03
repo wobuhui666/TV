@@ -311,6 +311,14 @@ public final class LibraryExperienceAndroidTest {
         assertEquals(0, plays.get());
         awaitArtwork(detail);
         capturePage(detail, "library-movie-reference");
+        Bitmap screenshot = instrumentation.getUiAutomation().takeScreenshot();
+        assertNotNull("Rendered hero actions", screenshot);
+        try {
+            assertCenteredHeroContent(screenshot, "play");
+            assertCenteredHeroContent(screenshot, "source");
+            assertCenteredHeroContent(screenshot, "keep");
+            assertCenteredHeroContent(screenshot, "more");
+        } finally { screenshot.recycle(); }
         captureLowerSections(detail, "library-movie-sections");
         focus(detail, "play");
         instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
@@ -1687,6 +1695,27 @@ public final class LibraryExperienceAndroidTest {
         await("Supplemental catalogue data loaded", () -> field(detail, "extras") != null);
     }
     private int brightness(int color) { return (Color.red(color) + Color.green(color) + Color.blue(color)) / 3; }
+    private void assertCenteredHeroContent(Bitmap screenshot, String key) {
+        Rect button = detailNode(key).getVisibleBounds();
+        Rect interior = new Rect(button);
+        // Stay inside the pill or circle to sample its glyphs without the artwork and focus border.
+        interior.inset(button.width() / 4, button.height() / 6);
+        int top = interior.bottom, bottom = interior.top - 1;
+        for (int y = interior.top; y < interior.bottom; y++) {
+            for (int x = interior.left; x < interior.right; x++) {
+                int pixel = brightness(screenshot.getPixel(x, y));
+                if ("play".equals(key) ? pixel < 96 : pixel > 180) {
+                    top = Math.min(top, y);
+                    bottom = y;
+                    break;
+                }
+            }
+        }
+        assertTrue("Visible glyphs for " + key, bottom >= top);
+        assertEquals(key + " glyphs are vertically centered", button.exactCenterY(),
+                (top + bottom + 1) / 2f, Math.max(2f, button.height() * .04f));
+    }
+
     private String accessibilityState(String key) {
         AccessibilityNodeInfo root = instrumentation.getUiAutomation().getRootInActiveWindow();
         if (root == null) return "";
