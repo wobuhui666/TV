@@ -4,6 +4,7 @@
 
 | 日期 | 报告 | 主要范围与限制 |
 | --- | --- | --- |
+| 2026-12-03 | [媒体库线路标签](reports/2026-12-03-library-version-line-tabs/README.md) | API 34 模拟器核对标签居中及遥控切线路，重跑 111 项 Android 回归通过 |
 | 2026-12-03 | [媒体库播放按钮居中](reports/2026-12-03-library-play-button-centering/README.md) | API 34 测量播放图标与文字的垂直偏移，111 项 Android 回归和 1,464 项单测通过 |
 | 2026-11-30 | [日历、媒体库与播放音浪整合发布](reports/2026-11-30-calendar-library-spectrum-release/README.md) | 合并后 Android 与 JVM 回归、TMDB 实网筛选、四 APK 与 OTA 验证 |
 | 2026-11-29 | [日历三源聚合](reports/2026-11-29-calendar-aggregation/README.md) | Bangumi／TMDB 实网读取与筛选一致性；GHA 单测、构建及 API 24／34 界面验证结果见报告 |

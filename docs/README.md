@@ -31,6 +31,7 @@
 
 | 主题 | 从这里开始 |
 | --- | --- |
+| 媒体库线路标签 | [选中与焦点截图、遥控器验证](testing/reports/2026-12-03-library-version-line-tabs/README.md) |
 | 媒体库播放按钮居中 | [前后截图与 Android 验证](testing/reports/2026-12-03-library-play-button-centering/README.md) |
 | 2026-11-30 整合发布 | [三源日历、媒体库选版、播放音浪与正式包验证](testing/reports/2026-11-30-calendar-library-spectrum-release/README.md) |
 | 2026-11-29 统一发布 | [未合并分支、本地改动与合并后验证](testing/reports/2026-11-29-unified-release/README.md) |
