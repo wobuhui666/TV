@@ -8,7 +8,7 @@ mkdir -p "$out"
 pkg=com.fongmi.android.tv.sourceprobe
 runner="$pkg.test/androidx.test.runner.AndroidJUnitRunner"
 config_url=https://9280.kstore.vip/aiwex.json
-older_spider=OLDER_SPIDER_URL
+older_spider='http://oss4liview.moji.com/thd_file/2026/11/27/0213f017ffc1b0ffc289883771ca2c5a.jpg;md5;231915407140da7d4319728bf4266174'
 export config_url older_spider
 curl -fsSL --max-time 30 --retry 2 "$config_url" -o "$probe/original.json"
 
