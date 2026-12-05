@@ -33,7 +33,6 @@ import com.fongmi.android.tv.source.MediaIdentity;
 import com.fongmi.android.tv.source.MediaMatcher;
 import com.fongmi.android.tv.ui.adapter.LibrarySearchAdapter;
 import com.fongmi.android.tv.ui.base.BaseActivity;
-import com.fongmi.android.tv.ui.custom.JetStreamDialogDecor;
 import com.fongmi.android.tv.ui.custom.LibraryPalette;
 import com.fongmi.android.tv.ui.custom.LibraryViews;
 import com.fongmi.android.tv.utils.Notify;
@@ -157,9 +156,8 @@ public final class LibrarySearchActivity extends BaseActivity {
         binding.relevance.setOnClickListener(view -> {
             cancelRequestedFocus();
             int mode = BrowseExperienceSettings.getSearchFilterMode();
-            JetStreamDialogDecor.setSingleChoiceItems(
-                    new MaterialAlertDialogBuilder(this).setTitle(R.string.search_relevance_title),
-                    getResources().getStringArray(R.array.search_relevance_modes), mode, (dialog, selected) -> {
+            new MaterialAlertDialogBuilder(this).setTitle(R.string.search_relevance_title)
+                    .setSingleChoiceItems(R.array.search_relevance_modes, mode, (dialog, selected) -> {
                         dialog.dismiss();
                         if (selected == mode) return;
                         BrowseExperienceSettings.putSearchFilterMode(selected);
@@ -188,8 +186,8 @@ public final class LibrarySearchActivity extends BaseActivity {
         }
         cancelRequestedFocus();
         String[] labels = sites.stream().map(LibrarySearchAdapter.Row::getHeading).toArray(String[]::new);
-        JetStreamDialogDecor.setSingleChoiceItems(
-                new MaterialAlertDialogBuilder(this).setTitle(R.string.library_search_sources), labels, -1, (dialog, selected) -> {
+        new MaterialAlertDialogBuilder(this).setTitle(R.string.library_search_sources)
+                .setSingleChoiceItems(labels, -1, (dialog, selected) -> {
                     dialog.dismiss();
                     String key = sites.get(selected).getKey();
                     binding.results.post(() -> focusResult(adapter.positionOf(key)));
