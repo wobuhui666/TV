@@ -42,6 +42,8 @@ import androidx.media3.exoplayer.trackselection.ExoTrackSelection;
 import androidx.media3.exoplayer.trackselection.MappingTrackSelector.MappedTrackInfo;
 import androidx.media3.exoplayer.trackselection.TrackSelector;
 import androidx.media3.exoplayer.util.EventLogger;
+import androidx.media3.exoplayer.video.MediaCodecVideoRenderer;
+import androidx.media3.exoplayer.video.VideoRendererEventListener;
 
 import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.BuildConfig;
@@ -146,6 +148,20 @@ public class ExoUtil {
 
     private static RenderersFactory buildRenderersFactory(int renderMode, boolean audioPrefer, boolean videoPrefer, boolean softwareAudio, boolean softwareVideo, ExoAudioSpectrum spectrum) {
         DefaultRenderersFactory factory = new DefaultRenderersFactory(App.get()) {
+            @Override
+            protected void buildVideoRenderers(Context context, int extensionRendererMode, MediaCodecSelector mediaCodecSelector, boolean enableDecoderFallback, Handler eventHandler, VideoRendererEventListener eventListener, long allowedVideoJoiningTimeMs, ArrayList<Renderer> out) {
+                int first = out.size();
+                super.buildVideoRenderers(context, extensionRendererMode, mediaCodecSelector, enableDecoderFallback,
+                        eventHandler, eventListener, allowedVideoJoiningTimeMs, out);
+                if (softwareVideo || videoPrefer || PlayerSetting.isTunnelingEnabled() || !RockchipVideoCompatibility.isAffectedDevice()) return;
+                for (int index = first; index < out.size(); index++) {
+                    if (out.get(index) instanceof MediaCodecVideoRenderer renderer) {
+                        out.set(index, RockchipVideoCompatibility.wrap(renderer, mediaCodecSelector));
+                        return;
+                    }
+                }
+            }
+
             @Override
             protected AudioSink buildAudioSink(@NonNull Context context, boolean enableFloatOutput, boolean enableAudioOutputPlaybackParams) {
                 return ExoUtil.buildAudioSink(context, enableFloatOutput, enableAudioOutputPlaybackParams, softwareAudio, spectrum);
