@@ -131,6 +131,7 @@
     <string name="playback_command_speed">播放速度</string>
     <string name="playback_command_scale">画面比例</string>
     <string name="playback_command_player">播放器</string>
+    <string name="playback_external_player">外部播放器</string>
     <string name="playback_command_decode">解码方式</string>
     <string name="playback_command_opening">跳过片头</string>
     <string name="playback_command_ending">跳过片尾</string>

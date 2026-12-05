@@ -67,7 +67,6 @@ import com.fongmi.android.tv.ui.dialog.HistoryDialog;
 import com.fongmi.android.tv.ui.dialog.LiveDialog;
 import com.fongmi.android.tv.ui.dialog.LiveLineDialog;
 import com.fongmi.android.tv.ui.dialog.PassDialog;
-import com.fongmi.android.tv.ui.dialog.PlayerEngineDialog;
 import com.fongmi.android.tv.ui.dialog.SubtitleDialog;
 import com.fongmi.android.tv.ui.dialog.TrackDialog;
 import com.fongmi.android.tv.playback.PlaybackAction;
@@ -257,7 +256,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
         setScale(LiveSetting.getScale());
         setSeekNextFocusDown(R.id.jetstream);
         setActionFocusBoundary(mBinding.control.action.getRoot());
-        PlayerEngineDialog.setText(mBinding.control.action.player);
+        mBinding.control.action.player.setText(PlaybackAction.getEngineText(null));
         mBinding.control.action.invert.setSelected(LiveSetting.isInvert());
         mBinding.control.action.across.setSelected(LiveSetting.isAcross());
         mBinding.control.action.change.setSelected(LiveSetting.isChange());
@@ -560,8 +559,13 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     }
 
     private void onChoose() {
-        PlayerEngineDialog.show(this, mBinding.control.action.player, player(), mBinding.widget.title.getText());
-        hideControl(false);
+        mBinding.control.jetstream.showPlayerEngineMenu(getPlaybackEngine(), isDebugViewVisible(),
+                engine -> {
+                    selectPlaybackEngine(engine, mBinding.control.action.player);
+                    syncJetStreamControl();
+                },
+                () -> chooseOtherPlayer(mBinding.widget.title.getText()),
+                this::toggleDebugView);
     }
 
     private void onDecode() {
@@ -663,7 +667,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     protected void onPlayingChanged(boolean isPlaying) {
         if (!isPlaying) cancelPendingSeek();
         if (isPlaying || isPaused()) updatePlayControl(isPlaying);
-        if (isPlaying && isJetStreamControlVisible()) hideControl();
+        if (isPlaying && isJetStreamControlVisible() && !mBinding.control.jetstream.isSettingsDrawerOpen()) hideControl();
         if (isPlaying && mSpecs != null) {
             if (mSpecs.isPending()) hideInfo();
             mSpecs.onMetadataChanged();
@@ -833,6 +837,10 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     }
 
     private void setR1Callback() {
+        if (mBinding.control.jetstream.isPlayerEngineMenuOpen()) {
+            App.removeCallbacks(mR1);
+            return;
+        }
         App.post(mR1, Constant.INTERVAL_HIDE);
     }
 
@@ -1256,6 +1264,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
         setJetStreamCommand("speed", mBinding.control.action.speed, true);
         setJetStreamCommand("scale", mBinding.control.action.scale, true);
         setJetStreamCommand("player", mBinding.control.action.player, true);
+        mBinding.control.jetstream.updatePlayerEngine(getPlaybackEngine());
         setJetStreamCommand("decode", mBinding.control.action.decode, isVisible(mBinding.control.action.decode));
         setJetStreamCommand("invert", mBinding.control.action.invert, true);
         setJetStreamCommand("across", mBinding.control.action.across, true);
@@ -1464,6 +1473,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
 
     @Override
     protected void onBackInvoked() {
+        if (mBinding.control.jetstream.dismissPlayerEngineMenu()) return;
         if (isJetStreamControlVisible()) {
             hideControl();
         } else if (isJetStreamInfoVisible()) {

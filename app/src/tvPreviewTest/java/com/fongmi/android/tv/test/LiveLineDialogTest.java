@@ -168,6 +168,8 @@ public final class LiveLineDialogTest {
             assertEquals("The exact next choice is focused before confirming", 41, focusedPosition());
             assertTrue("The playing line remains highlighted until confirmation", row(40).isActivated());
             assertFalse("The focused choice is not the playing line yet", row(41).isActivated());
+            assertTrue("The playing line keeps its selection marker away from focus", row(40).isSelected());
+            assertFalse("Moving focus alone does not select another line", row(41).isSelected());
         });
         assertEquals(0, selections.get());
         assertPlayingLineUnchanged(40);

@@ -2,6 +2,7 @@ package com.fongmi.android.tv.ui.custom
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.DialogInterface
 import android.graphics.Color
 import android.graphics.PorterDuff
 import android.graphics.Typeface
@@ -12,6 +13,7 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ArrayAdapter
 import android.widget.RelativeLayout
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
@@ -28,6 +30,7 @@ import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.checkbox.MaterialCheckBox
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.progressindicator.CircularProgressIndicator
 import com.google.android.material.slider.Slider
@@ -39,6 +42,24 @@ import com.google.android.material.textview.MaterialTextView
  * 主题的 colorPrimary 是静态资源，无法随调色板运行时变化，弹出后手动补色。
  */
 object JetStreamDialogDecor {
+
+    @JvmStatic
+    fun setSingleChoiceItems(
+        builder: MaterialAlertDialogBuilder,
+        labels: Array<String>,
+        selected: Int,
+        listener: DialogInterface.OnClickListener
+    ): MaterialAlertDialogBuilder {
+        val adapter = object : ArrayAdapter<String>(builder.context, 0, labels) {
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                val row = convertView as? TvChoiceButton ?: TvChoiceButton(context, listItem = true)
+                row.text = getItem(position)
+                row.isChecked = position == selected
+                return row
+            }
+        }
+        return builder.setSingleChoiceItems(adapter, selected, listener)
+    }
 
     @JvmStatic
     fun tintButtons(dialog: AlertDialog) {

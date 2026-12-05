@@ -76,7 +76,6 @@ import com.fongmi.android.tv.ui.dialog.ContentDialog;
 import com.fongmi.android.tv.ui.dialog.DanmakuDialog;
 import com.fongmi.android.tv.ui.dialog.EditionDialog;
 import com.fongmi.android.tv.ui.dialog.ParseDialog;
-import com.fongmi.android.tv.ui.dialog.PlayerEngineDialog;
 import com.fongmi.android.tv.ui.dialog.SubtitleDialog;
 import com.fongmi.android.tv.ui.dialog.TrackDialog;
 import com.fongmi.android.tv.ui.dialog.VodSelectionDialog;
@@ -657,7 +656,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     private void setVideoView() {
         setSeekNextFocusDown(R.id.jetstream);
         setActionFocusBoundary(mBinding.control.action.getRoot());
-        PlayerEngineDialog.setText(mBinding.control.action.player);
+        mBinding.control.action.player.setText(PlaybackAction.getEngineText(null));
         mBinding.control.action.danmaku.setVisibility(DanmakuSetting.isLoad() ? View.VISIBLE : View.GONE);
         setJetStreamControl();
         applyWindowVideoStyle();
@@ -1431,8 +1430,13 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     private void onChoose() {
-        PlayerEngineDialog.show(this, mBinding.control.action.player, player(), mBinding.widget.title.getText());
-        hideControl(false);
+        mBinding.control.jetstream.showPlayerEngineMenu(getPlaybackEngine(), isDebugViewVisible(),
+                engine -> {
+                    selectPlaybackEngine(engine, mBinding.control.action.player);
+                    syncJetStreamControl();
+                },
+                () -> chooseOtherPlayer(mBinding.widget.title.getText()),
+                this::toggleDebugView);
     }
 
     private void onDecode() {
@@ -1657,7 +1661,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     private void onJetStreamCommand(String key) {
         switch (key) {
-            case "episodes", "line", "quality", "parse", "subtitle", "text", "audio", "video", "danmaku", "player", "edition", "chapter", "syncplay" -> playbackPanelCommand = key;
+            case "episodes", "line", "quality", "parse", "subtitle", "text", "audio", "video", "danmaku", "edition", "chapter", "syncplay" -> playbackPanelCommand = key;
         }
         switch (key) {
             case "episodes" -> showEpisodeSelection();
@@ -1823,6 +1827,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         setJetStreamCommand("speed", mBinding.control.action.speed, true);
         setJetStreamCommand("scale", mBinding.control.action.scale, true);
         setJetStreamCommand("player", mBinding.control.action.player, true);
+        mBinding.control.jetstream.updatePlayerEngine(getPlaybackEngine());
         setJetStreamCommand("decode", mBinding.control.action.decode, isVisible(mBinding.control.action.decode));
         setJetStreamCommand("opening", mBinding.control.action.opening, true);
         setJetStreamCommand("ending", mBinding.control.action.ending, true);
@@ -2225,7 +2230,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         if (!isPlaying) cancelPendingSeek();
         if (isPlaying) {
             hideCenter();
-            if (isJetStreamControlVisible()) hideControl();
+            if (isJetStreamControlVisible() && !mBinding.control.jetstream.isSettingsDrawerOpen()) hideControl();
             if (mSpecs != null) mSpecs.onMetadataChanged();
         } else if (isPaused() && !(mSpecs != null && mSpecs.isPending()
                 && isPlaybackReady() && player().getPlayer().getPlayWhenReady())) {
@@ -2486,6 +2491,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     @Override
     protected void onBackInvoked() {
+        if (mBinding.control.jetstream.dismissPlayerEngineMenu()) return;
         if (isJetStreamControlVisible()) {
             hideControl();
         } else if (isJetStreamCenterVisible()) {

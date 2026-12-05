@@ -9,6 +9,7 @@ import com.fongmi.android.tv.source.SearchRelevance;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Predicate;
 
 /** Removes site-side fuzzy matches that do not contain the requested title. */
 public final class SearchResultFilter {
@@ -18,27 +19,25 @@ public final class SearchResultFilter {
 
     @NonNull
     public static Result apply(@NonNull Result result, String keyword) {
-        if (keyword == null || keyword.trim().isEmpty() || result.getList().isEmpty()) return result;
-
-        List<Vod> filtered = new ArrayList<>();
-        for (Vod item : result.getList()) {
-            if (item != null && MediaMatcher.queryMatches(keyword, item)) filtered.add(item);
-        }
-        result.setList(filtered);
-        return result;
+        return apply(result, keyword, 0);
     }
 
     /** Mode zero deliberately retains the previously shipped matching behavior. */
     @NonNull
     public static Result apply(@NonNull Result result, String keyword, int mode) {
-        if (mode != 1 && mode != 2) return apply(result, keyword);
         if (keyword == null || keyword.trim().isEmpty() || result.getList().isEmpty()) return result;
-        SearchRelevance.Query query = SearchRelevance.Query.of(keyword);
+        Predicate<Vod> matches = matcher(keyword, mode);
         List<Vod> filtered = new ArrayList<>();
         for (Vod item : result.getList()) {
-            if (SearchRelevance.evaluate(item, query).matchesMode(mode)) filtered.add(item);
+            if (matches.test(item)) filtered.add(item);
         }
         result.setList(filtered);
         return result;
+    }
+
+    public static Predicate<Vod> matcher(String keyword, int mode) {
+        if (mode != 1 && mode != 2) return item -> MediaMatcher.queryMatches(keyword, item);
+        SearchRelevance.Query query = SearchRelevance.Query.of(keyword);
+        return item -> SearchRelevance.evaluate(item, query).matchesMode(mode);
     }
 }

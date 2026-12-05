@@ -8,6 +8,8 @@ import android.view.KeyEvent;
 import android.view.View;
 import android.widget.TextView;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.GridLayoutManager;
@@ -19,24 +21,30 @@ import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.api.TmdbLibraryApi;
 import com.fongmi.android.tv.api.config.VodConfig;
 import com.fongmi.android.tv.bean.Result;
+import com.fongmi.android.tv.bean.Site;
 import com.fongmi.android.tv.bean.Vod;
 import com.fongmi.android.tv.databinding.ActivityLibrarySearchBinding;
 import com.fongmi.android.tv.model.DiscoverSourceSearch;
 import com.fongmi.android.tv.model.SiteViewModel;
+import com.fongmi.android.tv.setting.BrowseExperienceSettings;
 import com.fongmi.android.tv.setting.PosterSourcePrioritySetting;
 import com.fongmi.android.tv.source.LibrarySearchIndex;
 import com.fongmi.android.tv.source.MediaIdentity;
 import com.fongmi.android.tv.source.MediaMatcher;
 import com.fongmi.android.tv.ui.adapter.LibrarySearchAdapter;
 import com.fongmi.android.tv.ui.base.BaseActivity;
+import com.fongmi.android.tv.ui.custom.JetStreamDialogDecor;
 import com.fongmi.android.tv.ui.custom.LibraryPalette;
 import com.fongmi.android.tv.ui.custom.LibraryViews;
 import com.fongmi.android.tv.utils.Notify;
+import com.fongmi.android.tv.utils.SearchResultFilter;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.Predicate;
 
 /** TMDB owns the work list; matching runs off the UI thread and artwork is recycled. */
 public final class LibrarySearchActivity extends BaseActivity {
@@ -52,13 +60,25 @@ public final class LibrarySearchActivity extends BaseActivity {
     private LibrarySearchAdapter adapter;
     private SiteViewModel siteViewModel;
     private GridLayoutManager grid;
+    private List<String> siteOrder = List.of();
+    private Predicate<Vod> supplementFilter;
     private String keyword, type = "";
     private long person;
     private int page, totalPages = 1, generation, focusRequest;
     private boolean tmdbLoading, sourceLoading, tmdbError, sourceError, matching, matchScheduled, renderPending, initialFocus;
+    private final ActivityResultLauncher<Intent> queryEditor = registerForActivityResult(
+            new ActivityResultContracts.StartActivityForResult(), result -> {
+                if (result.getResultCode() != RESULT_OK || result.getData() == null || isInactive()) return;
+                String query = result.getData().getStringExtra(SearchActivity.EXTRA_KEYWORD);
+                if (query == null || query.isBlank() || query.equals(keyword)) return;
+                keyword = query;
+                type = "";
+                updateQuery();
+                reset(true);
+            });
 
     public static void start(Activity activity, String query) {
-        activity.startActivity(new Intent(activity, LibrarySearchActivity.class).putExtra("keyword", query));
+        activity.startActivity(new Intent(activity, LibrarySearchActivity.class).putExtra(SearchActivity.EXTRA_KEYWORD, query));
     }
     public static void credits(Activity activity, long id, String name) {
         activity.startActivity(new Intent(activity, LibrarySearchActivity.class).putExtra("person", id).putExtra("name", name));
@@ -74,9 +94,14 @@ public final class LibrarySearchActivity extends BaseActivity {
             binding.getRoot().setBackgroundColor(LibraryPalette.surface());
             binding.title.setTextColor(LibraryPalette.primary());
             binding.status.setTextColor(LibraryPalette.secondary());
+            binding.emptyMessage.setTextColor(LibraryPalette.secondary());
         });
-        for (TextView text : new TextView[]{binding.title, binding.status, binding.filter, binding.filterMovies, binding.filterSeries, binding.sources, binding.more}) LibraryViews.applyTypeface(text);
-        for (TextView control : new TextView[]{binding.filter, binding.filterMovies, binding.filterSeries, binding.sources, binding.more}) {
+        LibraryViews.applyTypeface(binding.title);
+        LibraryViews.applyTypeface(binding.status);
+        LibraryViews.applyTypeface(binding.emptyMessage);
+        for (TextView control : new TextView[]{binding.editQuery, binding.filter, binding.filterMovies, binding.filterSeries,
+                binding.relevance, binding.sources, binding.more, binding.retrySearch}) {
+            LibraryViews.applyTypeface(control);
             LibraryViews.chip(control);
             LibraryViews.bindFocusMotion(control);
         }
@@ -102,26 +127,85 @@ public final class LibrarySearchActivity extends BaseActivity {
                 if (position >= 0 && !adapter.fullSpan(position) && grid.getSpanSizeLookup().getSpanIndex(position, columns()) < columns() - 1) out.right = LibraryViews.dp(16);
             }
         });
-        keyword = getIntent().getStringExtra("keyword");
-        if (keyword == null) keyword = "";
+        String requested = saved == null ? getIntent().getStringExtra(SearchActivity.EXTRA_KEYWORD) : saved.getString(SearchActivity.EXTRA_KEYWORD);
+        keyword = requested == null ? "" : requested.trim();
         person = getIntent().getLongExtra("person", 0);
         if (saved != null) type = saved.getString("type", "");
-        binding.title.setText(person > 0 ? getString(R.string.library_credit_works, getIntent().getStringExtra("name")) : getString(R.string.library_search_title, keyword));
+        if (person > 0) {
+            binding.title.setText(getString(R.string.library_credit_works, getIntent().getStringExtra("name")));
+            binding.title.setVisibility(View.VISIBLE);
+            binding.editQuery.setVisibility(View.GONE);
+        } else {
+            updateQuery();
+        }
         binding.filters.setVisibility(person > 0 ? View.GONE : View.VISIBLE);
         reset(true);
     }
     @Override protected void initEvent() {
+        binding.editQuery.setOnClickListener(view -> {
+            cancelRequestedFocus();
+            queryEditor.launch(SearchActivity.editQueryIntent(this, keyword));
+        });
+        binding.retrySearch.setOnClickListener(view -> {
+            if (person == 0) binding.editQuery.requestFocus();
+            reset(true);
+        });
         binding.more.setOnClickListener(view -> load(page + 1));
         binding.filter.setOnClickListener(view -> selectType(""));
         binding.filterMovies.setOnClickListener(view -> selectType("movie"));
         binding.filterSeries.setOnClickListener(view -> selectType("tv"));
-        binding.sources.setOnClickListener(view -> focusResult(adapter.firstSourcePosition()));
+        binding.relevance.setOnClickListener(view -> {
+            cancelRequestedFocus();
+            int mode = BrowseExperienceSettings.getSearchFilterMode();
+            JetStreamDialogDecor.setSingleChoiceItems(
+                    new MaterialAlertDialogBuilder(this).setTitle(R.string.search_relevance_title),
+                    getResources().getStringArray(R.array.search_relevance_modes), mode, (dialog, selected) -> {
+                        dialog.dismiss();
+                        if (selected == mode) return;
+                        BrowseExperienceSettings.putSearchFilterMode(selected);
+                        updateRelevance();
+                        scheduleMatch();
+                    }).show();
+        });
+        binding.sources.setOnClickListener(view -> chooseSource());
         binding.results.addOnScrollListener(new RecyclerView.OnScrollListener() {
+            @Override public void onScrollStateChanged(@NonNull RecyclerView recycler, int state) {
+                if (state == RecyclerView.SCROLL_STATE_DRAGGING) cancelRequestedFocus();
+            }
+
             @Override public void onScrolled(@NonNull RecyclerView recycler, int dx, int dy) {
-                if (dy > 0 && !tmdbLoading && page < totalPages && grid.findFirstVisibleItemPosition() < snapshot.works().size()
+                if (dy > 0 && !tmdbLoading && !tmdbError && page < totalPages && grid.findFirstVisibleItemPosition() < snapshot.works().size()
                         && grid.findLastVisibleItemPosition() >= snapshot.works().size() - columns()) load(page + 1);
             }
         });
+    }
+
+    private void chooseSource() {
+        List<LibrarySearchAdapter.Row> sites = adapter.sourceSections();
+        if (sites.size() <= 1) {
+            focusResult(adapter.firstSourcePosition());
+            return;
+        }
+        cancelRequestedFocus();
+        String[] labels = sites.stream().map(LibrarySearchAdapter.Row::getHeading).toArray(String[]::new);
+        JetStreamDialogDecor.setSingleChoiceItems(
+                new MaterialAlertDialogBuilder(this).setTitle(R.string.library_search_sources), labels, -1, (dialog, selected) -> {
+                    dialog.dismiss();
+                    String key = sites.get(selected).getKey();
+                    binding.results.post(() -> focusResult(adapter.positionOf(key)));
+                }).show();
+    }
+
+    private void updateRelevance() {
+        int mode = BrowseExperienceSettings.getSearchFilterMode();
+        supplementFilter = SearchResultFilter.matcher(keyword, mode);
+        binding.relevance.setText(mode == 2 ? R.string.search_relevance_strict
+                : mode == 1 ? R.string.search_relevance_related : R.string.search_relevance_legacy);
+    }
+
+    private void updateQuery() {
+        binding.editQuery.setText(keyword.isEmpty() ? getString(R.string.home_search) : keyword);
+        binding.editQuery.setContentDescription(keyword.isEmpty() ? getString(R.string.home_search) : getString(R.string.library_search_edit_query, keyword));
     }
 
     private void selectType(String selected) {
@@ -144,28 +228,38 @@ public final class LibrarySearchActivity extends BaseActivity {
         // A running old session owns its index until cancellation completes; reset never waits for it.
         index = new LibrarySearchIndex();
         snapshot = new LibrarySearchIndex.Snapshot(List.of(), List.of(), 0);
-        pendingWorks.clear(); pendingSources.clear(); adapter.submitList(List.of());
+        pendingWorks.clear(); pendingSources.clear(); adapter.clearRows();
+        List<Site> sites = VodConfig.get().getSites();
+        siteOrder = sites.stream().filter(Site::isSearchable).map(Site::getKey).toList();
+        updateRelevance();
         page = 0; totalPages = 1;
-        tmdbLoading = sourceLoading = matching = matchScheduled = renderPending = false; initialFocus = focusResults;
+        tmdbLoading = matching = matchScheduled = renderPending = false; initialFocus = focusResults;
+        sourceLoading = person == 0 && !keyword.isEmpty();
         sourceError = tmdbError = false;
         binding.filter.setSelected(type.isEmpty());
         binding.filterMovies.setSelected("movie".equals(type));
         binding.filterSeries.setSelected("tv".equals(type));
         binding.results.scrollToPosition(0);
+        if (person == 0 && keyword.isEmpty()) {
+            updateStatus();
+            return;
+        }
         load(1);
         if (person > 0) return;
-        sourceLoading = true;
         int ticket = generation;
-        sourceSearch.start(PosterSourcePrioritySetting.orderSites(VodConfig.get().getSites()), List.of(keyword), PosterSourcePrioritySetting.getOrderedKeys(), new DiscoverSourceSearch.Listener() {
+        sourceSearch.start(PosterSourcePrioritySetting.orderSites(sites), List.of(keyword), PosterSourcePrioritySetting.getOrderedKeys(), new DiscoverSourceSearch.Listener() {
             @Override public void onResult(Result result, int returned, int total) {
                 if (isInactive() || ticket != generation) return;
-                if (result == null) sourceError = true;
-                else pendingSources.add(result.getList());
-                scheduleMatch();
+                if (result == null) {
+                    sourceError = true;
+                } else if (!result.getList().isEmpty()) {
+                    pendingSources.add(result.getList());
+                    scheduleMatch();
+                }
             }
             @Override public void onComplete(boolean deadline) {
                 if (isInactive() || ticket != generation) return;
-                sourceLoading = false; sourceError |= deadline; scheduleMatch();
+                sourceLoading = false; sourceError |= deadline; updateStatus();
             }
         });
         updateStatus();
@@ -180,11 +274,12 @@ public final class LibrarySearchActivity extends BaseActivity {
             @Override public void onSuccess(TmdbLibraryApi.Page result) {
                 if (isInactive() || ticket != generation) return;
                 tmdbLoading = false; tmdbError = false; page = Math.max(targetPage, result.page()); totalPages = result.totalPages();
-                pendingWorks.add(result.items()); scheduleMatch();
+                if (result.items().isEmpty()) updateStatus();
+                else { pendingWorks.add(result.items()); scheduleMatch(); }
             }
             @Override public void onError(Exception error) {
                 if (isInactive() || ticket != generation) return;
-                tmdbLoading = false; tmdbError = true; scheduleMatch();
+                tmdbLoading = false; tmdbError = true; updateStatus();
             }
         };
         if (person > 0) TmdbLibraryApi.credits(person, BuildConfig.TMDB_API_KEY, tag, listener);
@@ -203,7 +298,8 @@ public final class LibrarySearchActivity extends BaseActivity {
         matching = true;
         int ticket = generation;
         String selectedType = type;
-        boolean pending = sourceLoading;
+        Predicate<Vod> filter = supplementFilter;
+        List<String> orderedSites = siteOrder;
         LibrarySearchIndex current = index;
         List<List<Vod>> works = new ArrayList<>(pendingWorks), sources = new ArrayList<>(pendingSources);
         pendingWorks.clear(); pendingSources.clear();
@@ -219,16 +315,21 @@ public final class LibrarySearchActivity extends BaseActivity {
                 }).toList());
                 if (Thread.currentThread().isInterrupted()) return;
                 LibrarySearchIndex.Snapshot ready;
-                try { ready = current.snapshot(); } catch (java.util.concurrent.CancellationException cancelled) { return; }
-                List<LibrarySearchAdapter.Row> rows = adapter.rows(ready);
+                try { ready = current.snapshot(filter); } catch (java.util.concurrent.CancellationException cancelled) { return; }
+                List<LibrarySearchAdapter.Row> rows = adapter.rows(ready, orderedSites);
                 binding.results.post(() -> {
                     if (isInactive() || ticket != generation) return;
-                    snapshot = ready; matching = false;
-                    boolean newer = !pendingWorks.isEmpty() || !pendingSources.isEmpty() || pending != sourceLoading;
+                    matching = false;
+                    if (filter != supplementFilter) {
+                        scheduleMatch();
+                        return;
+                    }
+                    snapshot = ready;
+                    boolean newer = !pendingWorks.isEmpty() || !pendingSources.isEmpty();
                     renderPending = true;
                     adapter.submitRows(rows, binding.results, () -> {
-                        if (isInactive() || ticket != generation) return;
-                        renderPending = matching || matchScheduled || !pendingWorks.isEmpty() || !pendingSources.isEmpty() || pending != sourceLoading;
+                        if (isInactive() || ticket != generation || filter != supplementFilter) return;
+                        renderPending = matching || matchScheduled || !pendingWorks.isEmpty() || !pendingSources.isEmpty();
                         updateStatus();
                         requestInitialFocus();
                     });
@@ -261,7 +362,14 @@ public final class LibrarySearchActivity extends BaseActivity {
     }
 
     private boolean isToolbarControl(View view) {
-        return view == binding.filter || view == binding.filterMovies || view == binding.filterSeries || view == binding.sources;
+        return view == binding.editQuery || view == binding.filter || view == binding.filterMovies
+                || view == binding.filterSeries || view == binding.relevance || view == binding.sources;
+    }
+
+    private void cancelRequestedFocus() {
+        initialFocus = false;
+        focusRequest++;
+        binding.results.removeCallbacks(focusFirst);
     }
 
     /** The toolbar and the grid are separate focus groups; async arrivals never undo a remote action. */
@@ -271,15 +379,16 @@ public final class LibrarySearchActivity extends BaseActivity {
             if (key == KeyEvent.KEYCODE_DPAD_UP || key == KeyEvent.KEYCODE_DPAD_DOWN
                     || key == KeyEvent.KEYCODE_DPAD_LEFT || key == KeyEvent.KEYCODE_DPAD_RIGHT
                     || key == KeyEvent.KEYCODE_DPAD_CENTER || key == KeyEvent.KEYCODE_ENTER) {
-                initialFocus = false;
-                focusRequest++;
-                binding.results.removeCallbacks(focusFirst);
+                cancelRequestedFocus();
             }
             View focused = getCurrentFocus();
-            if (key == KeyEvent.KEYCODE_DPAD_DOWN && isToolbarControl(focused) && adapter.getItemCount() > 0) {
-                int position = Math.max(adapter.firstCardPosition(), grid.findFirstCompletelyVisibleItemPosition());
-                focusResult(position);
-                return true;
+            if (key == KeyEvent.KEYCODE_DPAD_DOWN && isToolbarControl(focused)) {
+                if (adapter.getItemCount() > 0) {
+                    int position = Math.max(adapter.firstCardPosition(), grid.findFirstCompletelyVisibleItemPosition());
+                    focusResult(position);
+                    return true;
+                }
+                if (binding.retrySearch.isShown()) return binding.retrySearch.requestFocus();
             }
             if (key == KeyEvent.KEYCODE_DPAD_UP && focused != null && person == 0) {
                 View card = binding.results.findContainingItemView(focused);
@@ -327,16 +436,50 @@ public final class LibrarySearchActivity extends BaseActivity {
     private void updateStatus() {
         binding.more.setVisibility(page > 0 && page < totalPages ? View.VISIBLE : View.GONE);
         binding.more.setEnabled(!tmdbLoading);
+        setStatusText(binding.more, getString(tmdbError ? R.string.library_retry : R.string.library_search_more));
         boolean hasSources = adapter.firstSourcePosition() >= 0;
         if (!hasSources && binding.sources.hasFocus()) selectedFilter().requestFocus();
         binding.sources.setVisibility(hasSources ? View.VISIBLE : View.GONE);
-        int status = tmdbError ? R.string.library_tmdb_error : tmdbLoading || sourceLoading ? R.string.library_search_pending
-                : snapshot.works().isEmpty() && snapshot.supplements().isEmpty() && !renderPending ? R.string.library_search_empty : 0;
-        String text = status == 0 ? getString(R.string.library_search_result_count, snapshot.works().size() + snapshot.supplements().size()) : getString(status);
-        if (!text.contentEquals(binding.status.getText())) binding.status.setText(text);
+
+        boolean hasResults = adapter.firstCardPosition() >= 0;
+        int progress = searchProgress();
+        boolean pending = progress != 0 || renderPending;
+        int empty = pending ? (progress != 0 ? progress : R.string.library_search_loading_works)
+                : tmdbError || sourceError ? R.string.library_search_unavailable : R.string.library_search_empty;
+        binding.searchMessage.setVisibility(hasResults ? View.GONE : View.VISIBLE);
+        if (!hasResults) {
+            setStatusText(binding.emptyMessage, getString(empty));
+        }
+        binding.retrySearch.setVisibility(!hasResults && !pending && (tmdbError || sourceError) ? View.VISIBLE : View.GONE);
+
+        String text = "";
+        if (hasResults) {
+            text = getString(R.string.library_search_result_count, snapshot.works().size() + snapshot.supplements().size());
+            int detail = progress;
+            if (detail == 0 && tmdbError) detail = page > 0 ? R.string.library_search_more_error : R.string.library_search_metadata_unavailable;
+            if (detail == 0 && sourceError) detail = R.string.library_search_sources_unavailable;
+            if (detail != 0) text = getString(R.string.library_search_status_detail, text, getString(detail));
+        }
+        setStatusText(binding.status, text);
     }
+
+    private int searchProgress() {
+        if (tmdbLoading && page > 0) return R.string.library_search_loading_more;
+        if (tmdbLoading && sourceLoading) return R.string.library_search_pending;
+        if (tmdbLoading) return R.string.library_search_loading_works;
+        return sourceLoading ? R.string.library_search_loading_sources : 0;
+    }
+
+    private void setStatusText(TextView view, String text) {
+        if (!text.contentEquals(view.getText())) view.setText(text);
+    }
+
     private boolean isInactive() { return isFinishing() || isDestroyed(); }
-    @Override protected void onSaveInstanceState(Bundle state) { state.putString("type", type); super.onSaveInstanceState(state); }
+    @Override protected void onSaveInstanceState(Bundle state) {
+        state.putString(SearchActivity.EXTRA_KEYWORD, keyword);
+        state.putString("type", type);
+        super.onSaveInstanceState(state);
+    }
     @Override protected void onDestroy() {
         generation++; binding.results.removeCallbacks(matchPending); binding.results.removeCallbacks(focusFirst);
         if (matcher != null) matcher.shutdownNow();

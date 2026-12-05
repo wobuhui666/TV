@@ -281,8 +281,8 @@ public class SettingActivity extends BaseActivity implements ConfigListener, Sit
 
     private void setHeroRotation() {
         String[] modes = {getString(R.string.browse_hero_rotation_original), getString(R.string.browse_hero_rotation_focus), getString(R.string.browse_hero_rotation_manual)};
-        new MaterialAlertDialogBuilder(this).setTitle(R.string.browse_hero_rotation)
-                .setSingleChoiceItems(modes, BrowseExperienceSettings.getHeroRotationMode(), (dialog, which) -> {
+        JetStreamDialogDecor.setSingleChoiceItems(new MaterialAlertDialogBuilder(this).setTitle(R.string.browse_hero_rotation),
+                modes, BrowseExperienceSettings.getHeroRotationMode(), (dialog, which) -> {
                     BrowseExperienceSettings.putHeroRotationMode(which);
                     refreshBrowseRows();
                     dialog.dismiss();
@@ -291,8 +291,8 @@ public class SettingActivity extends BaseActivity implements ConfigListener, Sit
 
     private void setHomeLayout() {
         String[] layouts = {getString(R.string.browse_home_compact), getString(R.string.browse_home_original), getString(R.string.browse_home_posters)};
-        new MaterialAlertDialogBuilder(this).setTitle(R.string.browse_home)
-                .setSingleChoiceItems(layouts, BrowseExperienceSettings.getHomeLayout(), (dialog, which) -> {
+        JetStreamDialogDecor.setSingleChoiceItems(new MaterialAlertDialogBuilder(this).setTitle(R.string.browse_home),
+                layouts, BrowseExperienceSettings.getHomeLayout(), (dialog, which) -> {
                     BrowseExperienceSettings.putHomeLayout(which);
                     refreshBrowseRows();
                     dialog.dismiss();
@@ -301,8 +301,8 @@ public class SettingActivity extends BaseActivity implements ConfigListener, Sit
 
     private void setBrowseFilter() {
         String[] modes = {getString(R.string.browse_filter_original), getString(R.string.browse_filter_relevant), getString(R.string.browse_filter_strict)};
-        new MaterialAlertDialogBuilder(this).setTitle(R.string.browse_search_filter)
-                .setSingleChoiceItems(modes, BrowseExperienceSettings.getSearchFilterMode(), (dialog, which) -> {
+        JetStreamDialogDecor.setSingleChoiceItems(new MaterialAlertDialogBuilder(this).setTitle(R.string.browse_search_filter),
+                modes, BrowseExperienceSettings.getSearchFilterMode(), (dialog, which) -> {
                     BrowseExperienceSettings.putSearchFilterMode(which);
                     refreshBrowseRows();
                     dialog.dismiss();
@@ -897,11 +897,12 @@ public class SettingActivity extends BaseActivity implements ConfigListener, Sit
 
     private void setSourceMode() {
         String[] modes = {getString(R.string.setting_source_mode_legacy), getString(R.string.setting_source_mode_group), getString(R.string.setting_source_mode_smart)};
-        new MaterialAlertDialogBuilder(this).setTitle(R.string.setting_source_mode).setSingleChoiceItems(modes, SourceSelectionSetting.getMode().ordinal(), (dialog, which) -> {
-            SourceSelectionSetting.putMode(SourceSelectionMode.values()[which]);
-            setSourceSelectionRows();
-            dialog.dismiss();
-        }).setNegativeButton(R.string.dialog_negative, null).show();
+        JetStreamDialogDecor.setSingleChoiceItems(new MaterialAlertDialogBuilder(this).setTitle(R.string.setting_source_mode),
+                modes, SourceSelectionSetting.getMode().ordinal(), (dialog, which) -> {
+                    SourceSelectionSetting.putMode(SourceSelectionMode.values()[which]);
+                    setSourceSelectionRows();
+                    dialog.dismiss();
+                }).setNegativeButton(R.string.dialog_negative, null).show();
     }
 
     private void setSourceCrossSite() {

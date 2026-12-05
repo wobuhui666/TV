@@ -70,6 +70,12 @@ public final class PlaybackAction {
         return player.getEngine();
     }
 
+    public static void selectEngine(PlayerManager player, int engine, Runnable hideDebug) {
+        if (hideDebug != null && engine != getEngine(player)) hideDebug.run();
+        if (player == null || player.isReleased()) PlayerSetting.putEngine(engine);
+        else player.setEngine(engine);
+    }
+
     private static String getDecodeText(PlayerManager player) {
         return player == null ? "" : player.getDecodeText();
     }

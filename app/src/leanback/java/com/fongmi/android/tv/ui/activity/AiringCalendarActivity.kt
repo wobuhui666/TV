@@ -204,9 +204,12 @@ class AiringCalendarActivity : BaseActivity(), AiringCalendarView.Listener {
 
     override fun onAction(action: String, key: String) {
         when (action) {
-            "provider" -> JetStreamDialogDecor.tintButtons(MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.calendar_provider).setSingleChoiceItems(arrayOf(getString(R.string.calendar_aggregate), "TMDB", "Trakt", "Bangumi"), selection.ordinal) { dialog, index ->
-                    dialog.dismiss()
+            "provider" -> {
+                val builder = MaterialAlertDialogBuilder(this).setTitle(R.string.calendar_provider)
+                    .setNegativeButton(R.string.dialog_negative, null)
+                val labels = arrayOf(getString(R.string.calendar_aggregate), "TMDB", "Trakt", "Bangumi")
+                val dialog = JetStreamDialogDecor.setSingleChoiceItems(builder, labels, selection.ordinal) { choice, index ->
+                    choice.dismiss()
                     val next = CalendarSelection.entries[index]
                     if (next != selection) {
                         accountDialogs.cancel()
@@ -216,7 +219,9 @@ class AiringCalendarActivity : BaseActivity(), AiringCalendarView.Listener {
                         createRepository()
                         load()
                     }
-                }.setNegativeButton(R.string.dialog_negative, null).show())
+                }.show()
+                JetStreamDialogDecor.tintButtons(dialog)
+            }
             "account" -> if (selection.provider == CalendarProvider.TRAKT || selection.provider == CalendarProvider.BANGUMI) accountDialogs.show(provider) else browserDialogs.settings()
             "settings" -> browserDialogs.settings()
             "filters" -> browserDialogs.filters(selection, mode, rawResult.items)
