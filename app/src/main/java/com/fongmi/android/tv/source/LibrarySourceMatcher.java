@@ -27,8 +27,17 @@ public final class LibrarySourceMatcher {
     /** Parses one search summary; the result can be matched again whenever the work's metadata is refined. */
     public static PreparedSource prepareSource(Vod source) {
         if (source == null || source.isFolder() || source.isAction()) return new PreparedSource(false, MediaIdentity.Kind.UNKNOWN, false, null, null);
+        return prepareTitle(source, hasPlayback(source));
+    }
+
+    public static PreparedSource prepareFolder(Vod folder) {
+        if (folder == null || !folder.isFolder() || folder.isAction() || folder.getId().isEmpty()) return prepareSource(null);
+        return prepareTitle(folder, false);
+    }
+
+    private static PreparedSource prepareTitle(Vod source, boolean playback) {
         // These two season parsers intentionally remain separate: title safety uses SearchRelevance.
-        return new PreparedSource(true, MediaMatcher.kind(source.getTypeName()), hasPlayback(source), MediaMatcher.extractSeason(source.getName()),
+        return new PreparedSource(true, MediaMatcher.kind(source.getTypeName()), playback, MediaMatcher.extractSeason(source.getName()),
                 SearchRelevance.prepareResult(source.getName(), releaseYear(source.getYear())));
     }
 

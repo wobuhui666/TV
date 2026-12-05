@@ -12,8 +12,11 @@ import com.fongmi.android.tv.R
 import com.fongmi.android.tv.bean.Vod
 import com.fongmi.android.tv.databinding.AdapterRexPosterBinding
 import com.fongmi.android.tv.databinding.AdapterVodListBinding
+import com.fongmi.android.tv.databinding.AdapterVodRectBinding
 import com.fongmi.android.tv.source.LibraryIdentity
 import com.fongmi.android.tv.source.LibrarySearchIndex
+import com.fongmi.android.tv.ui.holder.VodRectHolder
+import com.fongmi.android.tv.ui.presenter.VodPresenter
 import com.fongmi.android.tv.ui.custom.JetStreamAnimator
 import com.fongmi.android.tv.ui.custom.JetStreamNativeSectionHeaderView
 import com.fongmi.android.tv.ui.custom.LibraryViews
@@ -29,7 +32,7 @@ class LibrarySearchAdapter(private val width: Int, private val open: OnOpenListe
     data class Row(val key: String, val item: Vod?, val resources: List<Vod> = emptyList(),
                    val source: Boolean = false, val heading: String = "") {
         val header: Boolean get() = item == null
-        val navigation = item?.let { it.isFolder || it.isAction } == true
+        val navigation = item?.isAction == true
         val display = item?.let { listOf(it.name, it.year, it.pic, it.siteName, it.remarks) }
         val resourceKeys = resources.map(LibraryIdentity::sourceKey)
     }
@@ -38,6 +41,10 @@ class LibrarySearchAdapter(private val width: Int, private val open: OnOpenListe
         private set
     private val stableIds = mutableMapOf<String, Long>()
     private var nextId = 0L
+    private val sourceClick = object : VodPresenter.OnClickListener {
+        override fun onItemClick(item: Vod) = open.open(item)
+        override fun onLongClick(item: Vod) = false
+    }
 
     init { setHasStableIds(true) }
 
@@ -51,6 +58,7 @@ class LibrarySearchAdapter(private val width: Int, private val open: OnOpenListe
     fun rows(snapshot: LibrarySearchIndex.Snapshot, siteOrder: List<String>): List<Row> = buildList {
         snapshot.works().forEach { add(Row("work:" + it.item().id, it.item(), it.resources())) }
         val sites = snapshot.supplements().groupBy(Vod::getSiteKey)
+        if (sites.isNotEmpty()) add(Row(SUPPLEMENTS, null))
         for (site in (siteOrder.asSequence() + sites.keys.asSequence()).distinct()) {
             val items = sites[site] ?: continue
             add(Row(siteKey(site), null, heading = items.first().siteName.ifBlank { site }))
@@ -70,6 +78,7 @@ class LibrarySearchAdapter(private val width: Int, private val open: OnOpenListe
             val oldHeader = currentList.indexOfFirst { it.key == headerKey }
             var header = indexOfFirst { it.key == headerKey }
             if (header < 0 && oldHeader >= 0) {
+                if (none { it.key == SUPPLEMENTS }) add(Row(SUPPLEMENTS, null))
                 val nextSite = currentList.asSequence().drop(oldHeader + 1)
                     .filter(Row::header).map { candidate -> indexOfFirst { it.key == candidate.key } }
                     .firstOrNull { it >= 0 }
@@ -102,6 +111,7 @@ class LibrarySearchAdapter(private val width: Int, private val open: OnOpenListe
     private fun rowOf(holder: RecyclerView.ViewHolder): Row? = when (holder) {
         is CardHolder -> holder.row
         is NavigationHolder -> holder.row
+        is SourceHolder -> holder.row
         is HeaderHolder -> holder.row
         else -> null
     }
@@ -114,15 +124,20 @@ class LibrarySearchAdapter(private val width: Int, private val open: OnOpenListe
 
     fun firstCardPosition(): Int = currentList.indexOfFirst { !it.header }
 
-    fun firstSourcePosition(): Int = currentList.indexOfFirst { it.source }
-
-    fun sourceSections(): List<Row> = currentList.filter(Row::header)
+    fun sourceSections(): List<Row> = currentList.filter { it.key.startsWith("source-site:") }
 
     fun keyAt(position: Int): String? = currentList.getOrNull(position)?.key
 
     fun positionOf(key: String): Int = currentList.indexOfFirst { it.key == key }
 
-    override fun getItemViewType(position: Int): Int = getItem(position).let { if (it.header) 1 else if (it.navigation) 2 else 0 }
+    override fun getItemViewType(position: Int): Int = getItem(position).let {
+        when {
+            it.header -> 1
+            it.navigation -> 2
+            it.source -> 3
+            else -> 0
+        }
+    }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
         if (viewType == 1) return HeaderHolder(JetStreamNativeSectionHeaderView(parent.context).apply {
@@ -135,6 +150,13 @@ class LibrarySearchAdapter(private val width: Int, private val open: OnOpenListe
             return NavigationHolder(binding).also { holder ->
                 binding.root.setOnClickListener { holder.row?.item?.let(open::open) }
             }
+        }
+        if (viewType == 3) {
+            val binding = AdapterVodRectBinding.inflate(LayoutInflater.from(parent.context), parent, false)
+            val cardWidth = LibraryViews.dp(width)
+            binding.root.layoutParams = RecyclerView.LayoutParams(cardWidth, -2).apply { bottomMargin = LibraryViews.dp(18) }
+            createdCards++
+            return SourceHolder(VodRectHolder(binding, sourceClick).size(intArrayOf(cardWidth, Math.round(cardWidth / 0.75f))))
         }
         val binding = AdapterRexPosterBinding.inflate(LayoutInflater.from(parent.context), parent, false)
         binding.poster.layoutParams = binding.poster.layoutParams.apply {
@@ -158,7 +180,14 @@ class LibrarySearchAdapter(private val width: Int, private val open: OnOpenListe
         if (holder is HeaderHolder) {
             val row = getItem(position)
             holder.row = row
-            holder.label.setText(row.heading)
+            if (row.key == SUPPLEMENTS) holder.label.setText(R.string.library_source_supplement)
+            else holder.label.setText(row.heading)
+            return
+        }
+        if (holder is SourceHolder) {
+            val row = getItem(position)
+            holder.row = row
+            holder.poster.initView(requireNotNull(row.item))
             return
         }
         if (holder is NavigationHolder) {
@@ -184,8 +213,7 @@ class LibrarySearchAdapter(private val width: Int, private val open: OnOpenListe
         val previous = holder.row
         holder.row = row
         val item = row.item ?: return
-        val metadata = if (row.source) sourceMetadata(item)
-            else listOf(item.year, resourceStatus(holder, row)).filter(String::isNotBlank).joinToString(" · ")
+        val metadata = listOf(item.year, resourceStatus(holder, row)).filter(String::isNotBlank).joinToString(" · ")
         if (holder.binding.name.text.toString() != item.name) holder.binding.name.text = item.name
         if (holder.binding.meta.text.toString() != metadata) holder.binding.meta.text = metadata
         holder.binding.meta.visibility = if (metadata.isEmpty()) View.INVISIBLE else View.VISIBLE
@@ -207,6 +235,10 @@ class LibrarySearchAdapter(private val width: Int, private val open: OnOpenListe
             ImgUtil.clear(holder.binding.image)
             JetStreamAnimator.reset(holder.itemView)
             holder.row = null
+        } else if (holder is SourceHolder) {
+            holder.poster.unbind()
+            JetStreamAnimator.reset(holder.itemView)
+            holder.row = null
         } else if (holder is NavigationHolder) {
             ImgUtil.clear(holder.binding.image)
             JetStreamAnimator.reset(holder.itemView)
@@ -224,8 +256,12 @@ class LibrarySearchAdapter(private val width: Int, private val open: OnOpenListe
     private class NavigationHolder(val binding: AdapterVodListBinding) : RecyclerView.ViewHolder(binding.root) {
         var row: Row? = null
     }
+    private class SourceHolder(val poster: VodRectHolder) : RecyclerView.ViewHolder(poster.view) {
+        var row: Row? = null
+    }
 
     companion object {
+        private const val SUPPLEMENTS = "source-supplements"
         private val DIFF = object : DiffUtil.ItemCallback<Row>() {
             override fun areItemsTheSame(old: Row, new: Row) = old.key == new.key
             // These immutable List<String> snapshots have value equality; no Vod identity comparison.

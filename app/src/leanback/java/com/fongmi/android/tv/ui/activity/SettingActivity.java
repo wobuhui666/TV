@@ -267,7 +267,7 @@ public class SettingActivity extends BaseActivity implements ConfigListener, Sit
         int[] homeLayouts = {R.string.browse_home_compact, R.string.browse_home_original, R.string.browse_home_posters};
         setRowValue(JetStreamSettingView.KEY_BROWSE_HOME, getString(homeLayouts[BrowseExperienceSettings.getHomeLayout()]));
         int[] modes = {R.string.browse_filter_original, R.string.browse_filter_relevant, R.string.browse_filter_strict};
-        setRowValue(JetStreamSettingView.KEY_BROWSE_FILTER, getString(modes[BrowseExperienceSettings.getSearchFilterMode()]));
+        setRowValue(JetStreamSettingView.KEY_BROWSE_FILTER, getString(modes[browseFilterMode()]));
         setRowValue(JetStreamSettingView.KEY_BROWSE_SOURCES, Setting.getSwitch(BrowseExperienceSettings.isDetailSourcesEnabled()));
         setRowValue(JetStreamSettingView.KEY_BROWSE_SMART, Setting.getSwitch(BrowseExperienceSettings.isSmartSourceEnabled()));
         setRowValue(JetStreamSettingView.KEY_BROWSE_HISTORY_ACTIONS, Setting.getSwitch(BrowseExperienceSettings.isHistoryActionsEnabled()));
@@ -299,11 +299,17 @@ public class SettingActivity extends BaseActivity implements ConfigListener, Sit
                 }).show();
     }
 
+    private int browseFilterMode() {
+        return com.fongmi.android.tv.setting.ExperienceSettings.usesLibrary()
+                ? BrowseExperienceSettings.getLibrarySearchFilterMode() : BrowseExperienceSettings.getSearchFilterMode();
+    }
+
     private void setBrowseFilter() {
         String[] modes = {getString(R.string.browse_filter_original), getString(R.string.browse_filter_relevant), getString(R.string.browse_filter_strict)};
         new MaterialAlertDialogBuilder(this).setTitle(R.string.browse_search_filter)
-                .setSingleChoiceItems(modes, BrowseExperienceSettings.getSearchFilterMode(), (dialog, which) -> {
-                    BrowseExperienceSettings.putSearchFilterMode(which);
+                .setSingleChoiceItems(modes, browseFilterMode(), (dialog, which) -> {
+                    if (com.fongmi.android.tv.setting.ExperienceSettings.usesLibrary()) BrowseExperienceSettings.putLibrarySearchFilterMode(which);
+                    else BrowseExperienceSettings.putSearchFilterMode(which);
                     refreshBrowseRows();
                     dialog.dismiss();
                 }).show();
