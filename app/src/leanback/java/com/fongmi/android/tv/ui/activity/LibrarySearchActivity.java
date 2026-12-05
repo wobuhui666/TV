@@ -52,6 +52,8 @@ public final class LibrarySearchActivity extends BaseActivity {
     private final ViewTreeObserver.OnGlobalLayoutListener focusFirst = this::requestInitialFocus;
     private ActivityLibrarySearchBinding binding;
     private LibrarySearchAdapter adapter;
+    private LibrarySearchSourceBar sourceBar;
+    private LibrarySearchAdapter.Results prepared = new LibrarySearchAdapter.Results(List.of(), List.of());
     private SiteViewModel siteViewModel;
     private GridLayoutManager grid;
     private List<String> siteOrder = List.of();
@@ -59,6 +61,9 @@ public final class LibrarySearchActivity extends BaseActivity {
     private String keyword;
     private long person;
     private int page, totalPages = 1, generation;
+    private String selectedSite = "";
+    private String lastSourceCard, pendingPoster;
+    private boolean pendingBar, enterSource, alignSource;
     private boolean tmdbLoading, sourceLoading, tmdbError, sourceError, matching, matchScheduled, renderPending, initialFocus;
     public static void start(Activity activity, String query) {
         activity.startActivity(new Intent(activity, LibrarySearchActivity.class).putExtra(SearchActivity.EXTRA_KEYWORD, query));
@@ -75,7 +80,7 @@ public final class LibrarySearchActivity extends BaseActivity {
     @Override protected void initView(Bundle saved) {
         siteViewModel = new ViewModelProvider(this).get(SiteViewModel.class);
         siteViewModel.getAction().observe(this, result -> { if (result != null) Notify.show(result.getMsg()); });
-        adapter = new LibrarySearchAdapter(cardWidth(), item -> {
+        adapter = new LibrarySearchAdapter(cardWidth(), getResources().getDimensionPixelSize(R.dimen.library_search_source_bar_height), item -> {
             if (item.isAction()) siteViewModel.action(item.getSiteKey(), item.getAction());
             else LibraryNavigation.open(this, item, null);
         });
@@ -84,11 +89,13 @@ public final class LibrarySearchActivity extends BaseActivity {
             @Override public int getSpanSize(int position) { return adapter.fullSpan(position) ? columns() : 1; }
         });
         grid.getSpanSizeLookup().setSpanIndexCacheEnabled(true);
+        grid.getSpanSizeLookup().setSpanGroupIndexCacheEnabled(true);
         // Keep scrolled posters inside the list, away from the fixed title.
         binding.results.setClipChildren(true);
         binding.results.setLayoutManager(grid);
         binding.results.setItemAnimator(null);
         binding.results.setAdapter(adapter);
+        sourceBar = new LibrarySearchSourceBar(binding.sourceBar, binding.results, grid, this::selectSite);
         binding.results.addItemDecoration(new RecyclerView.ItemDecoration() {
             @Override public void getItemOffsets(@NonNull Rect out, @NonNull View view, @NonNull RecyclerView parent, @NonNull RecyclerView.State state) {
                 int position = parent.getChildAdapterPosition(view);
@@ -113,6 +120,7 @@ public final class LibrarySearchActivity extends BaseActivity {
             }
 
             @Override public void onScrolled(@NonNull RecyclerView recycler, int dx, int dy) {
+                sourceBar.updatePosition();
                 if (dy > 0 && !tmdbLoading && !tmdbError && page < totalPages && grid.findFirstVisibleItemPosition() < snapshot.works().size()
                         && grid.findLastVisibleItemPosition() >= snapshot.works().size() - columns()) load(page + 1);
             }
@@ -131,7 +139,13 @@ public final class LibrarySearchActivity extends BaseActivity {
         // A running old session owns its index until cancellation completes; reset never waits for it.
         index = new LibrarySearchIndex();
         snapshot = new LibrarySearchIndex.Snapshot(List.of(), List.of(), 0);
+        prepared = new LibrarySearchAdapter.Results(List.of(), List.of());
+        selectedSite = "";
+        lastSourceCard = pendingPoster = null;
+        pendingBar = enterSource = alignSource = false;
         pendingWorks.clear(); pendingSources.clear(); adapter.clearRows();
+        sourceBar.cancelPendingSelection();
+        sourceBar.show(List.of(), "", RecyclerView.NO_POSITION);
         List<Site> sites = VodConfig.get().getSites();
         siteOrder = sites.stream().filter(Site::isSearchable).map(Site::getKey).toList();
         supplementFilter = SearchResultFilter.matcher(keyword, BrowseExperienceSettings.getLibrarySearchFilterMode());
@@ -209,20 +223,14 @@ public final class LibrarySearchActivity extends BaseActivity {
                 if (Thread.currentThread().isInterrupted()) return;
                 LibrarySearchIndex.Snapshot ready;
                 try { ready = current.snapshot(filter); } catch (java.util.concurrent.CancellationException cancelled) { return; }
-                List<LibrarySearchAdapter.Row> rows = adapter.rows(ready, orderedSites);
+                LibrarySearchAdapter.Results next = adapter.prepare(ready, orderedSites);
                 binding.results.post(() -> {
                     if (isInactive() || ticket != generation) return;
                     matching = false;
                     snapshot = ready;
+                    prepared = next;
                     boolean newer = !pendingWorks.isEmpty() || !pendingSources.isEmpty();
-                    renderPending = true;
-                    adapter.submitRows(rows, binding.results, () -> {
-                        if (isInactive() || ticket != generation) return;
-                        renderPending = matching || matchScheduled || !pendingWorks.isEmpty() || !pendingSources.isEmpty();
-                        updateStatus();
-                        requestInitialFocus();
-                    });
-                    updateStatus();
+                    renderResults(true);
                     if (newer) scheduleMatch();
                 });
             } catch (RuntimeException error) {
@@ -236,8 +244,79 @@ public final class LibrarySearchActivity extends BaseActivity {
         });
     }
 
+    private void renderResults(boolean preserve) {
+        LibrarySearchAdapter.Results rows = preserve ? adapter.retainFocused(prepared, binding.results, siteOrder) : prepared;
+        if (!selectedSite.isEmpty() && rows.getGroups().stream().noneMatch(group -> group.getKey().equals(selectedSite))) {
+            selectedSite = "";
+            lastSourceCard = null;
+            pendingBar = binding.sourceBar.hasFocus() && !rows.getGroups().isEmpty();
+        }
+        int ticket = generation;
+        String site = selectedSite;
+        renderPending = true;
+        adapter.submitRows(rows.rows(site), binding.results, preserve && !alignSource, () -> {
+            if (isInactive() || ticket != generation) return;
+            int anchor = adapter.sourceBarPosition();
+            int offset = Math.max(0, (int) binding.sourceBar.getTranslationY() - binding.results.getPaddingTop());
+            sourceBar.show(rows.getGroups(), site, anchor);
+            if (alignSource && anchor >= 0) grid.scrollToPositionWithOffset(anchor, offset);
+            alignSource = false;
+            if (enterSource) enterSourcePoster();
+            renderPending = matching || matchScheduled || !pendingWorks.isEmpty() || !pendingSources.isEmpty();
+            updateStatus();
+        });
+        updateStatus();
+    }
+
+    private void selectSite(String site) {
+        if (isInactive() || site.equals(selectedSite)) return;
+        if (!site.isEmpty() && prepared.getGroups().stream().noneMatch(group -> group.getKey().equals(site))) return;
+        selectedSite = site;
+        lastSourceCard = null;
+        alignSource = true;
+        sourceBar.cancelPendingSelection();
+        renderResults(false);
+    }
+
+    private void enterSourcePoster() {
+        enterSource = false;
+        int focused = adapter.positionOf(lastSourceCard != null ? lastSourceCard : "");
+        movePosterFocus(focused >= 0 ? focused : adapter.firstSourcePosition());
+    }
+
+    private void movePosterFocus(int position) {
+        if (!adapter.isCard(position)) return;
+        pendingBar = false;
+        pendingPoster = adapter.keyAt(position);
+        if (requestPosterFocus(position)) return;
+        int inset = adapter.isSource(position) ? binding.sourceBar.getHeight() : 0;
+        grid.scrollToPositionWithOffset(position, inset);
+    }
+
+    private boolean requestPosterFocus(int position) {
+        View child = grid.findViewByPosition(position);
+        int visibleTop = adapter.isSource(position) ? sourceBar.visibleTop() : binding.results.getPaddingTop();
+        if (child == null || grid.getDecoratedTop(child) < visibleTop || grid.getDecoratedTop(child) >= binding.results.getHeight()
+                || !child.requestFocus()) return false;
+        pendingPoster = null;
+        return true;
+    }
+
     private void requestInitialFocus() {
-        if (!initialFocus || isInactive() || !hasWindowFocus()) return;
+        if (isInactive()) return;
+        sourceBar.updatePosition();
+        if (!hasWindowFocus()) return;
+        if (pendingBar) {
+            if (sourceBar.focus(selectedSite)) pendingBar = false;
+            return;
+        }
+        if (pendingPoster != null) {
+            int position = adapter.positionOf(pendingPoster);
+            if (position >= 0) requestPosterFocus(position);
+            else pendingPoster = null;
+            return;
+        }
+        if (!initialFocus) return;
         int position = adapter.firstCardPosition();
         if (position < 0) return;
         RecyclerView.ViewHolder first = binding.results.findViewHolderForAdapterPosition(position);
@@ -251,12 +330,83 @@ public final class LibrarySearchActivity extends BaseActivity {
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
         if (event.getAction() == KeyEvent.ACTION_DOWN && getCurrentFocus() != null) {
             switch (event.getKeyCode()) {
-                case KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT,
-                     KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> cancelRequestedFocus();
+                case KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> {
+                    cancelRequestedFocus();
+                    if (moveBetweenSourceBarAndResults(event.getKeyCode() == KeyEvent.KEYCODE_DPAD_DOWN)) return true;
+                }
+                case KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER ->
+                        cancelRequestedFocus();
                 default -> { }
             }
         }
         return super.dispatchKeyEvent(event);
+    }
+
+    private boolean moveBetweenSourceBarAndResults(boolean down) {
+        int anchor = adapter.sourceBarPosition();
+        if (anchor < 0) return false;
+        String tab = sourceBar.focusedSite();
+        if (tab != null) {
+            sourceBar.cancelPendingSelection();
+            if (down) {
+                if (!tab.equals(selectedSite)) {
+                    enterSource = true;
+                    selectSite(tab);
+                } else if (alignSource) enterSource = true;
+                else enterSourcePoster();
+            } else {
+                int last = lastSourceCard == null ? RecyclerView.NO_POSITION : adapter.positionOf(lastSourceCard);
+                int previous = last >= 0 ? adjacentCard(last, -1) : anchor - 2;
+                movePosterFocus(previous);
+            }
+            return true;
+        }
+        View child = binding.results.findContainingItemView(getCurrentFocus());
+        int position = child == null ? RecyclerView.NO_POSITION : binding.results.getChildAdapterPosition(child);
+        if (position < 0) return false;
+        int next = adjacentCard(position, down ? 1 : -1);
+        if ((down && position < anchor && next > anchor) ||
+                (!down && adapter.isSource(position) && (next <= anchor || isAboveSourceViewport(next)))) {
+            lastSourceCard = adapter.isSource(position) ? adapter.keyAt(position) : null;
+            pendingPoster = null;
+            pendingBar = !sourceBar.focus(selectedSite);
+            if (pendingBar && !binding.sourceBar.isShown()) grid.scrollToPositionWithOffset(anchor - 1, 0);
+            return true;
+        }
+        if (adapter.isSource(position) && adapter.isSource(next)) {
+            movePosterFocus(next);
+            return true;
+        }
+        return false;
+    }
+
+    private boolean isAboveSourceViewport(int position) {
+        View child = grid.findViewByPosition(position);
+        return child == null || grid.getDecoratedTop(child) < sourceBar.visibleTop();
+    }
+
+    private int adjacentCard(int position, int direction) {
+        GridLayoutManager.SpanSizeLookup spans = grid.getSpanSizeLookup();
+        int columns = grid.getSpanCount();
+        int row = spans.getSpanGroupIndex(position, columns);
+        int column = spans.getSpanIndex(position, columns);
+        int adjacent = RecyclerView.NO_POSITION;
+        int adjacentRow = -1, distance = columns;
+        for (int item = position + direction; item >= 0 && item < adapter.getItemCount(); item += direction) {
+            if (!adapter.isCard(item)) continue;
+            int group = spans.getSpanGroupIndex(item, columns);
+            if (group == row) continue;
+            if (adjacentRow >= 0 && group != adjacentRow) break;
+            int start = spans.getSpanIndex(item, columns);
+            int end = start + spans.getSpanSize(item) - 1;
+            int difference = Math.max(start - column, Math.max(column - end, 0));
+            if (difference >= distance) continue;
+            adjacent = item;
+            adjacentRow = group;
+            distance = difference;
+            if (difference == 0) break;
+        }
+        return adjacent;
     }
 
     @Override public void onWindowFocusChanged(boolean focused) {
@@ -300,6 +450,7 @@ public final class LibrarySearchActivity extends BaseActivity {
         generation++;
         binding.results.removeCallbacks(matchPending);
         binding.results.getViewTreeObserver().removeOnGlobalLayoutListener(focusFirst);
+        sourceBar.cancelPendingSelection();
         if (matcher != null) matcher.shutdownNow();
         sourceSearch.stop(); TmdbLibraryApi.cancel(tag); super.onDestroy();
     }

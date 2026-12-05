@@ -647,6 +647,12 @@ public final class LibraryExperienceAndroidTest {
         await("TMDB poster is initially focused", () -> results.findViewHolderForAdapterPosition(0) != null
                 && search.getCurrentFocus() == results.findViewHolderForAdapterPosition(0).itemView);
         device.pressDPadDown();
+        View sourceBar = search.findViewById(R.id.sourceBar);
+        await("Down reaches the source bar before the posters", sourceBar::hasFocus);
+        device.pressDPadRight();
+        await("Moving right selects the site and filters the result grid",
+                () -> "fixture-a".equals(field(search, "selectedSite")) && results.getAdapter().getItemCount() == 5);
+        device.pressDPadDown();
         await("Down reaches the native folder poster below the works", () -> results.findViewHolderForAdapterPosition(3) != null
                 && search.getCurrentFocus() == results.findViewHolderForAdapterPosition(3).itemView);
         View row = results.findViewHolderForAdapterPosition(3).itemView;
@@ -685,7 +691,7 @@ public final class LibraryExperienceAndroidTest {
                 .putExtra("keyword", "野兽之心").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); activities.add(search);
         RecyclerView results = search.findViewById(R.id.results);
         await("Folder-only search focuses its first poster", () -> searchComplete(search)
-                && results.findViewHolderForAdapterPosition(2) != null && search.getCurrentFocus() == results.findViewHolderForAdapterPosition(2).itemView);
+                && results.findViewHolderForAdapterPosition(3) != null && search.getCurrentFocus() == results.findViewHolderForAdapterPosition(3).itemView);
         assertEquals(0, sourceActions.get());
         assertEquals(0, plays.get());
     }
@@ -700,15 +706,17 @@ public final class LibraryExperienceAndroidTest {
         device.pressDPadUp();
         assertSame(results.findViewHolderForAdapterPosition(0).itemView, search.getCurrentFocus());
         device.pressDPadDown();
-        await("Down moves directly from TMDB to the site posters", () -> results.findViewHolderForAdapterPosition(3) != null
-                && search.getCurrentFocus() == results.findViewHolderForAdapterPosition(3).itemView);
+        await("Down moves to the source selector", search.findViewById(R.id.sourceBar)::hasFocus);
+        device.pressDPadDown();
+        await("Down moves from the source selector to the posters", () -> results.findViewHolderForAdapterPosition(4) != null
+                && search.getCurrentFocus() == results.findViewHolderForAdapterPosition(4).itemView);
         assertEquals(0, plays.get());
     }
 
     @Test public void browsingSourceGroupsKeepsTheFocusedPosterWhenCatalogArrivesAboveIt() throws Exception {
         manySupplements = holdSearch = true;
-        int previousFilter = BrowseExperienceSettings.getSearchFilterMode();
-        main(() -> BrowseExperienceSettings.putSearchFilterMode(0));
+        int previousFilter = BrowseExperienceSettings.getLibrarySearchFilterMode();
+        main(() -> BrowseExperienceSettings.putLibrarySearchFilterMode(0));
         try {
             LibrarySearchActivity search = (LibrarySearchActivity) instrumentation.startActivitySync(
                     new Intent(instrumentation.getTargetContext(), LibrarySearchActivity.class)
@@ -717,14 +725,15 @@ public final class LibraryExperienceAndroidTest {
             assertTrue("TMDB search is in flight", searchEntered.await(10, TimeUnit.SECONDS));
             RecyclerView results = search.findViewById(R.id.results);
             LibrarySearchAdapter adapter = (LibrarySearchAdapter) results.getAdapter();
-            await("Both source groups render before metadata", () -> adapter.sourceSections().size() == 2 && adapter.getItemCount() == 53);
+            await("Both source groups render before metadata", () -> adapter.sourceSections().size() == 2 && adapter.getItemCount() == 54);
             assertEquals(List.of("影视源一", "影视源二"), adapter.sourceSections().stream().map(LibrarySearchAdapter.Row::getHeading).toList());
 
             LibrarySearchIndex.Snapshot before = (LibrarySearchIndex.Snapshot) field(search, "snapshot");
             Vod entry = before.supplements().stream().filter(vod -> vod.getSiteKey().equals("fixture-b") && vod.getId().equals("supplement-8")).findFirst().orElseThrow();
             String key = "source:" + LibraryIdentity.sourceKey(entry);
             int position = adapter.positionOf(key);
-            main(() -> ((GridLayoutManager) results.getLayoutManager()).scrollToPositionWithOffset(position, 12));
+            View sourceBar = search.findViewById(R.id.sourceBar);
+            main(() -> ((GridLayoutManager) results.getLayoutManager()).scrollToPositionWithOffset(position, sourceBar.getHeight() + 12));
             await("The later source row is laid out", () -> results.findViewHolderForAdapterPosition(position) != null);
             main(() -> assertTrue(results.findViewHolderForAdapterPosition(position).itemView.requestFocus()));
             int top = search.getCurrentFocus().getTop();
@@ -736,12 +745,31 @@ public final class LibraryExperienceAndroidTest {
                 return searchComplete(search) && holder != null && holder.itemView == search.getCurrentFocus();
             });
             assertEquals("The focused source remains at the same viewport offset", top, search.getCurrentFocus().getTop(), 2);
+            assertEquals("The source selector remains pinned", results.getPaddingTop(), sourceBar.getTranslationY(), 1);
+            device.pressDPadUp();
+            await("Up reaches the pinned source selector", sourceBar::hasFocus);
+            List<String> sourceQueries = searches();
+            device.pressDPadRight(); device.pressDPadRight();
+            await("The second source filters the supplements without new searches", () -> "fixture-b".equals(field(search, "selectedSite"))
+                    && searchComplete(search) && adapter.sourceSections().isEmpty());
+            assertEquals(sourceQueries, searches());
+            assertTrue("The original TMDB card is kept", adapter.keyAt(0).startsWith("work:"));
             instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN);
-            await("Down continues deeper into the same source",
-                    () -> search.getCurrentFocus() != null && results.getChildAdapterPosition(search.getCurrentFocus()) > adapter.positionOf(key));
-            NativeUiEvidence.capture("library-search-source-groups");
+            await("Down enters the selected site's first result", () -> results.findViewHolderForAdapterPosition(adapter.firstSourcePosition()) != null
+                    && results.findViewHolderForAdapterPosition(adapter.firstSourcePosition()).itemView == search.getCurrentFocus());
+            for (boolean light : new boolean[]{false, true}) {
+                main(() -> com.fongmi.android.tv.ui.rex.RexTheme.setLight(light));
+                instrumentation.waitForIdleSync();
+                SystemClock.sleep(400);
+                NativeUiEvidence.capture(light ? "library-search-source-bar-light" : "library-search-source-bar-dark");
+            }
+            device.pressDPadUp();
+            await("Up returns to the selected source", sourceBar::hasFocus);
+            device.pressDPadUp();
+            await("Returning to TMDB unpins the source selector", () -> (!sourceBar.isShown() || sourceBar.getTranslationY() > results.getPaddingTop())
+                    && results.getChildAdapterPosition(search.getCurrentFocus()) == 0);
         } finally {
-            main(() -> BrowseExperienceSettings.putSearchFilterMode(previousFilter));
+            main(() -> BrowseExperienceSettings.putLibrarySearchFilterMode(previousFilter));
         }
     }
 
@@ -930,7 +958,10 @@ public final class LibraryExperienceAndroidTest {
         assertFocused(detail, last);
         device.pressDPadLeft();
         await("Left moves within the catalogue", () -> state(detail).getVersions().getFiles().get(118).getKey().equals(focused(detail)));
-        await("The full filename follows long-row navigation", () -> state(detail).getVersions().getFiles().get(118).getOverview().equals(detailNode("versionFilename").getText()));
+        await("The full filename follows long-row navigation", () -> {
+            UiObject2 name = device.findObject(By.res("versionFilename"));
+            return name != null && state(detail).getVersions().getFiles().get(118).getOverview().equals(name.getText());
+        });
         device.pressDPadUp();
         await("Up returns to the source card", () -> state(detail).getVersions().getSourceKey().equals(focused(detail)));
         device.pressDPadDown();
@@ -1488,6 +1519,8 @@ public final class LibraryExperienceAndroidTest {
         assertEquals(2, BrowseExperienceSettings.getSearchFilterMode());
         main(() -> BrowseExperienceSettings.putLibrarySearchFilterMode(2));
 
+        main(search::finish);
+        await("The first search is closed before starting the next query", search::isDestroyed);
         LibrarySearchActivity strict = (LibrarySearchActivity) instrumentation.startActivitySync(new Intent(instrumentation.getTargetContext(), LibrarySearchActivity.class)
                 .putExtra("keyword", "野兽之心").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); activities.add(strict);
         await("Saved strict search settled", () -> searchComplete(strict));
