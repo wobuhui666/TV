@@ -31,13 +31,18 @@
 
 | 主题 | 从这里开始 |
 | --- | --- |
+| DBBOXH3S 的 4K 播放 | [Exo、MPV 实播及 Rockchip 解码能力](testing/reports/2026-12-05-dbboxh3s-4k-playback/README.md) |
+| 媒体库线路标签 | [选中与焦点截图、遥控器验证](testing/reports/2026-12-03-library-version-line-tabs/README.md) |
+| 媒体库播放按钮居中 | [前后截图与 Android 验证](testing/reports/2026-12-03-library-play-button-centering/README.md) |
 | 2026-11-29 统一发布 | [未合并分支、本地改动与合并后验证](testing/reports/2026-11-29-unified-release/README.md) |
 | WEX 自建源迁移与 X20 实测 | [19 个源、Wex 入口与 CDN 迁移、自建 JAR 改后缀及 X20 验证](testing/reports/2026-11-28-wex-x20/README.md) |
 | TV 播放器倍速工具栏 | [GHA 构建、1,373 项单测、六种布局与主题组合及截图](testing/reports/2026-11-28-playback-speed/README.md) |
 | R8 混淆对照 | [ARM64 release、MPV JNI 与 X20 自动弹幕停顿对照](testing/reports/2026-11-28-r8-comparison/README.md) |
 | 网页日志与图标对齐 | [2026-11-28 验证、浏览器截图与覆盖限制](testing/reports/2026-11-28-web-logs/README.md) |
+| 日历三源聚合 | [反代、中文补全、筛选排序与多目标追剧验证](testing/reports/2026-11-29-calendar-aggregation/README.md) |
 | Trakt / Bangumi 手机扫码连接 | [官网设备码授权、手机配置与令牌提交验证](testing/reports/2026-11-28-bangumi-phone/README.md) |
 | 合并发布与按钮居中 | [Release 195 合并后验证、固定尺寸按钮内容居中的前后对照](testing/reports/2026-11-24-integrated-release/README.md) |
+| 媒体库横排版本选择 | [横排小卡、遥控器焦点、GHA 与 X20 真实片源](testing/reports/2026-11-29-library-inline-versions/README.md) |
 | 媒体库选集与选源性能 | [焦点重绘、按需列表、后台匹配、搜索复用与计算基准](testing/reports/2026-11-22-media-library-performance/README.md) |
 | 首页栏目完整筛选 | [完整片库、综艺／节目性质与 TMDB 真实内容验证](testing/reports/2026-11-22-home-wall-filters/README.md) |
 | 追更日历账号与浅色模式 | [主题刷新信号、账号页浅色像素与焦点、未实测范围](testing/reports/2026-11-22-calendar-accounts-light/README.md) |
@@ -49,7 +54,7 @@
 | aiwex 实际配置 | [在线加载、片源与搜索验证](testing/reports/2026-11-14-aiwex-live/README.md) |
 | aiwex 配置弹窗回归 | [页面保留修复、真实源双入口验收与回归](testing/reports/2026-11-19-aiwex-config-dialog/README.md) |
 | 播放器、字幕与预加载 | [内核同步说明](player-core-sync.md) |
-| Exo／MPV 控制栏音浪 | [行为与支持范围](player-core-sync.md#control-bar-spectrum) · [开关、白色渲染、Exo FFT 与 MPV 频段验证](testing/reports/2026-11-29-mpv-spectrum/README.md) |
+| Exo／MPV 控制栏音浪 | [行为与支持范围](player-core-sync.md#control-bar-spectrum) · [开关、深浅主题渲染、Exo FFT 与 MPV 频段验证](testing/reports/2026-11-29-mpv-spectrum/README.md) |
 | 媒体库搜索与界面 | [后台关联、卡片回收与压力验证](testing/reports/2026-11-14-library-search/README.md) |
 | 首页精选与模式预览 | [真实首页、24 项回归与覆盖限制](testing/reports/2026-11-16-home-modes/README.md) |
 | 媒体库与全屏播放器打磨 | [真实片源、画面与遥控器验证](testing/reports/2026-11-15-library-polish/README.md) |

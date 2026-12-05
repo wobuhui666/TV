@@ -28,6 +28,7 @@ import com.fongmi.android.tv.bean.Sub;
 import com.fongmi.android.tv.databinding.ActivityCastBinding;
 import com.fongmi.android.tv.dlna.CastAction;
 import com.fongmi.android.tv.event.RefreshEvent;
+import com.fongmi.android.tv.playback.PlaybackAction;
 import com.fongmi.android.tv.player.PlayerManager;
 import com.fongmi.android.tv.service.DLNARendererService;
 import com.fongmi.android.tv.service.PlaybackService;
@@ -35,7 +36,6 @@ import com.fongmi.android.tv.setting.PlayerSetting;
 import com.fongmi.android.tv.ui.custom.CustomKeyDownVod;
 import com.fongmi.android.tv.ui.custom.JetStreamAnimator;
 import com.fongmi.android.tv.ui.custom.JetStreamVodControlView;
-import com.fongmi.android.tv.ui.dialog.PlayerEngineDialog;
 import com.fongmi.android.tv.ui.dialog.SubtitleDialog;
 import com.fongmi.android.tv.ui.dialog.TrackDialog;
 import com.fongmi.android.tv.utils.Clock;
@@ -157,7 +157,7 @@ public class CastActivity extends PlaybackActivity implements CustomKeyDownVod.L
         setSeekNextFocusDown(R.id.jetstream);
         setScale(scale = PlayerSetting.getScale());
         setActionFocusBoundary(mBinding.control.action.getRoot());
-        PlayerEngineDialog.setText(mBinding.control.action.player);
+        mBinding.control.action.player.setText(PlaybackAction.getEngineText(null));
         setJetStreamControl();
     }
 
@@ -240,8 +240,7 @@ public class CastActivity extends PlaybackActivity implements CustomKeyDownVod.L
     }
 
     private void setPlaybackMode() {
-        PlayerEngineDialog.setText(mBinding.control.action.player, player());
-        mBinding.control.action.decode.setText(player().getDecodeText());
+        PlaybackAction.setPlaybackMode(player(), mBinding.control.action.player, mBinding.control.action.decode);
         syncJetStreamControl();
     }
 
@@ -279,8 +278,13 @@ public class CastActivity extends PlaybackActivity implements CustomKeyDownVod.L
     }
 
     private void onChoose() {
-        PlayerEngineDialog.show(this, mBinding.control.action.player, player(), mBinding.widget.title.getText());
-        hideControl(false);
+        mBinding.control.jetstream.showPlayerEngineMenu(getPlaybackEngine(), isDebugViewVisible(),
+                engine -> {
+                    selectPlaybackEngine(engine, mBinding.control.action.player);
+                    syncJetStreamControl();
+                },
+                () -> chooseOtherPlayer(mBinding.widget.title.getText()),
+                this::toggleDebugView);
     }
 
     private void onDecode() {
@@ -441,6 +445,10 @@ public class CastActivity extends PlaybackActivity implements CustomKeyDownVod.L
     }
 
     private void setR1Callback() {
+        if (mBinding.control.jetstream.isPlayerEngineMenuOpen()) {
+            App.removeCallbacks(mR1);
+            return;
+        }
         App.post(mR1, Constant.INTERVAL_HIDE);
     }
 
@@ -492,6 +500,7 @@ public class CastActivity extends PlaybackActivity implements CustomKeyDownVod.L
         setJetStreamCommand("speed", mBinding.control.action.speed, true);
         setJetStreamCommand("scale", mBinding.control.action.scale, true);
         setJetStreamCommand("player", mBinding.control.action.player, true);
+        mBinding.control.jetstream.updatePlayerEngine(getPlaybackEngine());
         setJetStreamCommand("decode", mBinding.control.action.decode, isVisible(mBinding.control.action.decode));
     }
 
@@ -777,6 +786,7 @@ public class CastActivity extends PlaybackActivity implements CustomKeyDownVod.L
 
     @Override
     protected void onBackInvoked() {
+        if (mBinding.control.jetstream.dismissPlayerEngineMenu()) return;
         if (isJetStreamControlVisible()) {
             hideControl();
         } else if (isJetStreamCenterVisible() || isVisible(mBinding.widget.center)) {

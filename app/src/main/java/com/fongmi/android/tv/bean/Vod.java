@@ -234,7 +234,7 @@ public class Vod implements Parcelable, Diffable<Vod> {
     }
 
     public String getContent() {
-        return TextUtils.isEmpty(vodContent) ? "" : Util.clean(vodContent);
+        return vodContent == null || vodContent.isEmpty() ? "" : Util.clean(vodContent);
     }
 
     public void setContent(String vodContent) {
@@ -251,7 +251,7 @@ public class Vod implements Parcelable, Diffable<Vod> {
     }
 
     public String getBackdrop() {
-        return TextUtils.isEmpty(backdrop) ? getPic() : backdrop.trim();
+        return backdrop == null || backdrop.isEmpty() ? getPic() : backdrop.trim();
     }
 
     public void setBackdrop(String backdrop) {
@@ -259,7 +259,7 @@ public class Vod implements Parcelable, Diffable<Vod> {
     }
 
     public String getGenreText() {
-        return TextUtils.isEmpty(genreText) ? "" : genreText.trim();
+        return genreText == null || genreText.isEmpty() ? "" : genreText.trim();
     }
 
     public void setGenreText(String genreText) {

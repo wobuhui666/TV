@@ -131,6 +131,7 @@
     <string name="playback_command_speed">Playback speed</string>
     <string name="playback_command_scale">Picture aspect ratio</string>
     <string name="playback_command_player">Player</string>
+    <string name="playback_external_player">External player</string>
     <string name="playback_command_decode">Decoding mode</string>
     <string name="playback_command_opening">Skip intro</string>
     <string name="playback_command_ending">Skip outro</string>

@@ -1,7 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="library_search_sources">片源</string>
-    <string name="library_search_more">加载更多</string>
-    <string name="library_search_result_count">共 %1$d 项结果</string>
-    <string name="library_search_resource_count">%1$d 个资源</string>
+    <string name="library_search_sources">Sources</string>
+    <string name="library_search_more">Load more</string>
+    <string name="library_search_result_count">Results found: %1$d</string>
+    <string name="library_search_resource_count">Sources: %1$d</string>
+    <string name="library_search_edit_query">Edit search for “%1$s”</string>
+    <string name="library_search_clear_query">Clear</string>
+    <string name="library_search_status_detail">%1$s · %2$s</string>
+    <string name="library_search_loading_works">Searching titles…</string>
+    <string name="library_search_loading_sources">Checking sources…</string>
+    <string name="library_search_loading_more">Loading more…</string>
+    <string name="library_search_unavailable">Search is temporarily unavailable</string>
+    <string name="library_search_metadata_unavailable">Title information unavailable</string>
+    <string name="library_search_sources_unavailable">Some sources did not respond</string>
+    <string name="library_search_more_error">Could not load more results</string>
 </resources>

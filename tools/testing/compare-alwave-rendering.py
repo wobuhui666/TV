@@ -42,7 +42,7 @@ def main():
         subprocess.run([os.environ.get("ALWAVE_TSC", "tsc"), "--target", "es2020", "--module", "es2020",
                         "--outDir", str(work), str(reference / "reference/spring.ts"),
                         str(reference / "reference/geometry.ts"), str(reference / "reference/renderer.ts")], check=True)
-        (work / "index.html").write_text('<html><body style="margin:0;background:black"><canvas id="wave"></canvas></body></html>')
+        (work / "index.html").write_text('<html><body style="margin:0"><canvas id="wave"></canvas></body></html>')
         server = ThreadingHTTPServer(("127.0.0.1", 0), partial(QuietHandler, directory=directory))
         threading.Thread(target=server.serve_forever, daemon=True).start()
         width = native["widthPx"] * native["scale"]
@@ -53,8 +53,10 @@ def main():
                 with playwright.chromium.launch(headless=True, args=["--no-sandbox"]) as browser:
                     page = browser.new_page(viewport={"width": width, "height": height}, device_scale_factor=1)
                     page.goto(f"http://127.0.0.1:{server.server_port}/index.html")
-                    page.evaluate("""async ({widthPx, heightPx, density, scale}) => {
+                    page.evaluate("""async ({widthPx, heightPx, density, scale, paintAlpha = 255,
+                        foregroundColor = '#ffffff', backgroundColor = '#000000'}) => {
                         const {AlwaveCanvasRenderer} = await import('./renderer.js');
+                        document.body.style.background = backgroundColor;
                         const canvas = document.querySelector('canvas');
                         canvas.style.width = `${widthPx * scale}px`;
                         canvas.style.height = `${heightPx * scale}px`;
@@ -71,7 +73,8 @@ def main():
                             return typeof value === 'function' ? value.bind(target) : value;
                         }, set(target, key, value) { target[key] = value; return true; }});
                         const surface = {getContext: () => wrapped, clientWidth: 44, clientHeight: 36};
-                        window.renderer = new AlwaveCanvasRenderer(surface, {dpr: 1});
+                        window.renderer = new AlwaveCanvasRenderer(surface,
+                            {dpr: 1, color: `${foregroundColor}${paintAlpha.toString(16).padStart(2, '0')}`});
                         renderer.resize(44, 36);
                         window.frame = -1;
                     }""", native)
@@ -94,8 +97,9 @@ def main():
                         above_32 = sum(histogram[33:])
                         mismatch = pixels - histogram[0]
                         # Antialiasing differs across Android/Chromium Skia versions; compare shape too.
-                        a_mask = original.convert('L').point(lambda v: 255 if v >= 128 else 0)
-                        b_mask = actual.convert('L').point(lambda v: 255 if v >= 128 else 0)
+                        background = Image.new('RGB', original.size, native.get('backgroundColor', '#000000'))
+                        a_mask = ImageChops.difference(original, background).convert('L').point(lambda v: 255 if v >= 100 else 0)
+                        b_mask = ImageChops.difference(actual, background).convert('L').point(lambda v: 255 if v >= 100 else 0)
                         mask_diff = sum(ImageChops.difference(a_mask, b_mask).histogram()[1:])
                         comparisons.append({"frame": index, "pixels": pixels, "differentPixels": mismatch,
                                             "meanChannelError": sum(ImageStat.Stat(diff).mean) / 3,
@@ -106,7 +110,7 @@ def main():
                         panel = Image.new("RGB", (width * 3, height + 28), "#161616")
                         panel.paste(original, (0, 28)); panel.paste(actual, (width, 28)); panel.paste(diff, (width * 2, 28))
                         draw = ImageDraw.Draw(panel)
-                        for x, label in [(0, "Upstream"), (width, "Android"), (width * 2, "Pixel difference")]:
+                        for x, label in [(0, f"Upstream (alpha {native.get('paintAlpha', 255)}/255)"), (width, "Android"), (width * 2, "Pixel difference")]:
                             draw.text((x + 10, 7), label, fill="white")
                         panel.save(args.output / f"comparison-{index}.png")
                     version = browser.version
@@ -114,7 +118,10 @@ def main():
             server.shutdown()
             server.server_close()
     report = {"upstreamCommit": metadata["commit"], "chromium": version,
-              "nativeDensity": native["density"], "renderScale": native["scale"], "frames": comparisons,
+              "nativeDensity": native["density"], "renderScale": native["scale"],
+              "paintAlpha": native.get("paintAlpha", 255),
+              "foregroundColor": native.get("foregroundColor", "#ffffff"),
+              "backgroundColor": native.get("backgroundColor", "#000000"), "frames": comparisons,
               "pixelIdentical": all(row["differentPixels"] == 0 for row in comparisons)}
     (args.output / "comparison.json").write_text(json.dumps(report, indent=2) + "\n")
     print(json.dumps(report, indent=2))

@@ -27,6 +27,8 @@ object CalendarAccountStore {
         get() = CalendarProvider.fromId(prefs.getString("provider", "tmdb"))
         set(value) { prefs.edit().putString("provider", value.id).apply() }
 
+    internal fun savedProviderId(): String? = prefs.getString("provider", null)
+
     var traktClientId: String
         get() = prefs.getString("trakt_client_id", "").orEmpty().ifBlank { BuildConfig.TRAKT_CLIENT_ID }
         set(value) { prefs.edit().putString("trakt_client_id", value.trim()).apply() }

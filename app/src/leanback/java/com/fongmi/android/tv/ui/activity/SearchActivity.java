@@ -18,6 +18,7 @@ import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.bean.Word;
 import com.fongmi.android.tv.databinding.ActivitySearchBinding;
 import com.fongmi.android.tv.impl.Callback;
+import com.fongmi.android.tv.setting.ExperienceSettings;
 import com.fongmi.android.tv.setting.Setting;
 import com.fongmi.android.tv.ui.adapter.RecordAdapter;
 import com.fongmi.android.tv.ui.adapter.WordAdapter;
@@ -47,6 +48,9 @@ import okhttp3.Response;
 
 public class SearchActivity extends BaseActivity implements WordAdapter.OnClickListener, RecordAdapter.OnClickListener, CustomKeyboard.Callback {
 
+    static final String EXTRA_KEYWORD = "keyword";
+    private static final String EXTRA_EDIT_QUERY = "editQuery";
+
     private ActivitySearchBinding mBinding;
     private RecordAdapter mRecordAdapter;
     private WordAdapter mWordAdapter;
@@ -75,13 +79,21 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
 
     public static void start(Activity activity, String keyword) {
         Intent intent = new Intent(activity, SearchActivity.class);
-        intent.putExtra("keyword", keyword);
+        intent.putExtra(EXTRA_KEYWORD, keyword);
         activity.startActivity(intent);
     }
 
+    static Intent editQueryIntent(Activity activity, String keyword) {
+        return new Intent(activity, SearchActivity.class).putExtra(EXTRA_KEYWORD, keyword).putExtra(EXTRA_EDIT_QUERY, true);
+    }
+
     private String getKeyword() {
-        String keyword = getIntent().getStringExtra("keyword");
+        String keyword = getIntent().getStringExtra(EXTRA_KEYWORD);
         return keyword != null ? keyword : "";
+    }
+
+    private boolean editingQuery() {
+        return getIntent().getBooleanExtra(EXTRA_EDIT_QUERY, false);
     }
 
     private boolean empty() {
@@ -100,6 +112,10 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
         CustomKeyboard.init(this, mBinding);
         setRecyclerView();
         checkKeyword();
+        if (editingQuery() || ExperienceSettings.usesLibrary()) {
+            mBinding.keywordActions.setVisibility(View.VISIBLE);
+            updateKeywordActions();
+        }
         mBinding.keyword.setShowSoftInputOnFocus(false);
         mBinding.keyword.requestFocus();
     }
@@ -107,14 +123,20 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
     @Override
     protected void initEvent() {
         mBinding.keyword.setOnEditorActionListener((textView, actionId, event) -> {
-            if (actionId == EditorInfo.IME_ACTION_DONE) onSearch();
+            if (actionId == EditorInfo.IME_ACTION_DONE || actionId == EditorInfo.IME_ACTION_SEARCH) onSearch();
             return true;
         });
         mBinding.keyword.addTextChangedListener(new CustomTextListener() {
             @Override
             public void afterTextChanged(Editable s) {
+                updateKeywordActions();
                 getWord(s.toString());
             }
+        });
+        mBinding.submitQuery.setOnClickListener(v -> onSearch());
+        mBinding.clearQuery.setOnClickListener(v -> {
+            mBinding.keyword.requestFocus();
+            setKeyword("");
         });
         mBinding.mic.setOnClickListener(v -> mBinding.mic.start());
         mBinding.mic.setListener(this, new CustomTextListener() {
@@ -124,6 +146,16 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
                 requestKeywordFocus();
             }
         });
+    }
+
+    private void updateKeywordActions() {
+        if (mBinding.keywordActions.getVisibility() != View.VISIBLE) return;
+        boolean enabled = !empty();
+        if (mBinding.submitQuery.isEnabled() == enabled && mBinding.submitQuery.getAlpha() == (enabled ? 1f : 0.45f)) return;
+        for (View action : new View[]{mBinding.submitQuery, mBinding.clearQuery}) {
+            action.setEnabled(enabled);
+            action.setAlpha(enabled ? 1f : 0.45f);
+        }
     }
 
     private void setRecyclerView() {
@@ -332,6 +364,11 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
         cancelWordUiUpdate();
         mRecordAdapter.add(keyword);
         Util.hideKeyboard(mBinding.keyword);
+        if (editingQuery()) {
+            setResult(RESULT_OK, new Intent().putExtra(EXTRA_KEYWORD, keyword));
+            finish();
+            return;
+        }
         // Keep the input and suggestion list intact so Back restores the chosen item.
         CollectActivity.start(this, keyword);
     }
@@ -416,6 +453,9 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
     }
 
     private boolean handleKeywordKey(KeyEvent event) {
+        if (KeyUtil.isUpKey(event) && mBinding.submitQuery.isShown() && mBinding.submitQuery.isEnabled()) {
+            return mBinding.submitQuery.requestFocus();
+        }
         if (!KeyUtil.isRightKey(event)) return false;
         if (mBinding.keyword.getSelectionEnd() < mBinding.keyword.getText().length()) return false;
         if (!empty()) {
@@ -539,6 +579,7 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
     @Override
     protected void onResume() {
         super.onResume();
+        mRecordAdapter.refresh();
         focus.invalidate();
         resumeFocusGeneration = focus.snapshot();
         restoreAfterResume = true;

@@ -21,12 +21,10 @@
     <string name="library_resources">播放資源</string>
     <string name="library_resource_count">找到 %1$d 個資源</string>
     <string name="library_source_supplement">片源補充</string>
-    <string name="library_search_title">搜尋「%1$s」</string>
     <string name="library_search_all">全部</string>
     <string name="library_search_movies">電影</string>
     <string name="library_search_series">劇集</string>
     <string name="library_search_pending">正在搜尋作品與片源…</string>
-    <string name="library_tmdb_error">影片資料暫時無法使用，片源結果仍可瀏覽</string>
     <string name="library_search_empty">暫未找到相關作品</string>
     <string name="library_more">更多資料</string>
     <string name="library_retry">重試</string>

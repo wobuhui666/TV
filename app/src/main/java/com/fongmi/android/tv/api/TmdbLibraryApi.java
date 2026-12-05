@@ -5,6 +5,11 @@ import com.fongmi.android.tv.bean.DiscoverDetail;
 import com.fongmi.android.tv.bean.DiscoverMediaKey;
 import com.fongmi.android.tv.bean.LibraryMedia;
 import com.fongmi.android.tv.bean.Vod;
+import com.fongmi.android.tv.calendar.CalendarFacts;
+import com.fongmi.android.tv.calendar.AiringCalendarEntry;
+import com.fongmi.android.tv.calendar.AiringCalendarPage;
+import com.fongmi.android.tv.calendar.CalendarProvider;
+import com.fongmi.android.tv.calendar.CalendarScheduleKind;
 import com.fongmi.android.tv.utils.TmdbEndpoint;
 import com.fongmi.android.tv.utils.TmdbNetwork;
 import com.google.gson.JsonArray;
@@ -38,6 +43,7 @@ import okhttp3.Request;
 import okhttp3.Response;
 
 public final class TmdbLibraryApi {
+    public record CalendarMetadata(LibraryMedia.Metadata metadata, CalendarFacts facts) { }
     public interface Listener<T> {
         void onSuccess(T value);
         void onError(Exception error);
@@ -81,6 +87,36 @@ public final class TmdbLibraryApi {
         return Map.of("air_date.gte", date.toString(), "air_date.lte", date.toString(),
                 "timezone", "Asia/Shanghai", "page", String.valueOf(Math.max(1, page)),
                 "include_adult", "false", "sort_by", "popularity.desc");
+    }
+
+    /** Calendar filtering needs complete numeric and categorical fields, not display captions. */
+    public static void calendarPage(LocalDate date, int page, String apiKey, Object tag,
+                                    Listener<AiringCalendarPage> listener) {
+        int requested = Math.max(1, page);
+        get("discover/tv", calendarParams(date, requested), apiKey, tag, body -> {
+            Page parsed = parsePage(body, DiscoverMediaKey.TV);
+            if (parsed.page() != requested) throw new IllegalArgumentException("Unexpected TMDB calendar page");
+            Map<String, CalendarFacts> facts = new java.util.HashMap<>();
+            for (JsonElement element : array(object(body), "results")) if (element.isJsonObject()) {
+                JsonObject item = element.getAsJsonObject();
+                long id = longNumber(item, "id");
+                if (id > 0) facts.put(DiscoverMediaKey.of(DiscoverMediaKey.TV, id).toString(),
+                        CalendarFacts.tmdb(item));
+            }
+            List<AiringCalendarEntry> entries = new ArrayList<>();
+            for (Vod item : parsed.items()) if (facts.containsKey(item.getId())) {
+                entries.add(new AiringCalendarEntry(item, date, List.of(), null,
+                        List.of(), CalendarProvider.TMDB,
+                        CalendarScheduleKind.EXACT, "", 0, "", facts.get(item.getId())));
+            }
+            return new AiringCalendarPage(entries, parsed.page(), parsed.totalPages());
+        }, listener);
+    }
+
+    public static void calendarDetail(DiscoverMediaKey key, String apiKey, Object tag, Listener<CalendarMetadata> listener) {
+        get("tv/" + key.getId(), Map.of("append_to_response", "images,alternative_titles", "include_image_language", "zh,en,ja,ko,null"),
+                apiKey, tag, body -> new CalendarMetadata(parseMetadata(key, body),
+                        CalendarFacts.tmdb(object(body))), listener);
     }
 
     public static void detail(DiscoverMediaKey key, String apiKey, Object tag, Listener<LibraryMedia.Metadata> listener) {

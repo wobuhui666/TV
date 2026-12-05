@@ -11,12 +11,16 @@ Exo feeds it PCM captured at the output, aligned to the playout clock, at up to
 20 Hz. The unmodified core sources are included under `reference/`.
 
 `AlwaveCapsules.kt` ports `CapsuleMetrics`, the closed-form spring solver and
-the spring follower. `PlaybackSpectrumView` draws the white variant natively.
+the spring follower. `PlaybackSpectrumView` draws the capsules natively.
 The upstream defaults are retained: width 4, spacing 3, height ratio 0.9,
 width expansion 0.145, play duration/damping 0.325/0.83, pause 0.60/1.0,
 frame clamp 1/30 s, substeps 1/120 s. The 44 × 36 logical reference rectangle
 is uniformly scaled and centered inside the control bar's 28 × 24 dp view,
 preserving capsule proportions and leaving an 8 dp gap before the title.
+The app uses the title's theme foreground at 217/255 (about 85%) opacity: soft
+white in dark mode and dark gray in light mode, updated when the theme changes.
+This is an intentional presentation adjustment from upstream's fully opaque
+white; geometry and spring parameters retain the defaults above.
 
 Unmodified reference sources and their hashes are listed in [source.json](source.json).
 `tools/testing/generate-alwave-reference.mjs` compiles these TypeScript sources

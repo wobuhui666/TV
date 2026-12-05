@@ -45,6 +45,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -63,6 +64,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
@@ -92,6 +94,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.graphics.toArgb
 import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.tv.material3.IconButton
@@ -111,6 +114,7 @@ import com.fongmi.android.tv.ui.components.tvTouchInput
 import com.fongmi.android.tv.ui.theme.JetStreamAnimations
 import com.fongmi.android.tv.ui.theme.JetStreamTheme
 import com.github.catvod.utils.Prefers
+import java.util.function.IntConsumer
 import kotlin.math.roundToLong
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -148,6 +152,14 @@ class JetStreamVodControlView @JvmOverloads constructor(
         val customLabel: String,
         val visible: Boolean,
         val commandKeys: List<String>
+    )
+
+    private data class PlayerEngineMenu(
+        val engine: Int,
+        val debugEnabled: Boolean,
+        val selectEngine: IntConsumer,
+        val openExternalPlayer: Runnable,
+        val toggleDebug: Runnable
     )
 
     private val seekConfirmKeys = SeekConfirmKeySequence()
@@ -190,6 +202,7 @@ class JetStreamVodControlView @JvmOverloads constructor(
     private var infoPosition by mutableStateOf("")
     private var infoDuration by mutableStateOf("")
     private var activeGroup by mutableStateOf<String?>(null)
+    private var playerEngineMenu by mutableStateOf<PlayerEngineMenu?>(null)
     private var controlFocused by mutableStateOf(false)
     private var settingsCloseFocus by mutableLongStateOf(0L)
     private var drawerFocusKey by mutableStateOf<String?>(null)
@@ -283,7 +296,10 @@ class JetStreamVodControlView @JvmOverloads constructor(
 
     fun setControlsVisible(visible: Boolean) {
         controlPanelVisible = visible
-        if (!visible) preferredControl = null
+        if (!visible) {
+            preferredControl = null
+            playerEngineMenu = null
+        }
     }
 
     fun setEpisodeSelectionVisible(visible: Boolean) {
@@ -291,7 +307,7 @@ class JetStreamVodControlView @JvmOverloads constructor(
     }
 
     fun restoreEpisodeSelectionFocus() {
-        activeGroup = null
+        showGroup(null)
         preferredControl = if (episodePickerVisible) "episodes" else null
     }
 
@@ -354,9 +370,38 @@ class JetStreamVodControlView @JvmOverloads constructor(
 
     @JvmOverloads
     fun showGroup(group: String?, focusKey: String? = null) {
+        playerEngineMenu = null
         drawerFocusKey = focusKey
         activeGroup = group?.takeIf { hasVisibleCommands(it) }
     }
+
+    fun showPlayerEngineMenu(
+        engine: Int,
+        debugEnabled: Boolean,
+        selectEngine: IntConsumer,
+        openExternalPlayer: Runnable,
+        toggleDebug: Runnable
+    ) {
+        if (!hasVisibleCommands(GROUP_SETTINGS)) return
+        activeGroup = GROUP_SETTINGS
+        drawerFocusKey = null
+        playerEngineMenu = PlayerEngineMenu(engine, debugEnabled, selectEngine, openExternalPlayer, toggleDebug)
+        listener?.onShowControls()
+    }
+
+    fun updatePlayerEngine(engine: Int) {
+        val menu = playerEngineMenu ?: return
+        if (menu.engine != engine) playerEngineMenu = menu.copy(engine = engine)
+    }
+
+    fun dismissPlayerEngineMenu(): Boolean {
+        if (playerEngineMenu == null) return false
+        showGroup(GROUP_SETTINGS, PLAYER_COMMAND)
+        listener?.onShowControls()
+        return true
+    }
+
+    fun isPlayerEngineMenuOpen(): Boolean = playerEngineMenu != null
 
     fun groupForCommand(key: String): String? = commandGroups.firstOrNull { key in it.commandKeys }?.key
 
@@ -665,7 +710,8 @@ class JetStreamVodControlView @JvmOverloads constructor(
                     AndroidView(
                         factory = { PlaybackSpectrumView(it) },
                         modifier = Modifier.size(width = 28.dp, height = 24.dp),
-                        update = { it.bind(spectrum, controlPanelVisible && isPlaying) }
+                        update = { it.bind(spectrum, controlPanelVisible && isPlaying,
+                            colorScheme.onSurface.copy(alpha = 0.85f).toArgb()) }
                     )
                     Spacer(Modifier.width(8.dp))
                 }
@@ -770,23 +816,34 @@ class JetStreamVodControlView @JvmOverloads constructor(
     private fun BoxScope.SettingsDrawer() {
         val group = activeGroup
         val groupState = commandGroups.firstOrNull { it.key == group && it.visible }
-        val visibleCommands = groupState?.commandKeys?.mapNotNull { key ->
+        val engineMenu = playerEngineMenu
+        val enginePage = engineMenu != null
+        val groupCommands = groupState?.commandKeys?.mapNotNull { key ->
             commands[key]?.takeIf { it.visible && it.label.isNotEmpty() }?.let { key to it }
         }.orEmpty()
-        val open = group != null && visibleCommands.isNotEmpty()
-        var focusedIndex by remember(group) { mutableStateOf(0) }
+        val visibleCommands = if (engineMenu != null) listOf(
+            ENGINE_EXO_COMMAND to CommandState("", stringResource(R.string.play_exo), true, engineMenu.engine == PlayerSetting.ENGINE_EXO),
+            ENGINE_MPV_COMMAND to CommandState("", stringResource(R.string.play_mpv), true, engineMenu.engine == PlayerSetting.ENGINE_MPV),
+            EXTERNAL_PLAYER_COMMAND to CommandState("", stringResource(R.string.playback_external_player), true, false)
+        ) else groupCommands
+        val open = group != null && groupCommands.isNotEmpty()
+        var focusedIndex by remember(group, enginePage) { mutableStateOf(0) }
+        var debugFocused by remember(enginePage) { mutableStateOf(false) }
         // Keep the last content for the exit transition. Clearing activeGroup used to
         // remove the title/actions immediately and slide out an empty drawer.
         var lastGroupState by remember { mutableStateOf(groupState) }
         var lastCommands by remember { mutableStateOf(visibleCommands) }
+        var lastEnginePage by remember { mutableStateOf(enginePage) }
         SideEffect {
             if (open) {
                 lastGroupState = groupState
                 lastCommands = visibleCommands
+                lastEnginePage = enginePage
             }
         }
         val displayedGroup = if (open) groupState else lastGroupState
         val displayedCommands = if (open) visibleCommands else lastCommands
+        val displayedEnginePage = if (open) enginePage else lastEnginePage
 
         AnimatedVisibility(
             visible = open,
@@ -803,8 +860,11 @@ class JetStreamVodControlView @JvmOverloads constructor(
             val colorScheme = MaterialTheme.colorScheme
             val keys = displayedCommands.map { it.first }
             val requesters = remember(keys) { List(keys.size) { FocusRequester() } }
-            val listState = rememberLazyListState()
-            LaunchedEffect(group, keys) {
+            val debugRequester = remember { FocusRequester() }
+            val groupListState = rememberLazyListState()
+            val engineListState = rememberLazyListState()
+            val listState = if (displayedEnginePage) engineListState else groupListState
+            LaunchedEffect(group, keys, open) {
                 if (open && keys.isNotEmpty()) {
                     val requested = keys.indexOf(drawerFocusKey)
                     val selected = visibleCommands.indexOfFirst { it.second.selected }
@@ -814,7 +874,11 @@ class JetStreamVodControlView @JvmOverloads constructor(
                         else -> 0
                     }
                     drawerFocusKey = null
-                    listState.scrollToItem(focusedIndex)
+                    if (listState.layoutInfo.visibleItemsInfo.any { it.key == keys[focusedIndex] }) {
+                        listState.scrollToItem(listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset)
+                    } else {
+                        listState.scrollToItem(focusedIndex)
+                    }
                     requesters[focusedIndex].requestFocus()
                 }
             }
@@ -829,28 +893,53 @@ class JetStreamVodControlView @JvmOverloads constructor(
                         if (!open) return@onPreviewKeyEvent false
                         if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                         when (event.key) {
-                            Key.DirectionLeft, Key.Back -> { closeSettingsDrawer(); true }
-                            Key.DirectionUp -> focusedIndex == 0
-                            Key.DirectionDown -> focusedIndex == visibleCommands.lastIndex
+                            Key.DirectionLeft -> {
+                                if (event.nativeKeyEvent.repeatCount == 0 && !dismissPlayerEngineMenu()) closeSettingsDrawer()
+                                true
+                            }
+                            Key.Back -> {
+                                if (enginePage) return@onPreviewKeyEvent false
+                                closeSettingsDrawer()
+                                true
+                            }
+                            Key.DirectionUp -> debugFocused || (!enginePage && focusedIndex == 0)
+                            Key.DirectionDown -> !debugFocused && focusedIndex == visibleCommands.lastIndex
                             Key.DirectionRight -> true
                             else -> false
                         }
                     }
                     .padding(vertical = 18.dp)
             ) {
-                Text(
-                    text = displayedGroup?.let { groupLabel(it, panelTitle = true) }.orEmpty(),
-                    color = colorScheme.onSurface,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 6.dp)
-                )
+                Box(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
+                    Text(
+                        text = if (displayedEnginePage) stringResource(R.string.player_engine)
+                            else displayedGroup?.let { groupLabel(it, panelTitle = true) }.orEmpty(),
+                        color = colorScheme.onSurface,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.align(Alignment.CenterStart)
+                            .padding(end = if (displayedEnginePage) 48.dp else 0.dp, top = 6.dp, bottom = 6.dp)
+                    )
+                    if (displayedEnginePage) PlayerEngineDebugButton(
+                        enabled = open,
+                        selected = engineMenu?.debugEnabled == true,
+                        modifier = Modifier.align(Alignment.CenterEnd).focusRequester(debugRequester)
+                            .onFocusChanged { debugFocused = it.isFocused }
+                            .focusProperties { down = requesters.first() },
+                        onClick = {
+                            playerEngineMenu?.let {
+                                dismissPlayerEngineMenu()
+                                it.toggleDebug.run()
+                            }
+                        }
+                    )
+                }
                 Spacer(Modifier.height(6.dp))
                 LazyColumn(
                     state = listState,
-                    modifier = Modifier.tvContentFade(displayedGroup?.key),
+                    modifier = Modifier.tvContentFade(if (displayedEnginePage) PLAYER_COMMAND else displayedGroup?.key),
                     contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
@@ -858,14 +947,19 @@ class JetStreamVodControlView @JvmOverloads constructor(
                         val isSyncplaySwitch = item.first == "syncplay_toggle"
                         MaterialSettingsButton(
                             enabled = open,
-                            onClick = { triggerCommand(item.first, false) },
-                            onLongClick = { triggerCommand(item.first, true) },
+                            onClick = {
+                                if (displayedEnginePage) selectPlayerEngineCommand(item.first)
+                                else triggerCommand(item.first, false)
+                            },
+                            onLongClick = if (displayedEnginePage) null else { { triggerCommand(item.first, true) } },
                             selected = item.second.selected,
+                            selectionRow = displayedEnginePage,
                             style = MaterialSettingsButtonStyle.Tonal,
                             shape = RoundedCornerShape(16.dp),
                             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
                             modifier = Modifier.fillMaxWidth().heightIn(min = 40.dp).focusRequester(requesters[index])
                                 .onFocusChanged { if (it.isFocused) focusedIndex = index }
+                                .then(if (displayedEnginePage && index == 0) Modifier.focusProperties { up = debugRequester } else Modifier)
                                 .then(if (isSyncplaySwitch) Modifier.semantics {
                                     role = Role.Switch
                                     toggleableState = if (item.second.selected) ToggleableState.On else ToggleableState.Off
@@ -880,7 +974,7 @@ class JetStreamVodControlView @JvmOverloads constructor(
                             }
                             val showValue = title.isNotEmpty() && value != title && value != placeholder
                             Column(
-                                modifier = if (isSyncplaySwitch) Modifier.weight(1f) else Modifier.fillMaxWidth(),
+                                modifier = if (isSyncplaySwitch || displayedEnginePage) Modifier.weight(1f) else Modifier.fillMaxWidth(),
                                 verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
                                 Text(
@@ -893,7 +987,7 @@ class JetStreamVodControlView @JvmOverloads constructor(
                                 )
                                 if (showValue) Text(
                                     text = value,
-                                    color = androidx.compose.material3.LocalContentColor.current.copy(alpha = 0.8f),
+                                    color = LocalContentColor.current.copy(alpha = 0.8f),
                                     fontSize = 13.sp,
                                     lineHeight = 18.sp,
                                     maxLines = 1,
@@ -917,12 +1011,40 @@ class JetStreamVodControlView @JvmOverloads constructor(
     }
 
     @Composable
+    private fun PlayerEngineDebugButton(enabled: Boolean, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+        TvFocusableSurface(
+            onClick = onClick,
+            modifier = modifier.size(40.dp),
+            enabled = enabled,
+            selected = selected,
+            shape = CircleShape,
+            containerColor = Color.Transparent
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_action_debug),
+                contentDescription = stringResource(R.string.player_debug),
+                modifier = Modifier.align(Alignment.Center).size(20.dp)
+            )
+        }
+    }
+
+    private fun selectPlayerEngineCommand(command: String) {
+        val menu = playerEngineMenu ?: return
+        dismissPlayerEngineMenu()
+        when (command) {
+            ENGINE_EXO_COMMAND -> menu.selectEngine.accept(PlayerSetting.ENGINE_EXO)
+            ENGINE_MPV_COMMAND -> menu.selectEngine.accept(PlayerSetting.ENGINE_MPV)
+            EXTERNAL_PLAYER_COMMAND -> menu.openExternalPlayer.run()
+        }
+    }
+
+    @Composable
     private fun commandTitle(key: String, command: CommandState): String {
         if (command.title.isNotBlank()) return command.title.trim()
         val titleRes = when (key) {
             "speed" -> R.string.playback_command_speed
             "scale" -> R.string.playback_command_scale
-            "player" -> R.string.playback_command_player
+            PLAYER_COMMAND -> R.string.playback_command_player
             "decode" -> R.string.playback_command_decode
             "opening" -> R.string.playback_command_opening
             "ending" -> R.string.playback_command_ending
@@ -940,7 +1062,7 @@ class JetStreamVodControlView @JvmOverloads constructor(
     }
 
     private fun closeSettingsDrawer() {
-        activeGroup = null
+        showGroup(null)
         settingsCloseFocus++
         listener?.onShowControls()
     }
@@ -1173,7 +1295,7 @@ class JetStreamVodControlView @JvmOverloads constructor(
     }
 
     private fun toggleGroup(group: String) {
-        activeGroup = if (activeGroup == group || !hasVisibleCommands(group)) null else group
+        showGroup(group.takeUnless { it == activeGroup })
         listener?.onShowControls()
     }
 
@@ -1197,7 +1319,7 @@ class JetStreamVodControlView @JvmOverloads constructor(
     private fun validateActiveGroup() {
         val group = activeGroup ?: return
         if (hasVisibleCommands(group)) return
-        activeGroup = null
+        showGroup(null)
         settingsCloseFocus++
     }
 
@@ -1248,6 +1370,10 @@ class JetStreamVodControlView @JvmOverloads constructor(
 
         private val PLAYLIST_COMMANDS = listOf("episodes", "line", "quality", "prev", "next", "change", "parse", "replay", "reset")
         private val CAPTION_COMMANDS = listOf("subtitle", "text", "audio", "video", "ai", "ai_language", "danmaku")
-        private val SETTINGS_COMMANDS = listOf("syncplay_toggle", "syncplay", "scale", "player", "decode", "opening", "ending", "edition", "chapter")
+        private const val PLAYER_COMMAND = "player"
+        private const val ENGINE_EXO_COMMAND = "player_exo"
+        private const val ENGINE_MPV_COMMAND = "player_mpv"
+        private const val EXTERNAL_PLAYER_COMMAND = "player_external"
+        private val SETTINGS_COMMANDS = listOf("syncplay_toggle", "syncplay", "scale", PLAYER_COMMAND, "decode", "opening", "ending", "edition", "chapter")
     }
 }

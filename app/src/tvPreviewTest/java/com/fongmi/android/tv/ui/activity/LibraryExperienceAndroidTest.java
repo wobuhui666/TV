@@ -20,6 +20,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
+import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -38,12 +39,15 @@ import com.fongmi.android.tv.bean.Result;
 import com.fongmi.android.tv.bean.Site;
 import com.fongmi.android.tv.bean.Vod;
 import com.fongmi.android.tv.db.AppDatabase;
+import com.fongmi.android.tv.setting.BrowseExperienceSettings;
 import com.fongmi.android.tv.setting.ExperienceMode;
 import com.fongmi.android.tv.setting.ExperienceSettings;
 import com.fongmi.android.tv.setting.PlayerSetting;
 import com.fongmi.android.tv.setting.Setting;
 import com.fongmi.android.tv.source.LibraryIdentity;
+import com.fongmi.android.tv.source.LibrarySearchIndex;
 import com.fongmi.android.tv.test.NativeUiEvidence;
+import com.fongmi.android.tv.ui.adapter.LibrarySearchAdapter;
 import com.fongmi.android.tv.ui.custom.JetStreamVodCardRootLayout;
 import com.fongmi.android.tv.ui.dialog.VodSelectionDialog;
 import com.fongmi.android.tv.ui.library.LibraryDetailState;
@@ -87,7 +91,7 @@ import static org.junit.Assert.*;
 /** Offline production activities with real reference artwork and a held media request. */
 @RunWith(AndroidJUnit4.class)
 public final class LibraryExperienceAndroidTest {
-    private static final String[] KEYS = {"tv_experience_mode_v1", "source_selection_mode", "tmdb_connection_mode", "tmdb_proxy_url", "incognito", "player_engine", "community_skip_enabled", "preload_next", "tv_light_theme", "tv_theme_mode", "player_scale"};
+    private static final String[] KEYS = {"tv_experience_mode_v1", "browse_search_filter", "source_selection_mode", "tmdb_connection_mode", "tmdb_proxy_url", "incognito", "player_engine", "community_skip_enabled", "preload_next", "tv_light_theme", "tv_theme_mode", "player_scale"};
     private final Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
     private final UiDevice device = UiDevice.getInstance(instrumentation);
     private final List<Activity> activities = new ArrayList<>();
@@ -115,8 +119,10 @@ public final class LibraryExperienceAndroidTest {
     private boolean series, anime, noSources, tmdbFails, holdDetails, holdSearch, summaryTypesMissing;
     private boolean directPrefetch, fallbackLogo, reorderedEpisodes, generatedEpisodes, absoluteEpisodes, holdLink;
     private boolean multipleSeasons, holdSecondSeason, multipleLines, longSeason, mixedQualities;
+    private int versionCount;
+    private boolean emptyVersions;
     private int longSeasonCount = 35;
-    private boolean folderSearch, snapshotTaken;
+    private boolean folderSearch, manySupplements, snapshotTaken;
     private String failedDetailSite = "", failedPlaybackSite = "", heldDetailSite = "";
 
     @Before public void setup() throws Exception {
@@ -146,6 +152,7 @@ public final class LibraryExperienceAndroidTest {
             }
             set(VodConfig.get(), "sites", sites); set(VodConfig.get(), "home", sites.get(0));
             ExperienceSettings.putMode(ExperienceMode.LIBRARY);
+            BrowseExperienceSettings.putSearchFilterMode(0);
             Prefers.put("source_selection_mode", "LEGACY"); Prefers.put("incognito", true);
             Prefers.put("community_skip_enabled", false); Prefers.put("preload_next", false);
             PlayerSetting.putEngine(PlayerSetting.ENGINE_EXO);
@@ -309,6 +316,14 @@ public final class LibraryExperienceAndroidTest {
         assertEquals(0, plays.get());
         awaitArtwork(detail);
         capturePage(detail, "library-movie-reference");
+        Bitmap screenshot = instrumentation.getUiAutomation().takeScreenshot();
+        assertNotNull("Rendered hero actions", screenshot);
+        try {
+            assertCenteredHeroContent(screenshot, "play");
+            assertCenteredHeroContent(screenshot, "source");
+            assertCenteredHeroContent(screenshot, "keep");
+            assertCenteredHeroContent(screenshot, "more");
+        } finally { screenshot.recycle(); }
         captureLowerSections(detail, "library-movie-sections");
         focus(detail, "play");
         instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
@@ -702,6 +717,46 @@ public final class LibraryExperienceAndroidTest {
         assertEquals("Navigating search never starts playback", 0, plays.get());
     }
 
+    @Test public void browsingSourceGroupsKeepsTheFocusedPosterWhenCatalogArrivesAboveIt() throws Exception {
+        manySupplements = holdSearch = true;
+        int previousFilter = BrowseExperienceSettings.getSearchFilterMode();
+        main(() -> BrowseExperienceSettings.putSearchFilterMode(0));
+        try {
+            LibrarySearchActivity search = (LibrarySearchActivity) instrumentation.startActivitySync(
+                    new Intent(instrumentation.getTargetContext(), LibrarySearchActivity.class)
+                            .putExtra("keyword", "野兽之心").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            activities.add(search);
+            assertTrue("TMDB search is in flight", searchEntered.await(10, TimeUnit.SECONDS));
+            RecyclerView results = search.findViewById(R.id.results);
+            LibrarySearchAdapter adapter = (LibrarySearchAdapter) results.getAdapter();
+            await("Both source groups render before metadata", () -> adapter.sourceSections().size() == 2 && adapter.getItemCount() == 52);
+            assertEquals(List.of("影视源一", "影视源二"), adapter.sourceSections().stream().map(LibrarySearchAdapter.Row::getHeading).toList());
+
+            LibrarySearchIndex.Snapshot before = (LibrarySearchIndex.Snapshot) field(search, "snapshot");
+            Vod entry = before.supplements().stream().filter(vod -> vod.getSiteKey().equals("fixture-b") && vod.getId().equals("supplement-8")).findFirst().orElseThrow();
+            String key = "source:" + LibraryIdentity.sourceKey(entry);
+            int position = adapter.positionOf(key);
+            main(() -> ((GridLayoutManager) results.getLayoutManager()).scrollToPositionWithOffset(position, 12));
+            await("The later source row is laid out", () -> results.findViewHolderForAdapterPosition(position) != null);
+            main(() -> assertTrue(results.findViewHolderForAdapterPosition(position).itemView.requestFocus()));
+            int top = search.getCurrentFocus().getTop();
+
+            holdSearch = false;
+            releaseSearch.countDown();
+            await("Catalog merges without moving focus out of the current source row", () -> {
+                RecyclerView.ViewHolder holder = results.findViewHolderForAdapterPosition(adapter.positionOf(key));
+                return searchComplete(search) && holder != null && holder.itemView == search.getCurrentFocus();
+            });
+            assertEquals("The focused source remains at the same viewport offset", top, search.getCurrentFocus().getTop(), 2);
+            instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN);
+            await("Down continues deeper into the same source",
+                    () -> search.getCurrentFocus() != null && results.getChildAdapterPosition(search.getCurrentFocus()) > adapter.positionOf(key));
+            NativeUiEvidence.capture("library-search-source-groups");
+        } finally {
+            main(() -> BrowseExperienceSettings.putSearchFilterMode(previousFilter));
+        }
+    }
+
     @Test public void modeSelectionKeepsPlaybackAndSourcePreferences() {
         main(() -> Prefers.put("player_scale", 2));
         ExperienceModeActivity mode = (ExperienceModeActivity) instrumentation.startActivitySync(new Intent(instrumentation.getTargetContext(), ExperienceModeActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); activities.add(mode);
@@ -754,6 +809,203 @@ public final class LibraryExperienceAndroidTest {
         assertEquals("fixture-b", video.getIntent().getStringExtra("key"));
         instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
         await("Manual card focus returns", () -> video.isDestroyed() && detail.hasWindowFocus() && ("resource:" + LibraryIdentity.sourceKey(resource(detail, "fixture-b"))).equals(focused(detail)));
+    }
+
+    @Test public void movieVersionsExpandInlineAndRestoreTheChosenFileAfterPlayback() {
+        versionCount = 3;
+        LibraryDetailActivity detail = open(false, false);
+        await("Version source cards", () -> !((LibraryResourcesController) field(detail, "resources")).isRunning());
+        chooseResource(detail, "fixture-b");
+        await("Versions appear on the detail page", () -> state(detail).getVersions() != null && state(detail).getVersions().getFiles().size() == 3);
+        assertTrue(detail.hasWindowFocus());
+        assertEquals(0, plays.get());
+        assertTrue(state(detail).getVersions().getLines().isEmpty());
+        String file = state(detail).getVersions().getFiles().get(1).getKey();
+        String first = state(detail).getVersions().getFiles().get(0).getKey();
+        focus(detail, first);
+        device.pressDPadRight();
+        await("Right selects the next version card", () -> file.equals(focused(detail)));
+        Rect firstBounds = detailNode(first).getVisibleBounds(), secondBounds = detailNode(file).getVisibleBounds();
+        assertTrue("Version cards share a horizontal row", Math.abs(firstBounds.top - secondBounds.top) <= 2
+                && firstBounds.right < secondBounds.left);
+        assertTrue("Each card takes less than a third of the screen", secondBounds.width() < device.getDisplayWidth() / 3);
+        await("The filename follows the focused card", () -> state(detail).getVersions().getFiles().get(1).getOverview().equals(detailNode("versionFilename").getText()));
+        device.pressDPadDown();
+        await("Down leaves the version row", () -> "mediaInformation".equals(focused(detail)));
+        device.pressDPadUp();
+        await("Up restores the browsed version", () -> file.equals(focused(detail)));
+        capturePage(detail, "library-inline-versions");
+        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
+        VideoActivity video = awaitPlayer();
+        await("Explicit version requests media", () -> plays.get() == 1);
+        assertEquals(List.of("movie-cut-2"), requestedMedia);
+        device.pressBack();
+        await("Return keeps the inline list", () -> video.isDestroyed() && detail.hasWindowFocus() && state(detail).getVersions() != null);
+        awaitRestoredPlaybackFocus(detail, file);
+        device.pressBack();
+        await("Back collapses without leaving", () -> state(detail).getVersions() == null && detail.hasWindowFocus());
+        assertFocused(detail, "resource:" + LibraryIdentity.sourceKey(resource(detail, "fixture-b")));
+        chooseResource(detail, "fixture-b");
+        await("Saved version still allows explicit choices", () -> state(detail).getVersions() != null && state(detail).getVersions().getFiles().size() == 3);
+        assertEquals(1, plays.get());
+        awaitRestoredPlaybackFocus(detail, file);
+    }
+
+    @Test public void inlineLinesSwitchWithoutPlaybackAndRemoteBackRestoresTheResource() {
+        multipleLines = true;
+        LibraryDetailActivity detail = open(true, false);
+        await("Line source cards", () -> !((LibraryResourcesController) field(detail, "resources")).isRunning());
+        chooseResource(detail, "fixture-a");
+        await("Inline lines ready", () -> state(detail).getVersions() != null && state(detail).getVersions().getLines().size() == 2);
+        focus(detail, state(detail).getVersions().getFiles().get(0).getKey());
+        device.pressDPadUp();
+        await("Up reaches selected line", () -> state(detail).getVersions().getLines().get(0).getKey().equals(focused(detail)));
+        String secondLine = state(detail).getVersions().getLines().get(1).getKey();
+        device.pressDPadRight();
+        await("Right moves focus to the second line", () -> secondLine.equals(focused(detail)));
+        assertTrue("Moving focus keeps the first line selected", state(detail).getVersions().getLines().get(0).getSelected());
+        capturePage(detail, "library-inline-lines-focused");
+        device.pressDPadCenter();
+        await("Second line selected", () -> state(detail).getVersions().getLines().get(1).getSelected());
+        device.pressDPadDown();
+        await("Down enters the new line", () -> state(detail).getVersions().getFiles().get(0).getKey().equals(focused(detail)));
+        device.pressDPadRight();
+        String secondFile = state(detail).getVersions().getFiles().get(1).getKey();
+        await("Right browses the second file", () -> secondFile.equals(focused(detail)));
+        device.pressDPadUp();
+        await("Up returns from any file to its line", () -> state(detail).getVersions().getLines().get(1).getKey().equals(focused(detail)));
+        device.pressDPadDown();
+        await("Down restores the browsed file", () -> secondFile.equals(focused(detail)));
+        assertEquals(0, plays.get());
+        capturePage(detail, "library-inline-lines");
+        device.pressBack();
+        await("Back keeps the detail page", () -> state(detail).getVersions() == null && detail.hasWindowFocus());
+        assertFocused(detail, "resource:" + LibraryIdentity.sourceKey(resource(detail, "fixture-a")));
+    }
+
+    @Test public void cancellingManualVersionLoadingRejectsTheLateResponse() throws Exception {
+        versionCount = 3; holdDetails = true;
+        LibraryDetailActivity detail = open(false, false);
+        await("Manual source ready", () -> !((LibraryResourcesController) field(detail, "resources")).isRunning());
+        chooseResource(detail, "fixture-a");
+        assertTrue(detailsEntered.await(10, TimeUnit.SECONDS));
+        await("Manual loading starts", () -> state(detail).getVersions() != null && state(detail).getVersions().getLoading());
+        device.pressBack();
+        await("Manual loading cancelled", () -> state(detail).getVersions() == null);
+        holdDetails = false; releaseDetails.countDown();
+        await("Cancelled detail settles", () -> fixture.dispatcher().runningCallsCount() == 0);
+        assertNull(state(detail).getVersions());
+        assertEquals(0, plays.get());
+        assertTrue(detail.hasWindowFocus());
+    }
+
+    @Test public void emptyVersionResultsRetryFreshDetailInline() {
+        emptyVersions = true;
+        LibraryDetailActivity detail = open(false, false);
+        await("Empty-version source ready", () -> !((LibraryResourcesController) field(detail, "resources")).isRunning());
+        chooseResource(detail, "fixture-a");
+        await("Empty version status", () -> state(detail).getVersions() != null
+                && detail.getString(R.string.library_versions_empty).equals(state(detail).getVersions().getStatus()));
+        assertEquals(0, plays.get());
+        emptyVersions = false; versionCount = 2;
+        click(detail, "versionRetry");
+        await("Retry fetches new files", () -> state(detail).getVersions() != null && state(detail).getVersions().getFiles().size() == 2);
+        assertEquals(0, plays.get());
+    }
+
+    @Test public void failedVersionDetailsRetryWithoutOpeningADialog() {
+        versionCount = 2; failedDetailSite = "/fixture-b";
+        LibraryDetailActivity detail = open(false, false);
+        await("Failing-version source ready", () -> !((LibraryResourcesController) field(detail, "resources")).isRunning());
+        chooseResource(detail, "fixture-b");
+        await("Inline failure shown", () -> state(detail).getVersions() != null
+                && detail.getString(R.string.library_versions_error).equals(state(detail).getVersions().getStatus()));
+        assertTrue(detail.hasWindowFocus());
+        failedDetailSite = "";
+        click(detail, "versionRetry");
+        await("Retry recovers files", () -> state(detail).getVersions() != null && state(detail).getVersions().getFiles().size() == 2);
+        assertEquals(0, plays.get());
+    }
+
+    @Test public void largeVersionListsScrollAndKeepFocusAcrossAppearanceChanges() {
+        versionCount = 120;
+        LibraryDetailActivity detail = open(false, false);
+        await("Large-version source ready", () -> !((LibraryResourcesController) field(detail, "resources")).isRunning());
+        chooseResource(detail, "fixture-a");
+        await("Large catalogue available", () -> state(detail).getVersions() != null && state(detail).getVersions().getFiles().size() == 120);
+        String last = state(detail).getVersions().getFiles().get(119).getKey();
+        focus(detail, last);
+        Rect bounds = detailNode(last).getVisibleBounds();
+        assertTrue(bounds.height() > 0 && bounds.top >= 0 && bounds.bottom <= device.getDisplayHeight());
+        LibraryDetailView view = host(detail);
+        main(view::refreshTheme);
+        assertFocused(detail, last);
+        device.pressDPadLeft();
+        await("Left moves within the catalogue", () -> state(detail).getVersions().getFiles().get(118).getKey().equals(focused(detail)));
+        await("The full filename follows long-row navigation", () -> state(detail).getVersions().getFiles().get(118).getOverview().equals(detailNode("versionFilename").getText()));
+        device.pressDPadUp();
+        await("Up returns to the source card", () -> state(detail).getVersions().getSourceKey().equals(focused(detail)));
+        device.pressDPadDown();
+        await("Down restores the distant version card", () -> state(detail).getVersions().getFiles().get(118).getKey().equals(focused(detail)));
+        assertEquals(0, plays.get());
+        capturePage(detail, "library-inline-long-files");
+    }
+
+    @Test public void anotherResourceReplacesPendingVersionsAndTheSameCardCollapses() throws Exception {
+        versionCount = 2; holdDetails = true; heldDetailSite = "/fixture-a";
+        LibraryDetailActivity detail = open(false, false);
+        await("Version replacement sources", () -> !((LibraryResourcesController) field(detail, "resources")).isRunning());
+        chooseResource(detail, "fixture-a");
+        assertTrue(detailsEntered.await(10, TimeUnit.SECONDS));
+        chooseResource(detail, "fixture-b");
+        String owner = "resource:" + LibraryIdentity.sourceKey(resource(detail, "fixture-b"));
+        await("Second resource expands", () -> state(detail).getVersions() != null
+                && owner.equals(state(detail).getVersions().getSourceKey()) && state(detail).getVersions().getFiles().size() == 2);
+        holdDetails = false; releaseDetails.countDown();
+        await("Old detail request settles", () -> fixture.dispatcher().runningCallsCount() == 0);
+        assertEquals(owner, state(detail).getVersions().getSourceKey());
+        chooseResource(detail, "fixture-b");
+        await("Same card collapses", () -> state(detail).getVersions() == null);
+        assertEquals(0, plays.get());
+        assertFocused(detail, owner);
+    }
+
+    @Test public void manualVersionPlaybackFailureReturnsToThatFileWithoutSwitchingSource() {
+        versionCount = 2; failedPlaybackSite = "/fixture-a";
+        LibraryDetailActivity detail = open(false, false);
+        await("Manual version failure source", () -> !((LibraryResourcesController) field(detail, "resources")).isRunning());
+        chooseResource(detail, "fixture-a");
+        await("Failure test choices", () -> state(detail).getVersions() != null && state(detail).getVersions().getFiles().size() == 2);
+        String file = state(detail).getVersions().getFiles().get(1).getKey();
+        click(detail, file);
+        await("Failed version returns inline", () -> plays.get() == 1 && !(boolean) field(detail, "playbackActive") && detail.hasWindowFocus());
+        awaitRestoredPlaybackFocus(detail, file);
+        assertNotNull(state(detail).getVersions());
+        assertEquals(List.of("/fixture-a"), requestedSites);
+    }
+
+    @Test public void primaryPlayStillUsesAutomaticSelectionWithSeveralLines() {
+        multipleLines = true;
+        LibraryDetailActivity detail = open(true, false);
+        await("Automatic line source", () -> !((LibraryResourcesController) field(detail, "resources")).isRunning());
+        click(detail, "play");
+        awaitPlayer();
+        await("Primary playback remains direct", () -> plays.get() == 1);
+        assertNull(state(detail).getVersions());
+        assertEquals(List.of("first"), requestedMedia);
+    }
+
+    @Test public void switchingSeasonClearsInlineVersions() {
+        multipleSeasons = true;
+        LibraryDetailActivity detail = open(true, false);
+        await("Season version sources", () -> !((LibraryResourcesController) field(detail, "resources")).isRunning());
+        chooseResource(detail, "fixture-a");
+        await("Season versions open", () -> state(detail).getVersions() != null && state(detail).getVersions().getFiles().size() == 4);
+        click(detail, "seasonSelector");
+        UiObject2 second = device.wait(Until.findObject(By.text(detail.getString(R.string.library_season, 2))), 10000);
+        assertNotNull(second); second.click();
+        await("New season clears old versions", () -> state(detail).getVersions() == null && (int) field(detail, "selectedSeason") == 2);
+        assertEquals(0, plays.get());
     }
 
     @Test public void playerSourceControlReturnsToUnifiedResourcesWithCurrentProgress() {
@@ -1493,6 +1745,27 @@ public final class LibraryExperienceAndroidTest {
         await("Supplemental catalogue data loaded", () -> field(detail, "extras") != null);
     }
     private int brightness(int color) { return (Color.red(color) + Color.green(color) + Color.blue(color)) / 3; }
+    private void assertCenteredHeroContent(Bitmap screenshot, String key) {
+        Rect button = detailNode(key).getVisibleBounds();
+        Rect interior = new Rect(button);
+        // Stay inside the pill or circle to sample its glyphs without the artwork and focus border.
+        interior.inset(button.width() / 4, button.height() / 6);
+        int top = interior.bottom, bottom = interior.top - 1;
+        for (int y = interior.top; y < interior.bottom; y++) {
+            for (int x = interior.left; x < interior.right; x++) {
+                int pixel = brightness(screenshot.getPixel(x, y));
+                if ("play".equals(key) ? pixel < 96 : pixel > 180) {
+                    top = Math.min(top, y);
+                    bottom = y;
+                    break;
+                }
+            }
+        }
+        assertTrue("Visible glyphs for " + key, bottom >= top);
+        assertEquals(key + " glyphs are vertically centered", button.exactCenterY(),
+                (top + bottom + 1) / 2f, Math.max(2f, button.height() * .04f));
+    }
+
     private String accessibilityState(String key) {
         AccessibilityNodeInfo root = instrumentation.getUiAutomation().getRootInActiveWindow();
         if (root == null) return "";
@@ -1591,15 +1864,44 @@ public final class LibraryExperienceAndroidTest {
         Vod item = new Vod(); item.setId("fixture-work"); item.setName(work().getName()); item.setYear("2026"); item.setTypeName(series ? "电视剧" : "电影"); item.setPic(work().getPic()); item.setRemarks(mixedQualities && url.encodedPath().equals("/fixture-b") ? "4K" : "1080P");
         if (url.queryParameter("ids") != null) {
             item.setPlayFrom("线路一"); item.setPlayUrl(series ? generatedEpisodes ? "first#second#third#fourth" : reorderedEpisodes ? "第4集$fourth#第2集$second#第1集$first#第3集$third" : "第1集$first#第2集$second#第3集$third#第4集$fourth" : "正片$movie");
+            if (versionCount > 0) {
+                List<String> files = new ArrayList<>();
+                String[] editions = {"2160P 原盘 国英双语 HEVC 内封字幕.mkv", "2160P 国语版 HEVC 中文字幕.mkv", "1080P 国语版 H264 中文字幕.mp4"};
+                for (int i = 1; i <= versionCount; i++) files.add("野兽之心 "
+                        + (versionCount <= 3 ? editions[i - 1] : "版本 " + i + " 2160P HEVC 国语中字 完整版.mkv") + "$movie-cut-" + i);
+                item.setPlayUrl(String.join("#", files));
+            }
             if (multipleLines) {
                 item.setPlayFrom("线路一$$$线路二");
                 item.setPlayUrl(item.getPlayUrl() + "$$$第1集$alt-first#第2集$alt-second#第3集$alt-third#第4集$alt-fourth");
             }
+            if (emptyVersions) { item.setPlayFrom(""); item.setPlayUrl(""); }
             return App.gson().toJson(Result.vod(item));
         }
         if (summaryTypesMissing) item.setTypeName("");
         List<Vod> items = new ArrayList<>(List.of(item));
-        if (url.encodedPath().equals("/fixture-a")) { Vod exclusive = new Vod(); exclusive.setId("exclusive"); exclusive.setName("片源独有影片"); exclusive.setTypeName("电影"); exclusive.setPic(work().getPic()); items.add(exclusive); }
+        if (manySupplements) {
+            for (int i = 0; i < 24; i++) {
+                Vod supplement = new Vod();
+                supplement.setId("supplement-" + i);
+                supplement.setName(work().getName() + "系列档案 " + i);
+                supplement.setTypeName("电影");
+                supplement.setPic(work().getPic());
+                items.add(supplement);
+            }
+        } else if (url.encodedPath().equals("/fixture-a")) {
+            Vod exclusive = new Vod();
+            exclusive.setId("exclusive");
+            exclusive.setName(work().getName() + "前传");
+            exclusive.setTypeName("电影");
+            exclusive.setPic(work().getPic());
+            items.add(exclusive);
+            Vod unrelated = new Vod();
+            unrelated.setId("unrelated");
+            unrelated.setName("片源独有影片");
+            unrelated.setTypeName("电影");
+            items.add(unrelated);
+        }
         return App.gson().toJson(Result.list(items));
     }
     private String metadataResponse(okhttp3.HttpUrl url) {

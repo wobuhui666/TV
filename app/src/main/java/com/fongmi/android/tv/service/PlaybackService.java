@@ -166,7 +166,16 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        if (intent != null) handleAction(intent.getAction());
+        if (intent != null) {
+            String action = intent.getAction();
+            if (action == null) {
+                // Android can restart a stopped service before it releases the bound instance.
+                active = true;
+                running = true;
+            } else {
+                handleAction(action);
+            }
+        }
         return super.onStartCommand(intent, flags, startId);
     }
 
@@ -254,7 +263,7 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
         removeForeground();
     }
 
-    public void shutdown() {
+    private void shutdown() {
         if (!active) return;
         active = false;
         invalidatePlaybackRequests();

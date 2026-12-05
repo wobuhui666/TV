@@ -3,6 +3,8 @@ package com.fongmi.android.tv.ui.activity;
 import android.app.Activity;
 import android.app.Instrumentation;
 import android.content.Intent;
+import com.fongmi.android.tv.calendar.CalendarPreferences;
+import com.fongmi.android.tv.calendar.CalendarSelection;
 import android.content.SharedPreferences;
 import android.os.SystemClock;
 
@@ -77,10 +79,13 @@ public final class LibraryFollowAndroidTest {
     private OkHttpClient originalClient, originalTmdbClient, fixture;
     private Object originalSites, originalHome, originalConfig;
     private LocalDate fixtureDate;
+    private CalendarSelection originalCalendarSelection;
 
     @Before public void setup() {
         assertEquals("Only the isolated preview application", "com.fongmi.android.tv.preview", instrumentation.getTargetContext().getPackageName());
         fixtureDate = LocalDate.now(AiringCalendarRepository.TIME_ZONE);
+        originalCalendarSelection = CalendarPreferences.INSTANCE.getSelection();
+        CalendarPreferences.INSTANCE.setSelection(CalendarSelection.TMDB);
         fixture = new OkHttpClient.Builder().addInterceptor(chain -> {
             if (!chain.request().url().host().equals("library-follow.invalid")) throw new IOException("Offline follow fixture");
             String path = chain.request().url().encodedPath();
@@ -114,6 +119,7 @@ public final class LibraryFollowAndroidTest {
     }
 
     @After public void cleanup() {
+        CalendarPreferences.INSTANCE.setSelection(originalCalendarSelection);
         main(() -> { for (Activity activity : activities) if (!activity.isDestroyed()) activity.finish(); });
         await("Fixture activities finish", () -> activities.stream().allMatch(Activity::isDestroyed));
         fixture.dispatcher().cancelAll();

@@ -39,6 +39,7 @@ import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.ai.subtitle.AiSubtitleRuntime;
 import com.fongmi.android.tv.bean.Result;
+import com.fongmi.android.tv.playback.PlaybackAction;
 import com.fongmi.android.tv.player.PlayerManager;
 import com.fongmi.android.tv.player.LiveDanmaku;
 import com.fongmi.android.tv.player.media.PlaySpec;
@@ -209,8 +210,20 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
         debugViewVisible = false;
     }
 
+    protected int getPlaybackEngine() {
+        return PlaybackAction.getEngine(mService == null ? null : player());
+    }
+
+    protected void selectPlaybackEngine(int engine, TextView label) {
+        PlayerManager manager = mService == null ? null : player();
+        PlaybackAction.selectEngine(manager, engine, this::hideDebugView);
+        label.setText(PlaybackAction.getEngineText(manager));
+    }
+
     public void chooseOtherPlayer(CharSequence title) {
+        if (mService == null) return;
         PlayerManager player = player();
+        if (player.isReleased()) return;
         PlayerHelper.choose(this, player.getUrl(), player.getHeaders(), player.isVod(), player.getPosition(), title);
         setRedirect(true);
     }
@@ -663,11 +676,11 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
         if (isChangingConfigurations()) {
             if (owner && serviceConnection != null) serviceConnection.retainPlayback(getPlaybackKey(), localPlaybackRequest);
             mService.resetSessionActivity();
-        } else if (mService.hasMediaClient() || mService.hasPlayerCallback()) {
-            if (owner && !mService.isMediaResolutionPending()) mService.suspend();
-            mService.resetSessionActivity();
-        } else if (owner) {
-            mService.shutdown();
+        } else {
+            // The service shuts down after its last local binding and media client leave.
+            boolean hasClients = mService.hasMediaClient() || mService.hasPlayerCallback();
+            if (owner && (!hasClients || !mService.isMediaResolutionPending())) mService.suspend();
+            if (owner || hasClients) mService.resetSessionActivity();
         }
     }
 

@@ -1,7 +1,10 @@
 package com.fongmi.android.tv.service;
 
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.ServiceConnection;
+import android.os.IBinder;
 import android.os.Looper;
 import android.service.media.MediaBrowserService;
 import android.view.ContextThemeWrapper;
@@ -39,6 +42,7 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -129,6 +133,40 @@ public class PlaybackOwnershipAndroidTest {
             service.onUnbind(local);
             assertTrue(service.hasMediaClient());
         });
+    }
+
+    @Test public void shouldAcceptNewPlaybackAfterTheOwnerClosesWhileStillBound() throws Exception {
+        CountDownLatch connected = new CountDownLatch(1);
+        AtomicReference<PlaybackService> serviceRef = new AtomicReference<>();
+        ServiceConnection connection = new ServiceConnection() {
+            @Override public void onServiceConnected(ComponentName name, IBinder binder) {
+                serviceRef.set(((PlaybackService.LocalBinder) binder).getService());
+                connected.countDown();
+            }
+
+            @Override public void onServiceDisconnected(ComponentName name) {}
+        };
+        Intent local = new Intent(context, PlaybackService.class).setAction(PlaybackService.LOCAL_BIND_ACTION);
+        main(() -> assertTrue(context.bindService(local, connection, Context.BIND_AUTO_CREATE)));
+        try {
+            assertTrue(connected.await(10, TimeUnit.SECONDS));
+            main(() -> {
+                PlaybackService service = serviceRef.get();
+                FixtureActivity activity = new FixtureActivity(context);
+                set(activity, PlaybackActivity.class, "mService", service);
+                Runnable owner = field(activity, PlaybackActivity.class, "bindingCallback");
+                service.replaceBinding(owner);
+                long oldRequest = service.beginLocalPlaybackRequest();
+
+                invoke(activity, "releaseService", new Class<?>[]{boolean.class}, true);
+                service.releaseBinding(owner);
+
+                assertFalse(service.canApplyLocalPlaybackRequest(oldRequest));
+                assertTrue(service.canApplyLocalPlaybackRequest(service.beginLocalPlaybackRequest()));
+            });
+        } finally {
+            main(() -> context.unbindService(connection));
+        }
     }
 
     @Test public void shouldReadTheCurrentNativeStateAndHandleEachEndOnce() {

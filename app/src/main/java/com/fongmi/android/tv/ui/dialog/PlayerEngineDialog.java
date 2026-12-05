@@ -84,10 +84,7 @@ public final class PlayerEngineDialog extends BasePlaybackSelectionDialog {
 
     private void selectEngine(int engine) {
         PlaybackActivity activity = getPlaybackActivity();
-        boolean changed = engine != getCurrentEngine(player);
-        if (changed && activity != null) activity.hideDebugView();
-        if (player == null) PlayerSetting.putEngine(engine);
-        else player.setEngine(engine);
+        PlaybackAction.selectEngine(player, engine, activity == null ? null : activity::hideDebugView);
         setText(target, player);
         dismiss();
     }

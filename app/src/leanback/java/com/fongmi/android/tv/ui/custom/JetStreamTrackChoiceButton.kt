@@ -12,7 +12,7 @@ import com.fongmi.android.tv.R
 class JetStreamTrackChoiceButton @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null
-) : MaterialPlaybackButton(context, attrs, role = Role.CHOICE) {
+) : MaterialPlaybackButton(context, attrs, role = Role.SELECTION) {
     private val badgeText = context.getString(R.string.track_local_subtitle)
     private val badgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textSize = 12f * resources.displayMetrics.scaledDensity

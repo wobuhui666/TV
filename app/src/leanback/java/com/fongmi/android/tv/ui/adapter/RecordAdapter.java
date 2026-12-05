@@ -26,8 +26,10 @@ public class RecordAdapter extends RecyclerView.Adapter<RecordAdapter.ViewHolder
     private final List<String> mItems;
     private final ExecutorService cacheWorker = Executors.newSingleThreadExecutor();
     private Future<?> cacheTask;
+    private final List<String> added = new ArrayList<>();
     private final Set<String> removed = new HashSet<>();
-    private boolean edited, closed, cacheLoaded;
+    private String cacheSource;
+    private boolean closed, cacheLoaded;
 
     public RecordAdapter(OnClickListener listener) {
         this.listener = listener;
@@ -44,24 +46,39 @@ public class RecordAdapter extends RecyclerView.Adapter<RecordAdapter.ViewHolder
         });
     }
 
+    public void refresh() {
+        if (closed || !cacheLoaded || cacheSource.equals(Setting.getKeyword())) return;
+        cacheLoaded = false;
+        loadCache();
+    }
+
     private void applyCache(String source, List<String> cached) {
-        if (closed && !edited) { cacheWorker.shutdownNow(); return; }
+        if (closed && !hasEdits()) { cacheWorker.shutdownNow(); return; }
         // Another search window may have saved while this one was loading.
         // Refresh that cache before merging; never replace a newer persisted list.
         if (!source.equals(Setting.getKeyword())) { loadCache(); return; }
-        List<String> merged = SearchInputParser.mergeRecords(mItems, cached, removed);
-        int previousSize = mItems.size();
+        List<String> merged = SearchInputParser.mergeRecords(added, cached, removed);
+        boolean changed = !merged.equals(mItems);
         mItems.clear();
         mItems.addAll(merged);
+        cacheSource = source;
         cacheLoaded = true;
-        if (edited) persist();
+        persist();
         if (closed) { cacheWorker.shutdownNow(); return; }
-        if (mItems.size() > previousSize) notifyItemRangeInserted(previousSize, mItems.size() - previousSize);
+        if (changed) notifyDataSetChanged();
         listener.onDataChanged(mItems.size(), RecyclerView.NO_POSITION);
     }
 
+    private boolean hasEdits() {
+        return !added.isEmpty() || !removed.isEmpty();
+    }
+
     private void persist() {
-        if (cacheLoaded) Setting.putKeyword(App.gson().toJson(mItems));
+        if (!cacheLoaded || !hasEdits()) return;
+        cacheSource = App.gson().toJson(mItems);
+        Setting.putKeyword(cacheSource);
+        added.clear();
+        removed.clear();
     }
 
     public interface OnClickListener {
@@ -75,23 +92,24 @@ public class RecordAdapter extends RecyclerView.Adapter<RecordAdapter.ViewHolder
         closed = true;
         // Pending edits still need the old cache before they can be saved.
         // The bounded loader finishes and persists without notifying the closed UI.
-        if (cacheLoaded || !edited) {
+        if (cacheLoaded || !hasEdits()) {
             cacheTask.cancel(true);
             cacheWorker.shutdownNow();
         }
     }
 
-    private void checkToAdd(String item) {
-        mItems.remove(item);
-        mItems.add(0, item);
-        while (mItems.size() > SearchInputParser.MAX_RECORDS) mItems.remove(mItems.size() - 1);
+    private void addFirst(List<String> records, String item) {
+        records.remove(item);
+        records.add(0, item);
+        if (records.size() > SearchInputParser.MAX_RECORDS) records.remove(records.size() - 1);
     }
 
     public void add(String item) {
         if (closed || item == null || item.trim().isEmpty()) return;
-        edited = true;
+        refresh();
         removed.remove(item);
-        checkToAdd(item);
+        addFirst(added, item);
+        addFirst(mItems, item);
         persist();
         notifyDataSetChanged();
         listener.onDataChanged(getItemCount(), RecyclerView.NO_POSITION);
@@ -135,9 +153,10 @@ public class RecordAdapter extends RecyclerView.Adapter<RecordAdapter.ViewHolder
         public boolean onLongClick(View v) {
             int position = getBindingAdapterPosition();
             if (!isValidPosition(position)) return true;
-            edited = true;
-            removed.add(mItems.get(position));
-            mItems.remove(position);
+            refresh();
+            String item = mItems.remove(position);
+            added.remove(item);
+            removed.add(item);
             notifyItemRemoved(position);
             listener.onDataChanged(getItemCount(), position);
             persist();
