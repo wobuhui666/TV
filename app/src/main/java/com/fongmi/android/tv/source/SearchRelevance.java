@@ -151,9 +151,12 @@ public final class SearchRelevance {
         if (!key(withoutNoise).isEmpty()) text = withoutNoise;
         text = text.replaceAll("\\[\\s*\\]|\\(\\s*\\)|【\\s*】", " ").trim();
         Integer season = suppliedSeason;
+        Integer explicitTvSeason = null;
         Matcher seasonMatcher = SEASON.matcher(text);
         if (seasonMatcher.find()) {
-            if (season == null) season = number(seasonMatcher.group(1) == null ? seasonMatcher.group(2) : seasonMatcher.group(1));
+            int declared = number(seasonMatcher.group(1) == null ? seasonMatcher.group(2) : seasonMatcher.group(1));
+            if (season == null) season = declared;
+            if (!seasonMatcher.group().endsWith("部") && !seasonMatcher.find()) explicitTvSeason = declared;
             text = seasonMatcher.replaceAll(" ");
         } else {
             Matcher trailing = TRAILING_NUMBER.matcher(text);
@@ -184,7 +187,7 @@ public final class SearchRelevance {
         }
         if (hasAlias) addKey(keys, outside);
         keys.remove("");
-        return new Title(keys.stream().map(TitleKey::new).toList(), year, season);
+        return new Title(keys.stream().map(TitleKey::new).toList(), year, season, explicitTvSeason);
     }
 
     private static void addKey(Set<String> keys, String text) {
@@ -199,7 +202,7 @@ public final class SearchRelevance {
     private static boolean conflicts(String expected, String actual) { return !expected.isEmpty() && !actual.isEmpty() && !expected.equals(actual); }
     private static boolean conflicts(Integer expected, Integer actual) { return expected != null && actual != null && !expected.equals(actual); }
     private static Match none() { return new Match(0, false, false, false); }
-    private record Title(List<TitleKey> keys, String year, Integer season) { }
+    private record Title(List<TitleKey> keys, String year, Integer season, Integer explicitTvSeason) { }
     private record TitleKey(String value, String compact, String bounded, boolean han, int characters) {
         private TitleKey(String value) { this(value, SearchRelevance.compact(value), " " + value + " ", hasHan(value), value.codePointCount(0, value.length())); }
     }
@@ -211,6 +214,9 @@ public final class SearchRelevance {
         private PreparedResult(Title actual, Set<String> supplementWords, String rawTitle) {
             this.actual = actual; this.supplementWords = supplementWords; this.rawTitle = rawTitle;
         }
+
+        Integer explicitTvSeason() { return actual.explicitTvSeason; }
+        String year() { return actual.year; }
     }
 
     static final class PreparedQuery {

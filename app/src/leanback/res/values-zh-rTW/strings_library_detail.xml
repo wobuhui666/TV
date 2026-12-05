@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="library_source_seasons">片源分季</string>
     <string name="library_sources_action">換源</string>
     <string name="library_all_episodes">全部劇集</string>
     <string name="library_episodes_loading">正在載入劇集…</string>

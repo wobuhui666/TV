@@ -48,7 +48,7 @@ class LibraryResourcesControllerAndroidTest {
         try {
             instrumentation.runOnMainSync {
                 controller.seed(listOf(source))
-                controller.metadata(source.name, emptyList(), "", false, 1, null, source)
+                controller.metadata(source.name, emptyList(), "", false, 1, null, source, emptySet())
                 controller.prepare(EpisodeTarget.coordinate(1, 1))
             }
             assertTrue(prepared.await(5, TimeUnit.SECONDS))
@@ -79,7 +79,7 @@ class LibraryResourcesControllerAndroidTest {
         try {
             instrumentation.runOnMainSync {
                 controller.seed(listOf(source))
-                controller.metadata(source.name, emptyList(), "", false, 1, null, source)
+                controller.metadata(source.name, emptyList(), "", false, 1, null, source, emptySet())
                 controller.loadVersions(EpisodeTarget.coordinate(1, 2), source)
             }
             assertTrue(loaded.await(5, TimeUnit.SECONDS))
@@ -125,7 +125,7 @@ class LibraryResourcesControllerAndroidTest {
         try {
             instrumentation.runOnMainSync {
                 controller.seed(listOf(source))
-                controller.metadata(source.name, emptyList(), source.year, false, 1, null, null)
+                controller.metadata(source.name, emptyList(), source.year, false, 1, null, null, emptySet())
                 controller.choose(EpisodeTarget.coordinate(1, 2), null)
             }
             assertTrue("Background matching starts", entered.await(5, TimeUnit.SECONDS))

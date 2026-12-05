@@ -62,6 +62,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /** Playback remains activity-owned; Compose receives immutable display data and explicit actions. */
@@ -86,6 +87,7 @@ public final class LibraryDetailActivity extends BaseActivity implements Library
     private LibraryMedia.Extras extras;
     private List<LibraryMedia.Episode> episodes = List.of();
     private List<Vod> resourceValues = List.of();
+    private List<LibraryResourcesController.SourceSeason> sourceSeasonValues = List.of();
     private List<String> logoCandidates = List.of();
     private History history;
     private String reference, uiIdentity, restoreFocusKey = "play", pendingUiFocus;
@@ -99,10 +101,11 @@ public final class LibraryDetailActivity extends BaseActivity implements Library
     private Vod versionsSource;
     private LibrarySourceVersions versions;
     private LibrarySourceVersions.Line versionLine;
+    private History sourceSeasonProgress;
     private LibrarySourceVersions.Line renderedVersionLine;
     private List<LibraryDetailItem> versionItems = List.of();
     private final java.util.Map<String, String> versionFocus = new java.util.HashMap<>();
-    private boolean versionsLoading;
+    private boolean versionsLoading, versionsSourceSeason;
     private String versionsStatus = "";
 
 
@@ -146,6 +149,23 @@ public final class LibraryDetailActivity extends BaseActivity implements Library
         updateResourceSelection(); updateKeep();
         binding.libraryRoot.post(this::schedulePreparation);
     });
+
+    private final ActivityResultLauncher<Intent> sourceSeasonPlayer = registerForActivityResult(
+            new ActivityResultContracts.StartActivityForResult(), result -> {
+                if (isInactive()) return;
+                playbackActive = false;
+                if (result.getResultCode() == VideoActivity.RESULT_LIBRARY_FAILURE) Notify.show(R.string.library_playback_failed);
+                if (versionsSourceSeason && versionsSource != null && result.getData() != null) {
+                    History returned = History.objectFrom(result.getData().getStringExtra("libraryHistory"));
+                    if (returned != null && LibraryIdentity.reference(versionsSource, VodConfig.getCid()).equals(returned.getMediaRef())) {
+                        sourceSeasonProgress = returned;
+                    }
+                }
+                boolean chooseSource = result.getData() != null && result.getData().getBooleanExtra("librarySelectResources", false);
+                if (versionsSourceSeason && (chooseSource || sourceSeasonForKey(versionsSourceKey()) == null)) clearVersions(true);
+                else restorePlaybackFocus();
+                updatePlay();
+            });
 
     public static void start(Activity activity, Vod work) {
         activity.startActivity(new Intent(activity, LibraryDetailActivity.class).putExtra("work", work));
@@ -240,6 +260,13 @@ public final class LibraryDetailActivity extends BaseActivity implements Library
                     else openVersions(source);
                 }
             }
+            case "sourceSeason" -> {
+                LibraryResourcesController.SourceSeason season = sourceSeasonForKey(itemKey);
+                if (season != null) {
+                    if (itemKey.equals(versionsSourceKey())) clearVersions(true);
+                    else openVersions(season.source(), false, true);
+                }
+            }
             case "versionLine" -> {
                 if (versions == null) return;
                 for (LibrarySourceVersions.Line line : versions.getLines()) if (line.getKey().equals(itemKey)) {
@@ -247,7 +274,7 @@ public final class LibraryDetailActivity extends BaseActivity implements Library
                 }
             }
             case "versionFile" -> playVersion(itemKey);
-            case "versionRetry" -> { if (versionsSource != null) openVersions(versionsSource, true); }
+            case "versionRetry" -> { if (versionsSource != null) openVersions(versionsSource, true, versionsSourceSeason); }
             case "resourceDetails" -> {
                 Vod source = sourceForKey(itemKey);
                 if (source != null) ContentDialog.create().content(source.getName() + "\n" + source.getSiteName() + "\n" + source.getRemarks()).show(this);
@@ -306,7 +333,7 @@ public final class LibraryDetailActivity extends BaseActivity implements Library
         if (metadata != null && metadata.detail().getRuntimeMinutes() > 0) facts.add(getString(R.string.library_minutes, metadata.detail().getRuntimeMinutes()));
         state.metadata = String.join(" · ", facts); state.seriesStatus = seriesStatus();
         if (metadata != null && !metadata.detail().getRating().isEmpty()) state.ratings = List.of(new LibraryDetailBadge("TMDB", metadata.detail().getRating()));
-        state.kept = keptState; state.followable = followable(); state.selecting = pendingAutoplay || resources.isSelecting();
+        state.kept = keptState; state.followable = followable(); state.selecting = pendingAutoplay || resources.isSelecting() && !versionsSourceSeason;
         boolean resume = history != null && history.getPosition() > 0 && (state.movie || selectedEpisode == null
                 || Objects.equals(history.getMediaSeason(), selectedSeason) && Objects.equals(history.getMediaEpisode(), selectedEpisode));
         state.playLabel = getString(state.selecting ? R.string.library_cancel_playback
@@ -413,7 +440,7 @@ public final class LibraryDetailActivity extends BaseActivity implements Library
     private void bindResourceState(LibraryDetailState.Builder state) {
         state.resourcesLoading = sourceSearching;
         state.resourceStatus = resourceValues.isEmpty() ? getString(sourceSearching ? R.string.library_searching : resourcesError ? R.string.library_resource_error : R.string.library_no_resources) : "";
-        String selected = versionsSource == null ? selectedResourceKey() : LibraryIdentity.sourceKey(versionsSource);
+        String selected = versionsSource == null || versionsSourceSeason ? selectedResourceKey() : LibraryIdentity.sourceKey(versionsSource);
         List<LibraryDetailItem> items = new ArrayList<>(); List<String> qualities = new ArrayList<>();
         for (Vod source : resourceValues) {
             String quality = sourceQuality(source); if (!qualities.contains(quality)) qualities.add(quality);
@@ -422,6 +449,14 @@ public final class LibraryDetailActivity extends BaseActivity implements Library
             items.add(new LibraryDetailItem("resource:" + stable, displaySourceName(source.getSiteName(), source.getSiteKey()), source.getName(), "", "", source.getRemarks(), stable.equals(selected), true, 0f));
         }
         state.resources = items;
+        List<LibraryDetailItem> splitItems = new ArrayList<>(sourceSeasonValues.size());
+        for (LibraryResourcesController.SourceSeason season : sourceSeasonValues) {
+            Vod source = season.source();
+            String site = displaySourceName(source.getSiteName(), source.getSiteKey());
+            splitItems.add(new LibraryDetailItem(season.key(), site + " · " + getString(R.string.library_season, season.season()),
+                    source.getName(), "", "", source.getRemarks(), season.key().equals(versionsSourceKey()), true, 0f));
+        }
+        state.sourceSeasons = splitItems;
         if (qualities.size() > 1) {
             List<LibraryDetailChoice> filters = new ArrayList<>();
             filters.add(new LibraryDetailChoice("filter:all", getString(R.string.library_search_all), resourceFilter.equals("all")));
@@ -437,7 +472,12 @@ public final class LibraryDetailActivity extends BaseActivity implements Library
     }
 
     private String versionsSourceKey() {
-        return versionsSource == null ? "" : "resource:" + LibraryIdentity.sourceKey(versionsSource);
+        return versionsSource == null ? "" : (versionsSourceSeason ? "sourceSeason:" : "resource:") + LibraryIdentity.sourceKey(versionsSource);
+    }
+
+    private LibraryResourcesController.SourceSeason sourceSeasonForKey(String itemKey) {
+        for (LibraryResourcesController.SourceSeason season : sourceSeasonValues) if (season.key().equals(itemKey)) return season;
+        return null;
     }
 
     private String versionEntryKey() {
@@ -462,18 +502,19 @@ public final class LibraryDetailActivity extends BaseActivity implements Library
     }
 
     private void openVersions(Vod source) {
-        openVersions(source, false);
+        openVersions(source, false, false);
     }
 
-    private void openVersions(Vod source, boolean refresh) {
+    private void openVersions(Vod source, boolean refresh, boolean sourceSeason) {
         clearVersions(false);
         resources.cancelSelection();
         pendingAutoplay = fallbackPending = false;
         App.removeCallbacks(warmSelection); linkPrefetch.clear(); preparedSource = null;
-        versionsSource = source; versionsLoading = true; identityLocked = true;
+        versionsSource = source; versionsLoading = true; versionsSourceSeason = sourceSeason; identityLocked = true;
         versionsStatus = getString(R.string.library_versions_loading);
         storePlaybackFocus(versionsSourceKey());
-        resources.loadVersions(episodeTarget(), source, refresh);
+        if (sourceSeason) resources.loadSourceSeason(source, refresh);
+        else resources.loadVersions(episodeTarget(), source, refresh);
         publishUi();
     }
 
@@ -481,15 +522,17 @@ public final class LibraryDetailActivity extends BaseActivity implements Library
         if (versionsSource == null) return;
         String owner = versionsSourceKey();
         if (versionsLoading) resources.cancelSelection();
-        versionsSource = null; versions = null; versionLine = null; versionsLoading = false; versionsStatus = "";
+        versionsSource = null; versions = null; versionLine = null; versionsLoading = versionsSourceSeason = false; versionsStatus = "";
+        sourceSeasonProgress = null;
         renderedVersionLine = null; versionItems = List.of();
         versionFocus.clear();
         if (pendingUiFocus != null && pendingUiFocus.startsWith("version")) pendingUiFocus = null;
         if (restoreFocusKey.startsWith("version")) restoreFocusKey = owner;
         if (restore) {
             resourceFilter = "all";
-            String fallback = resourceValues.isEmpty() ? "resourceStatus" : "resource:" + LibraryIdentity.sourceKey(resourceValues.get(0));
-            focusAfterRender(resourceValues.stream().anyMatch(value -> ("resource:" + LibraryIdentity.sourceKey(value)).equals(owner)) ? owner : fallback);
+            if (sourceSeasonForKey(owner) != null || resourceValues.stream().anyMatch(value -> ("resource:" + LibraryIdentity.sourceKey(value)).equals(owner))) {
+                focusAfterRender(owner);
+            } else focusResources();
             schedulePreparation();
         } else publishUi();
     }
@@ -520,10 +563,22 @@ public final class LibraryDetailActivity extends BaseActivity implements Library
         for (LibrarySourceVersions.File file : versionLine.getFiles()) if (file.getKey().equals(itemKey)) {
             resources.cancelSelection(); App.removeCallbacks(warmSelection);
             versionFocus.put(versionLine.getKey(), itemKey);
-            storePlaybackFocus(itemKey); originalEpisodeSelection = manualPlayback = true;
-            onSelected(versions.getSource(), versionLine.getFlag(), file.getEpisode());
+            storePlaybackFocus(itemKey);
+            if (versionsSourceSeason) playSourceSeason(versions.getSource(), versionLine.getFlag(), file.getEpisode());
+            else {
+                originalEpisodeSelection = manualPlayback = true;
+                onSelected(versions.getSource(), versionLine.getFlag(), file.getEpisode());
+            }
             return;
         }
+    }
+
+    private void playSourceSeason(Vod source, Flag flag, Episode episode) {
+        playbackActive = true;
+        String sourceRef = LibraryIdentity.reference(source, VodConfig.getCid());
+        History progress = sourceSeasonProgress == null ? versions.progress(flag, episode)
+                : sourceSeasonProgress.getEpisodeUrl().equals(episode.getUrl()) && sourceSeasonProgress.getVodFlag().equals(flag.getFlag()) ? sourceSeasonProgress : null;
+        sourceSeasonPlayer.launch(VideoActivity.libraryIntent(this, source, sourceRef, null, null, flag, episode, progress));
     }
 
     private String sourceQuality(Vod source) {
@@ -574,13 +629,15 @@ public final class LibraryDetailActivity extends BaseActivity implements Library
         if (isInactive()) return;
         boolean waitingFocus = binding.libraryRoot.focusedKey().equals("resourceStatus");
         resourceValues = List.copyOf(values); sourceSearching = running; resourcesError = partialError;
+        sourceSeasonValues = resources.sourceSeasons();
+        if (versionsSourceSeason && !playbackActive && sourceSeasonForKey(versionsSourceKey()) == null) clearVersions(true);
         publishUi();
-        if (waitingFocus && !values.isEmpty()) focusResources();
+        if (waitingFocus && (!values.isEmpty() || !sourceSeasonValues.isEmpty())) focusResources();
         if (!running) schedulePreparation();
     }
 
     private void play(Vod manual, String focused) {
-        if (versionsLoading && "play".equals(focused)) { clearVersions(true); return; }
+        if (versionsLoading && !versionsSourceSeason && "play".equals(focused)) { clearVersions(true); return; }
         clearVersions(false);
         if (resources.isSelecting()) {
             resources.cancelSelection(); pendingAutoplay = false;
@@ -681,7 +738,8 @@ public final class LibraryDetailActivity extends BaseActivity implements Library
         String selected = selectedResourceKey();
         Vod source = resourceValues.stream().filter(item -> LibraryIdentity.sourceKey(item).equals(selected)).findFirst().orElse(resourceValues.isEmpty() ? null : resourceValues.get(0));
         resourceFilter = "all";
-        focusAfterRender(source == null ? "resourceStatus" : "resource:" + LibraryIdentity.sourceKey(source));
+        if (source != null) focusAfterRender("resource:" + LibraryIdentity.sourceKey(source));
+        else focusAfterRender(sourceSeasonValues.isEmpty() ? "resourceStatus" : sourceSeasonValues.get(0).key());
     }
     private String selectedResourceKey() {
         return playingSource != null ? LibraryIdentity.sourceKey(playingSource) : preparedSource != null ? LibraryIdentity.sourceKey(preparedSource) : history == null ? ""
@@ -828,8 +886,10 @@ public final class LibraryDetailActivity extends BaseActivity implements Library
 
     private void configureResources() {
         linkPrefetch.clear(); preparedSource = null;
+        Set<Integer> catalogSeasons = metadata == null || key == null ? Set.of() : Set.copyOf(metadata.seasons().stream()
+                .map(LibraryMedia.Season::number).filter(number -> number > 0).toList());
         resources.metadata(work.getName(), metadata == null ? (work.getOriginalName().isEmpty() ? List.of() : List.of(work.getOriginalName())) : metadata.aliases(),
-                work.getYear(), movie(), movie() ? null : selectedSeason, history, key == null ? originalSource : null);
+                work.getYear(), movie(), movie() ? null : selectedSeason, history, key == null ? originalSource : null, catalogSeasons);
     }
 
     @Override public void onSourceDetail(Vod source) {

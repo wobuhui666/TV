@@ -5,6 +5,7 @@ import com.fongmi.android.tv.bean.Episode;
 import com.fongmi.android.tv.bean.Flag;
 
 import java.util.List;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /** Match complete titles while allowing sources to omit year and media type. */
@@ -60,7 +61,9 @@ public final class LibrarySourceMatcher {
                 : SearchRelevance.prepareQuery(new SearchRelevance.Query(title, aliases, "", season));
         SearchRelevance.PreparedQuery implicitFirst = !movie && season != null && season == 1
                 ? SearchRelevance.prepareQuery(new SearchRelevance.Query(title, aliases, "", null)) : null;
-        return new PreparedWork(movie, season, withYear, withoutYear, implicitFirst);
+        SearchRelevance.PreparedQuery series = movie ? null : season == null ? withoutYear
+                : implicitFirst != null ? implicitFirst : SearchRelevance.prepareQuery(new SearchRelevance.Query(title, aliases, "", null));
+        return new PreparedWork(movie, season, year, withYear, withoutYear, implicitFirst, series);
     }
 
     static Match match(PreparedSource source, PreparedWork work) {
@@ -93,14 +96,34 @@ public final class LibrarySourceMatcher {
     public static final class PreparedWork {
         private final boolean movie;
         private final Integer season;
-        private final SearchRelevance.PreparedQuery withYear, withoutYear, implicitFirst;
-        private PreparedWork(boolean movie, Integer season, SearchRelevance.PreparedQuery withYear,
-                             SearchRelevance.PreparedQuery withoutYear, SearchRelevance.PreparedQuery implicitFirst) {
-            this.movie = movie; this.season = season; this.withYear = withYear;
-            this.withoutYear = withoutYear; this.implicitFirst = implicitFirst;
+        private final String year;
+        private final SearchRelevance.PreparedQuery withYear, withoutYear, implicitFirst, series;
+        private PreparedWork(boolean movie, Integer season, String year, SearchRelevance.PreparedQuery withYear,
+                             SearchRelevance.PreparedQuery withoutYear, SearchRelevance.PreparedQuery implicitFirst,
+                             SearchRelevance.PreparedQuery series) {
+            this.movie = movie; this.season = season; this.year = year; this.withYear = withYear;
+            this.withoutYear = withoutYear; this.implicitFirst = implicitFirst; this.series = series;
         }
 
         public Match match(Vod source) { return match(prepareSource(source)); }
         public Match match(PreparedSource source) { return LibrarySourceMatcher.match(source, this); }
+
+        /** A provider's own season can be browsed independently once the catalog inventory is known. */
+        public int missingSourceSeason(PreparedSource source, Set<Integer> catalogSeasons) {
+            if (movie || !source.accepted || catalogSeasons.isEmpty() || source.kind == MediaIdentity.Kind.MOVIE) return 0;
+            Integer number = source.title.explicitTvSeason();
+            if (number == null || number <= 1 || catalogSeasons.contains(number)) return 0;
+            String aired = source.title.year();
+            if (!year.isEmpty() && !aired.isEmpty() && aired.compareTo(year) < 0) return 0;
+            return SearchRelevance.evaluatePrepared(source.title, series).titleMatch() ? number : 0;
+        }
+
+        /** A same-site first season with a different known year can identify a different series. */
+        public boolean conflictingFirstSeason(PreparedSource source) {
+            if (movie || !source.accepted || source.kind == MediaIdentity.Kind.MOVIE || year.isEmpty()
+                    || source.mediaSeason != null && source.mediaSeason != 1) return false;
+            String aired = source.title.year();
+            return !aired.isEmpty() && !year.equals(aired) && SearchRelevance.evaluatePrepared(source.title, series).titleMatch();
+        }
     }
 }

@@ -48,9 +48,12 @@ final class LibraryResourcesController {
     private final Listener listener;
     private final DiscoverSourceSearch search = new DiscoverSourceSearch();
     private final Map<String, Vod> sources = new LinkedHashMap<>();
+    private final Map<String, SourceSeason> sourceSeasons = new LinkedHashMap<>();
+    private final Set<String> conflictingSeasonSites = new HashSet<>();
+    private Set<Integer> catalogSeasons = Set.of();
     private final Map<String, Vod> hydrated = new LinkedHashMap<>();
     private final Set<String> attempted = new HashSet<>();
-    private String title = "", previousSite = "", previousId = "", originalKey = "";
+    private String title = "", year = "", previousSite = "", previousId = "", originalKey = "";
     private List<String> aliases = List.of();
     private LibrarySourceMatcher.PreparedWork work = LibrarySourceMatcher.prepareWork("", List.of(), "", false, null);
     private boolean movie, running, error, closed, selecting;
@@ -59,6 +62,9 @@ final class LibraryResourcesController {
     private record Resolved(Vod source, SmartSourceSelector.FlagSelection selection) { }
     private record VersionsResolved(LibrarySourceVersions versions, SmartSourceSelector.FlagSelection single) { }
     private record Found(Vod source, LibrarySourceMatcher.PreparedSource summary) { }
+    record SourceSeason(Vod source, int season) {
+        String key() { return "sourceSeason:" + LibraryIdentity.sourceKey(source); }
+    }
     /** Beyond this many summaries, refined metadata searches again rather than holding them all. */
     private static final int FOUND_LIMIT = 2000;
     private final List<Found> found = new ArrayList<>();
@@ -79,16 +85,27 @@ final class LibraryResourcesController {
 
     LibraryResourcesController(Listener listener) { this.listener = listener; }
 
-    void metadata(String title, List<String> aliases, String year, boolean movie, Integer season, History history, Vod original) {
+    void metadata(String title, List<String> aliases, String year, boolean movie, Integer season, History history, Vod original,
+                  Set<Integer> catalogSeasons) {
         cancelSelection(); prepared = null;
+        boolean differentWork = !this.title.equals(title) || !this.year.equals(year) || !this.aliases.equals(aliases)
+                || this.movie != movie;
+        boolean differentCatalog = !this.catalogSeasons.equals(catalogSeasons);
         this.title = title; this.aliases = List.copyOf(aliases); this.movie = movie; this.season = season;
+        this.year = year;
+        this.catalogSeasons = Set.copyOf(catalogSeasons);
         // Search responses, candidate ranking and detail confirmation reuse this one parse of the title and aliases.
         work = LibrarySourceMatcher.prepareWork(title, this.aliases, year, movie, season);
         this.history = history == null ? null : history.copy();
         previousSite = history == null ? "" : history.getSiteKey();
         previousId = history == null ? "" : history.getVodId();
         originalKey = original == null ? "" : LibraryIdentity.sourceKey(original);
-        sources.entrySet().removeIf(entry -> !entry.getKey().equals(originalKey) && !work.match(entry.getValue()).matches());
+        sources.entrySet().removeIf(entry -> !entry.getKey().equals(originalKey) && !matchesCatalog(LibrarySourceMatcher.prepareSource(entry.getValue())));
+        if (differentWork) conflictingSeasonSites.clear();
+        if (differentWork || differentCatalog) {
+            sourceSeasons.values().removeIf(entry -> work.missingSourceSeason(LibrarySourceMatcher.prepareSource(entry.source()), catalogSeasons) == 0);
+            collectSourceSeasons(found);
+        }
     }
 
     void seed(List<Vod> items) {
@@ -117,6 +134,17 @@ final class LibraryResourcesController {
     }
 
     List<Vod> snapshot() { return List.copyOf(sources.values()); }
+    List<SourceSeason> sourceSeasons() {
+        if (sourceSeasons.isEmpty()) return List.of();
+        Map<String, Integer> siteOrder = new LinkedHashMap<>();
+        VodConfig.get().getSites().forEach(site -> {
+            if (site.isSearchable()) siteOrder.putIfAbsent(site.getKey(), siteOrder.size());
+        });
+        return sourceSeasons.values().stream().filter(entry -> siteOrder.containsKey(entry.source().getSiteKey()))
+                .sorted(Comparator.<SourceSeason>comparingInt(entry -> siteOrder.get(entry.source().getSiteKey()))
+                        .thenComparingInt(SourceSeason::season))
+                .toList();
+    }
     boolean isRunning() { return running; }
     boolean isSelecting() { return selecting && !preparing; }
     boolean isPreparing() { return selecting && preparing; }
@@ -167,10 +195,13 @@ final class LibraryResourcesController {
                 if (closed) return;
                 boolean changed = result == null && !error;
                 if (result == null) error = true;
-                else for (Found item : result) {
-                    keep(item);
-                    Vod source = item.source();
-                    if (work.match(item.summary()).matches() && sources.putIfAbsent(LibraryIdentity.sourceKey(source), source) == null) changed = true;
+                else {
+                    changed = collectSourceSeasons(result);
+                    for (Found item : result) {
+                        keep(item);
+                        Vod source = item.source();
+                        if (matchesCatalog(item.summary()) && sources.putIfAbsent(LibraryIdentity.sourceKey(source), source) == null) changed = true;
+                    }
                 }
                 if (changed) render();
                 if (selecting && pending == null) attemptNext();
@@ -199,7 +230,7 @@ final class LibraryResourcesController {
         prepared = null;
         preparedAttemptAt = 0;
         for (Found item : found) {
-            if (work.match(item.summary()).matches()) sources.putIfAbsent(LibraryIdentity.sourceKey(item.source()), item.source());
+            if (matchesCatalog(item.summary())) sources.putIfAbsent(LibraryIdentity.sourceKey(item.source()), item.source());
         }
         render();
         if (selecting && pending == null) attemptNext();
@@ -220,6 +251,29 @@ final class LibraryResourcesController {
     }
 
     private void forget() { found.clear(); reusable = false; }
+
+    private boolean matchesCatalog(LibrarySourceMatcher.PreparedSource source) {
+        return work.match(source).matches() && work.missingSourceSeason(source, catalogSeasons) == 0;
+    }
+
+    private boolean collectSourceSeasons(List<Found> batch) {
+        if (catalogSeasons.isEmpty()) return false;
+        boolean conflict = false;
+        for (Found item : batch) {
+            if (work.conflictingFirstSeason(item.summary())) conflict |= conflictingSeasonSites.add(item.source().getSiteKey());
+        }
+        boolean changed = conflict && sourceSeasons.values().removeIf(entry -> conflictingSeasonSites.contains(entry.source().getSiteKey()));
+        for (Found item : batch) {
+            Vod source = item.source();
+            if (source.getId().isEmpty() || source.getSiteKey().isEmpty() || conflictingSeasonSites.contains(source.getSiteKey())) continue;
+            int number = work.missingSourceSeason(item.summary(), catalogSeasons);
+            if (number > 0) {
+                SourceSeason entry = new SourceSeason(source, number);
+                changed |= sourceSeasons.putIfAbsent(entry.key(), entry) == null;
+            }
+        }
+        return changed;
+    }
 
     void choose(EpisodeTarget target, Vod manual) {
         cancelSelection();
@@ -243,6 +297,14 @@ final class LibraryResourcesController {
     }
 
     void loadVersions(EpisodeTarget target, Vod source, boolean refresh) {
+        loadVersions(target, source, refresh, false);
+    }
+
+    void loadSourceSeason(Vod source, boolean refresh) {
+        loadVersions(null, source, refresh, true);
+    }
+
+    private void loadVersions(EpisodeTarget target, Vod source, boolean refresh, boolean sourceSeason) {
         if (closed) return;
         cancelSelection();
         selecting = true;
@@ -254,8 +316,9 @@ final class LibraryResourcesController {
         boolean previous = requestHistory != null && source.getSiteKey().equals(previousSite) && source.getId().equals(previousId);
         ListenableFuture<VersionsResolved> request = Task.submit(() -> {
             Vod detail = cached == null ? hydrate(source) : cached;
-            LibrarySourceVersions versions = LibrarySourceVersions.create(detail, target, requestHistory);
-            SmartSourceSelector.FlagSelection single = versions.getFileCount() == 1
+            History progress = sourceSeason ? History.findByMedia(LibraryIdentity.reference(source, VodConfig.getCid())) : requestHistory;
+            LibrarySourceVersions versions = LibrarySourceVersions.create(detail, target, progress);
+            SmartSourceSelector.FlagSelection single = !sourceSeason && versions.getFileCount() == 1
                     ? find(detail, requestMovie, target, previous, requestHistory, requestSeason) : null;
             return new VersionsResolved(versions, single);
         }, Constant.TIMEOUT_VOD, true);

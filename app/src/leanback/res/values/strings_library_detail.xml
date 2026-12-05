@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="library_source_seasons">Seasons by source</string>
     <string name="library_sources_action">Sources</string>
     <string name="library_all_episodes">All episodes</string>
     <string name="library_episodes_loading">Loading episodes…</string>

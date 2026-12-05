@@ -73,7 +73,8 @@ data class LibraryDetailState(
     val productionLogos: List<String> = emptyList(),
     val showMoreAction: Boolean = true,
     val followable: Boolean = false,
-    val versions: LibraryDetailVersions? = null
+    val versions: LibraryDetailVersions? = null,
+    val sourceSeasons: List<LibraryDetailItem> = emptyList()
 ) {
     /** Java fills a builder; submit() takes an immutable snapshot once per update. */
     class Builder {
@@ -112,6 +113,7 @@ data class LibraryDetailState(
         @JvmField var showMoreAction = true
         @JvmField var followable = false
         @JvmField var versions: LibraryDetailVersions? = null
+        @JvmField var sourceSeasons: List<LibraryDetailItem> = emptyList()
 
         fun build() = LibraryDetailState(identity, title, backdrop, logo, metadata, overview,
             seriesStatus, ratings.toList(), formats.toList(), playLabel, playHint,
@@ -119,6 +121,6 @@ data class LibraryDetailState(
             episodesLoading, episodes.toList(), ranges.toList(), resources.toList(),
             resourceStatus, resourcesLoading, resourceFilters.toList(), cast.toList(),
             genres.toList(), trailers.toList(), stills.toList(), similar.toList(),
-            mediaInformation, productionLogos.toList(), showMoreAction, followable, versions)
+            mediaInformation, productionLogos.toList(), showMoreAction, followable, versions, sourceSeasons.toList())
     }
 }
