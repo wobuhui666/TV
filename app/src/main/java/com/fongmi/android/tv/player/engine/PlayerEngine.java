@@ -71,6 +71,7 @@ public interface PlayerEngine {
         PLATFORM,
         DECODE,
         DECODE_TRACK,
+        RETRY_VIDEO_TRIAL,
         FATAL
     }
 

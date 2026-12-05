@@ -1016,9 +1016,10 @@ public class PlayerManager implements ParseCallback, TimeshiftPlayback.Host {
             if (action != PlayerEngine.ErrorAction.RECOVERED) App.removeCallbacks(runnable);
             switch (action) {
                 case DECODE -> handleDecodeError(e);
-                case DECODE_TRACK -> {
+                case DECODE_TRACK, RETRY_VIDEO_TRIAL -> {
                     Notify.show(R.string.error_decode_track_fallback);
-                    long position = isLive() && !timeshift.isReplaying() ? C.TIME_UNSET : getPosition();
+                    boolean resumePosition = action == PlayerEngine.ErrorAction.RETRY_VIDEO_TRIAL || !isLive() || timeshift.isReplaying();
+                    long position = resumePosition ? getPosition() : C.TIME_UNSET;
                     restartCurrent(position, true);
                 }
                 case TUNNEL -> handleTunnelError(e);

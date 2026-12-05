@@ -128,14 +128,15 @@ public class ExoUtil {
     }
 
     static RenderersFactory buildPlaybackRenderersFactory(int audioDecode, int videoDecode) {
-        return buildPlaybackRenderersFactory(audioDecode, videoDecode, null);
+        return buildPlaybackRenderersFactory(audioDecode, videoDecode, null, null);
     }
 
-    static RenderersFactory buildPlaybackRenderersFactory(int audioDecode, int videoDecode, ExoAudioSpectrum spectrum) {
+    static RenderersFactory buildPlaybackRenderersFactory(int audioDecode, int videoDecode, ExoAudioSpectrum spectrum,
+            @androidx.annotation.Nullable Hdr10DecodeCompatibility hdr10) {
         boolean softwareAudio = audioDecode == PlayerEngine.SOFT;
         boolean softwareVideo = videoDecode == PlayerEngine.SOFT;
         return buildRenderersFactory(getRenderMode(softwareAudio || softwareVideo ? PlayerEngine.SOFT : PlayerEngine.HARD),
-                PlayerSetting.isAudioPrefer(), PlayerSetting.isVideoPrefer(), softwareAudio, softwareVideo, spectrum);
+                PlayerSetting.isAudioPrefer(), PlayerSetting.isVideoPrefer(), softwareAudio, softwareVideo, spectrum, hdr10);
     }
 
     private static @C.DecodeMode int getDecodeMode(int decode) {
@@ -143,20 +144,25 @@ public class ExoUtil {
     }
 
     static RenderersFactory buildRenderersFactory() {
-        return buildRenderersFactory(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER, PlayerSetting.isAudioPrefer(), PlayerSetting.isVideoPrefer(), false, false, null);
+        return buildRenderersFactory(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER, PlayerSetting.isAudioPrefer(), PlayerSetting.isVideoPrefer(), false, false, null, null);
     }
 
-    private static RenderersFactory buildRenderersFactory(int renderMode, boolean audioPrefer, boolean videoPrefer, boolean softwareAudio, boolean softwareVideo, ExoAudioSpectrum spectrum) {
+    private static RenderersFactory buildRenderersFactory(int renderMode, boolean audioPrefer, boolean videoPrefer,
+            boolean softwareAudio, boolean softwareVideo, ExoAudioSpectrum spectrum,
+            @androidx.annotation.Nullable Hdr10DecodeCompatibility hdr10) {
         DefaultRenderersFactory factory = new DefaultRenderersFactory(App.get()) {
             @Override
             protected void buildVideoRenderers(Context context, int extensionRendererMode, MediaCodecSelector mediaCodecSelector, boolean enableDecoderFallback, Handler eventHandler, VideoRendererEventListener eventListener, long allowedVideoJoiningTimeMs, ArrayList<Renderer> out) {
                 int first = out.size();
                 super.buildVideoRenderers(context, extensionRendererMode, mediaCodecSelector, enableDecoderFallback,
                         eventHandler, eventListener, allowedVideoJoiningTimeMs, out);
-                if (softwareVideo || videoPrefer || PlayerSetting.isTunnelingEnabled() || !RockchipVideoCompatibility.isAffectedDevice()) return;
+                if (softwareVideo || videoPrefer || PlayerSetting.isTunnelingEnabled()) return;
+                boolean rockchip = RockchipVideoCompatibility.isAffectedDevice();
+                if (!rockchip && hdr10 == null) return;
                 for (int index = first; index < out.size(); index++) {
                     if (out.get(index) instanceof MediaCodecVideoRenderer renderer) {
-                        out.set(index, RockchipVideoCompatibility.wrap(renderer, mediaCodecSelector));
+                        out.set(index, rockchip ? RockchipVideoCompatibility.wrap(renderer, mediaCodecSelector)
+                                : hdr10.wrap(renderer, mediaCodecSelector));
                         return;
                     }
                 }

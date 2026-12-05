@@ -1,7 +1,9 @@
 package com.fongmi.android.tv.player.exo;
 
 import android.os.Handler;
+import android.os.Build;
 
+import androidx.annotation.Nullable;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.Player;
 import androidx.media3.exoplayer.DefaultLoadControl;
@@ -14,6 +16,8 @@ import androidx.media3.exoplayer.source.preload.PreloadManagerListener;
 import androidx.media3.exoplayer.trackselection.ExoTrackSelection;
 
 import com.fongmi.android.tv.App;
+import com.fongmi.android.tv.player.engine.PlayerEngine;
+import com.fongmi.android.tv.setting.PlayerSetting;
 import com.fongmi.android.tv.setting.PreloadSetting;
 import com.github.catvod.net.OkHttp;
 import com.github.catvod.utils.Prefers;
@@ -27,6 +31,7 @@ final class NextMediaPreload implements Player.Listener {
     private final Runnable stopped = this::clearIfStopped;
     final ExoPlayer player;
     final ExoAudioSpectrum spectrum = new ExoAudioSpectrum();
+    @Nullable final Hdr10DecodeCompatibility hdr10;
     private MediaItem pending;
     private MediaItem foreground;
     private AbortableCallFactory calls;
@@ -51,6 +56,11 @@ final class NextMediaPreload implements Player.Listener {
                      com.fongmi.android.tv.player.subtitle.AdvancedSubtitleController subtitles,
                      PreloadCoordinator coordinator) {
         this.coordinator = coordinator;
+        hdr10 = Build.VERSION.SDK_INT >= 29
+                && videoDecode == PlayerEngine.HARD
+                && !PlayerSetting.isVideoPrefer()
+                && !PlayerSetting.isTunnelingEnabled()
+                && !RockchipVideoCompatibility.isAffectedDevice() ? new Hdr10DecodeCompatibility(App.get()) : null;
         DefaultPreloadManager.Builder builder = new DefaultPreloadManager.Builder(App.get(),
                 ignored -> allowed ? DefaultPreloadManager.PreloadStatus.specifiedRangeLoaded(startMs, PreloadSetting.getNextEpisodeDurationMs()) : null)
                 .setMediaSourceFactory(new MediaSourceFactory(subtitles) {
@@ -68,7 +78,7 @@ final class NextMediaPreload implements Player.Listener {
                     subtitles.addSelector(selector);
                     return selector;
                 })
-                .setRenderersFactory(subtitles.renderers(ExoUtil.buildPlaybackRenderersFactory(audioDecode, videoDecode, spectrum)))
+                .setRenderersFactory(subtitles.renderers(ExoUtil.buildPlaybackRenderersFactory(audioDecode, videoDecode, spectrum, hdr10)))
                 .setLoadControl(new DefaultLoadControl() {
                     @Override protected int calculateTargetBufferBytes(Parameters parameters, ExoTrackSelection[] trackSelections) {
                         // Read each new speculative source's limit without rebuilding the foreground player.
@@ -79,6 +89,7 @@ final class NextMediaPreload implements Player.Listener {
         manager = builder.build();
         player = ExoUtil.buildPlayer(audioDecode, videoDecode, listener, builder);
         handler = new Handler(player.getApplicationLooper());
+        if (hdr10 != null) hdr10.attach(player, listener);
         coordinator.attach(player);
         player.addListener(this);
         Prefers.getPrefers().registerOnSharedPreferenceChangeListener(preferences);
@@ -189,6 +200,7 @@ final class NextMediaPreload implements Player.Listener {
 
     void release() {
         released = true;
+        if (hdr10 != null) hdr10.release();
         spectrum.close();
         Prefers.getPrefers().unregisterOnSharedPreferenceChangeListener(preferences);
         player.removeListener(this);
