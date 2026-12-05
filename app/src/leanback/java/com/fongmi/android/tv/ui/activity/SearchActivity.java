@@ -49,7 +49,6 @@ import okhttp3.Response;
 public class SearchActivity extends BaseActivity implements WordAdapter.OnClickListener, RecordAdapter.OnClickListener, CustomKeyboard.Callback {
 
     static final String EXTRA_KEYWORD = "keyword";
-    private static final String EXTRA_EDIT_QUERY = "editQuery";
 
     private ActivitySearchBinding mBinding;
     private RecordAdapter mRecordAdapter;
@@ -83,17 +82,9 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
         activity.startActivity(intent);
     }
 
-    static Intent editQueryIntent(Activity activity, String keyword) {
-        return new Intent(activity, SearchActivity.class).putExtra(EXTRA_KEYWORD, keyword).putExtra(EXTRA_EDIT_QUERY, true);
-    }
-
     private String getKeyword() {
         String keyword = getIntent().getStringExtra(EXTRA_KEYWORD);
         return keyword != null ? keyword : "";
-    }
-
-    private boolean editingQuery() {
-        return getIntent().getBooleanExtra(EXTRA_EDIT_QUERY, false);
     }
 
     private boolean empty() {
@@ -112,7 +103,7 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
         CustomKeyboard.init(this, mBinding);
         setRecyclerView();
         checkKeyword();
-        if (editingQuery() || ExperienceSettings.usesLibrary()) {
+        if (ExperienceSettings.usesLibrary()) {
             mBinding.keywordActions.setVisibility(View.VISIBLE);
             updateKeywordActions();
         }
@@ -364,11 +355,6 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
         cancelWordUiUpdate();
         mRecordAdapter.add(keyword);
         Util.hideKeyboard(mBinding.keyword);
-        if (editingQuery()) {
-            setResult(RESULT_OK, new Intent().putExtra(EXTRA_KEYWORD, keyword));
-            finish();
-            return;
-        }
         // Keep the input and suggestion list intact so Back restores the chosen item.
         CollectActivity.start(this, keyword);
     }

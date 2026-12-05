@@ -113,6 +113,8 @@ private const val HERO = "hero"
 private const val EPISODES = "episodes"
 private const val RESOURCES = "resources"
 private const val SOURCE_SEASONS = "sourceSeasons"
+private const val SOURCE_FOLDERS = "sourceFolders"
+private const val FOLDER = "folder"
 private const val VERSIONS = "versions"
 private const val INFORMATION = "information"
 private const val CAST = "cast"
@@ -242,7 +244,8 @@ internal fun LibraryDetailScreen(
         }
     }
     var handledFocusToken by remember(state.identity) { mutableIntStateOf(-1) }
-    LaunchedEffect(state.identity, focusRequest.token, state.resources.size, state.sourceSeasons.size, state.episodes.size, state.versions) {
+    LaunchedEffect(state.identity, focusRequest.token, state.resources.size, state.sourceSeasons.size,
+        state.sourceFolders.size, state.folder, state.episodes.size, state.versions) {
         if (handledFocusToken == focusRequest.token) return@LaunchedEffect
         val key = if (focusRequest.key == "play" && !state.playEnabled) "source" else focusRequest.key
         if (focusDetailTarget(key, state, sections, listState, registry)) handledFocusToken = focusRequest.token
@@ -287,6 +290,14 @@ internal fun LibraryDetailScreen(
                                 EPISODES -> EpisodeSection(state, registry, focusModifier, onAction)
                                 RESOURCES -> ResourceSection(state, registry, focusModifier, onAction)
                                 SOURCE_SEASONS -> SourceSeasonSection(state, registry, focusModifier, onAction)
+                                SOURCE_FOLDERS -> {
+                                    val row = rememberDetailRow(SOURCE_FOLDERS, registry)
+                                    SectionColumn {
+                                        SectionTitle(stringResource(R.string.library_source_folders))
+                                        ResourceCards(state.sourceFolders, row, focusModifier, "sourceFolder", onAction)
+                                    }
+                                }
+                                FOLDER -> FolderSection(state.folder!!, registry, focusModifier, onAction)
                                 VERSIONS -> VersionSection(state.versions!!, registry, focusModifier, onAction)
                                 INFORMATION -> MediaInformationSection(state, focusModifier, onAction)
                                 CAST -> PeopleSection(state.cast, registry, focusModifier, onAction)
@@ -318,9 +329,13 @@ private fun detailSections(state: LibraryDetailState) = buildList {
     if (!state.movie || state.episodes.isNotEmpty() || state.episodesLoading) add(EPISODES)
     add(RESOURCES)
     val sourceSeasonOpen = state.versions?.sourceKey?.startsWith("sourceSeason:") == true
-    if (state.versions != null && !sourceSeasonOpen) add(VERSIONS)
+    val folderItemOpen = state.versions?.sourceKey?.startsWith("folderItem:") == true
+    if (state.versions != null && !sourceSeasonOpen && !folderItemOpen) add(VERSIONS)
     if (state.sourceSeasons.isNotEmpty()) add(SOURCE_SEASONS)
     if (sourceSeasonOpen) add(VERSIONS)
+    if (state.sourceFolders.isNotEmpty()) add(SOURCE_FOLDERS)
+    if (state.folder != null) add(FOLDER)
+    if (folderItemOpen && state.folder != null) add(VERSIONS)
     if (state.mediaInformation.isNotBlank() || state.productionLogos.isNotEmpty()) add(INFORMATION)
     if (state.cast.isNotEmpty()) add(CAST)
     if (state.genres.isNotEmpty()) add(GENRES)
@@ -334,6 +349,7 @@ private fun detailFocusLocation(key: String, state: LibraryDetailState, sections
         "play", "source", "keep", "more", "summary" -> HERO
         "season", "seasonSelector", "episodePicker", "episodesLoading" -> EPISODES
         "resourceStatus" -> RESOURCES
+        "folderBack", "folderMore", "folderRetry" -> FOLDER.takeIf { state.folder != null }
         "versionRetry" -> VERSIONS.takeIf { state.versions != null }
         "mediaInformation" -> INFORMATION.takeIf { state.mediaInformation.isNotBlank() }
         "refresh" -> REFRESH
@@ -343,9 +359,10 @@ private fun detailFocusLocation(key: String, state: LibraryDetailState, sections
     state.versions?.let { versions ->
         val line = versions.lines.indexOfFirst { it.key == key }
         val file = versions.files.indexOfFirst { it.key == key }
-        if (line >= 0 || file >= 0) return sections.indexOf(VERSIONS) to if (line >= 0) line else file
+        if (line >= 0 || file >= 0) return sections.indexOf(VERSIONS).takeIf { it >= 0 }?.let { it to if (line >= 0) line else file }
     }
-    val lists = listOf(EPISODES to state.episodes, RESOURCES to state.resources, SOURCE_SEASONS to state.sourceSeasons, CAST to state.cast,
+    val lists = listOf(EPISODES to state.episodes, RESOURCES to state.resources, SOURCE_SEASONS to state.sourceSeasons,
+        SOURCE_FOLDERS to state.sourceFolders, FOLDER to state.folder?.items.orEmpty(), CAST to state.cast,
         TRAILERS to state.trailers, STILLS to state.stills, SIMILAR to state.similar)
     for ((section, values) in lists) {
         val index = values.indexOfFirst { it.key == key }
@@ -414,9 +431,26 @@ private fun detailVerticalTarget(key: String, down: Boolean, state: LibraryDetai
     if (!down && (key == "resourceStatus" || state.resources.any { it.key == key })) {
         return resourceFilter ?: aboveResources
     }
+    state.folder?.let { folder ->
+        val entry = registry.lastFocused[FOLDER]?.takeIf { focused -> folder.items.any { it.key == focused } }
+            ?: folder.items.firstOrNull()?.key
+        val footer = when {
+            folder.failed -> "folderRetry"
+            folder.more && !folder.loading -> "folderMore"
+            else -> null
+        }
+        if (key == "folderBack" && down) return entry ?: footer
+        if (!down && key in listOf("folderMore", "folderRetry")) return entry ?: "folderBack"
+        if (folder.items.any { it.key == key }) {
+            if (!down) return "folderBack"
+            if (state.versions?.sourceKey == key) return versionFileEntry(state.versions, registry)
+            if (footer != null) return footer
+        }
+    }
     state.versions?.let { versions ->
         val owner = versions.sourceKey.takeIf { source ->
             state.resources.any { it.key == source } || state.sourceSeasons.any { it.key == source }
+                || state.folder?.items?.any { it.key == source } == true
         } ?: resourceCard
         if (versions.lines.any { it.key == key }) return if (down) versionFileEntry(versions, registry) else owner
         val file = versions.files.indexOfFirst { it.key == key }
@@ -432,6 +466,7 @@ private fun detailVerticalTarget(key: String, down: Boolean, state: LibraryDetai
             EPISODES -> state.episodes
             RESOURCES -> state.resources
             SOURCE_SEASONS -> state.sourceSeasons
+            SOURCE_FOLDERS -> state.sourceFolders
             CAST -> state.cast
             TRAILERS -> state.trailers
             STILLS -> state.stills
@@ -442,6 +477,7 @@ private fun detailVerticalTarget(key: String, down: Boolean, state: LibraryDetai
             HERO -> if (state.playEnabled) "play" else "source"
             EPISODES -> selectedRange ?: rememberedEpisode ?: "seasonSelector"
             RESOURCES -> resourceEntry
+            FOLDER -> "folderBack"
             VERSIONS -> state.versions?.takeUnless { it.loading }?.let { versions ->
                 versionFileEntry(versions, registry)
             }
@@ -803,6 +839,31 @@ private fun ResourceCards(values: List<LibraryDetailItem>, row: LazyListState, f
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = .62f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun FolderSection(folder: LibraryDetailFolder, registry: DetailFocusRegistry,
+    focus: @Composable (String) -> Modifier, onAction: (String, String) -> Unit) {
+    val row = rememberDetailRow(FOLDER, registry)
+    SectionColumn {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            TvActionButton(onClick = { onAction("folderBack", "folderBack") }, modifier = focus("folderBack"), shape = CircleShape) {
+                Text(stringResource(R.string.library_folder_back))
+            }
+            SectionTitle(folder.title)
+        }
+        if (folder.items.isNotEmpty()) ResourceCards(folder.items, row, focus, "folderItem", onAction)
+        when {
+            folder.failed -> TvActionButton(onClick = { onAction("folderRetry", "folderRetry") }, modifier = focus("folderRetry"), shape = CircleShape) {
+                Text(stringResource(R.string.library_retry))
+            }
+            folder.loading -> Text(stringResource(R.string.library_folder_loading))
+            folder.more -> TvActionButton(onClick = { onAction("folderMore", "folderMore") }, modifier = focus("folderMore"), shape = CircleShape) {
+                Text(stringResource(R.string.library_search_more))
+            }
+            folder.items.isEmpty() -> Text(stringResource(R.string.library_folder_empty))
         }
     }
 }
