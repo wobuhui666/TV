@@ -132,7 +132,7 @@ internal class Hdr10DecodeCompatibility(private val context: Context) : Analytic
     fun recordError(error: ExoPlaybackException): Boolean {
         if (error.rendererName != "MediaCodecVideoRenderer") return false
         val current = session ?: return false
-        if (current.item != player.currentMediaItem || player.isCurrentMediaItemLive) return false
+        if (!isCurrent(current) || player.isCurrentMediaItemLive) return false
         val signature = error.rendererFormat?.let(::formatSignature) ?: return false
         val failedDecoder = (error.cause as? MediaCodecRenderer.DecoderInitializationException)?.codecInfo?.name ?: decoder
         if (failedDecoder == null || current.candidates[signature] != failedDecoder) return false
@@ -181,7 +181,7 @@ internal class Hdr10DecodeCompatibility(private val context: Context) : Analytic
         val name = decoder ?: return
         val format = player.videoFormat ?: return
         val signature = formatSignature(format) ?: return
-        if (current.item != player.currentMediaItem || current.candidates[signature] != name) return
+        if (!isCurrent(current) || current.candidates[signature] != name) return
         val key = cacheKey(name, signature)
         val counters = player.videoDecoderCounters ?: return
         val surface = player.surfaceSize
@@ -204,8 +204,9 @@ internal class Hdr10DecodeCompatibility(private val context: Context) : Analytic
             VideoDecodeTrialWindow.Result.WAIT -> arm()
             VideoDecodeTrialWindow.Result.VERIFIED -> {
                 finished = true
-                if (results.getLong(key, 0) <= 0) remember(key, true)
-                DiagnosticLog.record("exo-video", "hdr10TrialVerified decoder=$name")
+                val cached = results.getLong(key, 0) > 0
+                if (!cached) remember(key, true)
+                DiagnosticLog.record("exo-video", "hdr10TrialVerified decoder=$name cached=$cached")
             }
             VideoDecodeTrialWindow.Result.FAILED -> {
                 finished = true
@@ -218,6 +219,12 @@ internal class Hdr10DecodeCompatibility(private val context: Context) : Analytic
                 ))
             }
         }
+    }
+
+    private fun isCurrent(session: Session): Boolean {
+        val active = player.currentMediaItem ?: return false
+        // The preload handoff may reuse the same source with earlier presentation metadata.
+        return active.mediaId == session.item.mediaId && active.localConfiguration == session.item.localConfiguration
     }
 
     private fun cacheKey(decoder: String, signature: String) = "${Build.FINGERPRINT}|$decoder|$signature"

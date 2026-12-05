@@ -59,8 +59,7 @@ final class NextMediaPreload implements Player.Listener {
         hdr10 = Build.VERSION.SDK_INT >= 29
                 && videoDecode == PlayerEngine.HARD
                 && !PlayerSetting.isVideoPrefer()
-                && !PlayerSetting.isTunnelingEnabled()
-                && !RockchipVideoCompatibility.isAffectedDevice() ? new Hdr10DecodeCompatibility(App.get()) : null;
+                && !PlayerSetting.isTunnelingEnabled() ? new Hdr10DecodeCompatibility(App.get()) : null;
         DefaultPreloadManager.Builder builder = new DefaultPreloadManager.Builder(App.get(),
                 ignored -> allowed ? DefaultPreloadManager.PreloadStatus.specifiedRangeLoaded(startMs, PreloadSetting.getNextEpisodeDurationMs()) : null)
                 .setMediaSourceFactory(new MediaSourceFactory(subtitles) {

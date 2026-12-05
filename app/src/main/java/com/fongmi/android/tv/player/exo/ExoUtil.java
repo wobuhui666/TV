@@ -161,8 +161,10 @@ public class ExoUtil {
                 if (!rockchip && hdr10 == null) return;
                 for (int index = first; index < out.size(); index++) {
                     if (out.get(index) instanceof MediaCodecVideoRenderer renderer) {
-                        out.set(index, rockchip ? RockchipVideoCompatibility.wrap(renderer, mediaCodecSelector)
-                                : hdr10.wrap(renderer, mediaCodecSelector));
+                        // A measured device exception takes precedence over a speculative trial.
+                        Renderer compatible = rockchip ? RockchipVideoCompatibility.wrap(renderer, mediaCodecSelector) : renderer;
+                        if (hdr10 != null) compatible = hdr10.wrap(compatible, mediaCodecSelector);
+                        out.set(index, compatible);
                         return;
                     }
                 }
