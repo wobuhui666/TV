@@ -42,6 +42,8 @@ import androidx.media3.exoplayer.trackselection.ExoTrackSelection;
 import androidx.media3.exoplayer.trackselection.MappingTrackSelector.MappedTrackInfo;
 import androidx.media3.exoplayer.trackselection.TrackSelector;
 import androidx.media3.exoplayer.util.EventLogger;
+import androidx.media3.exoplayer.video.MediaCodecVideoRenderer;
+import androidx.media3.exoplayer.video.VideoRendererEventListener;
 
 import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.BuildConfig;
@@ -126,14 +128,15 @@ public class ExoUtil {
     }
 
     static RenderersFactory buildPlaybackRenderersFactory(int audioDecode, int videoDecode) {
-        return buildPlaybackRenderersFactory(audioDecode, videoDecode, null);
+        return buildPlaybackRenderersFactory(audioDecode, videoDecode, null, null);
     }
 
-    static RenderersFactory buildPlaybackRenderersFactory(int audioDecode, int videoDecode, ExoAudioSpectrum spectrum) {
+    static RenderersFactory buildPlaybackRenderersFactory(int audioDecode, int videoDecode, ExoAudioSpectrum spectrum,
+            @androidx.annotation.Nullable Hdr10DecodeCompatibility hdr10) {
         boolean softwareAudio = audioDecode == PlayerEngine.SOFT;
         boolean softwareVideo = videoDecode == PlayerEngine.SOFT;
         return buildRenderersFactory(getRenderMode(softwareAudio || softwareVideo ? PlayerEngine.SOFT : PlayerEngine.HARD),
-                PlayerSetting.isAudioPrefer(), PlayerSetting.isVideoPrefer(), softwareAudio, softwareVideo, spectrum);
+                PlayerSetting.isAudioPrefer(), PlayerSetting.isVideoPrefer(), softwareAudio, softwareVideo, spectrum, hdr10);
     }
 
     private static @C.DecodeMode int getDecodeMode(int decode) {
@@ -141,11 +144,32 @@ public class ExoUtil {
     }
 
     static RenderersFactory buildRenderersFactory() {
-        return buildRenderersFactory(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER, PlayerSetting.isAudioPrefer(), PlayerSetting.isVideoPrefer(), false, false, null);
+        return buildRenderersFactory(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER, PlayerSetting.isAudioPrefer(), PlayerSetting.isVideoPrefer(), false, false, null, null);
     }
 
-    private static RenderersFactory buildRenderersFactory(int renderMode, boolean audioPrefer, boolean videoPrefer, boolean softwareAudio, boolean softwareVideo, ExoAudioSpectrum spectrum) {
+    private static RenderersFactory buildRenderersFactory(int renderMode, boolean audioPrefer, boolean videoPrefer,
+            boolean softwareAudio, boolean softwareVideo, ExoAudioSpectrum spectrum,
+            @androidx.annotation.Nullable Hdr10DecodeCompatibility hdr10) {
         DefaultRenderersFactory factory = new DefaultRenderersFactory(App.get()) {
+            @Override
+            protected void buildVideoRenderers(Context context, int extensionRendererMode, MediaCodecSelector mediaCodecSelector, boolean enableDecoderFallback, Handler eventHandler, VideoRendererEventListener eventListener, long allowedVideoJoiningTimeMs, ArrayList<Renderer> out) {
+                int first = out.size();
+                super.buildVideoRenderers(context, extensionRendererMode, mediaCodecSelector, enableDecoderFallback,
+                        eventHandler, eventListener, allowedVideoJoiningTimeMs, out);
+                if (softwareVideo || videoPrefer || PlayerSetting.isTunnelingEnabled()) return;
+                boolean rockchip = RockchipVideoCompatibility.isAffectedDevice();
+                if (!rockchip && hdr10 == null) return;
+                for (int index = first; index < out.size(); index++) {
+                    if (out.get(index) instanceof MediaCodecVideoRenderer renderer) {
+                        // A measured device exception takes precedence over a speculative trial.
+                        Renderer compatible = rockchip ? RockchipVideoCompatibility.wrap(renderer, mediaCodecSelector) : renderer;
+                        if (hdr10 != null) compatible = hdr10.wrap(compatible, mediaCodecSelector);
+                        out.set(index, compatible);
+                        return;
+                    }
+                }
+            }
+
             @Override
             protected AudioSink buildAudioSink(@NonNull Context context, boolean enableFloatOutput, boolean enableAudioOutputPlaybackParams) {
                 return ExoUtil.buildAudioSink(context, enableFloatOutput, enableAudioOutputPlaybackParams, softwareAudio, spectrum);

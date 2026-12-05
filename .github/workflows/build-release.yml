@@ -11,6 +11,10 @@ on:
       - "ota/policy.json"
   workflow_dispatch:
     inputs:
+      artifact_only:
+        description: "仅生成签名 APK 构建产物"
+        type: boolean
+        default: false
       release_notes:
         description: "更新说明；留空使用当前提交标题"
         required: false
@@ -143,7 +147,6 @@ jobs:
         run: |
           mkdir -p dist
           cp app/build/outputs/apk/*/release/leanback-*.apk dist/
-          cp app/build/outputs/ota/*.json dist/
 
       - name: Build coexist APKs
         env:
@@ -176,8 +179,11 @@ jobs:
             --mode leanback \
             --coexist \
             --desc="$RELEASE_NOTES" \
-            --output dist/leanback-coexist.json
-          ls -l dist
+            --output app/build/outputs/ota/leanback-coexist.json
+
+      - name: Stage OTA manifests
+        if: ${{ !inputs.artifact_only }}
+        run: cp app/build/outputs/ota/*.json dist/
 
       - name: Upload APK artifacts
         uses: actions/upload-artifact@v4
@@ -187,6 +193,7 @@ jobs:
           retention-days: 14
 
       - name: Upload complete release as draft
+        if: ${{ !inputs.artifact_only }}
         uses: softprops/action-gh-release@v2
         with:
           name: "Release ${{ github.run_number }}"
@@ -214,6 +221,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Publish completed release
+        if: ${{ !inputs.artifact_only }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_REPOSITORY: ${{ github.repository }}

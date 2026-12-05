@@ -114,6 +114,7 @@ public class ExoPlayerEngine implements PlayerEngine {
     public void stop() {
         AiSubtitleRuntime.get().stopSession();
         preCache.stop();
+        if (next.hdr10 != null) next.hdr10.begin(null);
         subtitles.clear();
         player.stop();
     }
@@ -157,15 +158,17 @@ public class ExoPlayerEngine implements PlayerEngine {
             type = player.getRendererType(rendererError.rendererIndex);
         }
         if (type != C.TRACK_TYPE_AUDIO && type != C.TRACK_TYPE_VIDEO) return ErrorAction.DECODE;
+        boolean trial = type == C.TRACK_TYPE_VIDEO && next.hdr10 != null && next.hdr10.recordError(rendererError);
         if (!decodeFallback.tryFallback(type)) return ErrorAction.FATAL;
         DiagnosticLog.record("playback", "decoderFallback track="
                 + (type == C.TRACK_TYPE_AUDIO ? "audio" : "video"));
-        return ErrorAction.DECODE_TRACK;
+        return trial ? ErrorAction.RETRY_VIDEO_TRIAL : ErrorAction.DECODE_TRACK;
     }
 
     private void startInternal(long position) {
         preCache.stop();
         MediaItem item = MediaItemFactory.from(spec);
+        if (next.hdr10 != null) next.hdr10.begin(item);
         subtitles.activate(item);
         androidx.media3.exoplayer.source.MediaSource prepared = next.take(item);
         if (prepared != null) {
