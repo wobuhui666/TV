@@ -663,11 +663,11 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
         if (isChangingConfigurations()) {
             if (owner && serviceConnection != null) serviceConnection.retainPlayback(getPlaybackKey(), localPlaybackRequest);
             mService.resetSessionActivity();
-        } else if (mService.hasMediaClient() || mService.hasPlayerCallback()) {
-            if (owner && !mService.isMediaResolutionPending()) mService.suspend();
-            mService.resetSessionActivity();
-        } else if (owner) {
-            mService.shutdown();
+        } else {
+            // The service shuts down after its last local binding and media client leave.
+            boolean hasClients = mService.hasMediaClient() || mService.hasPlayerCallback();
+            if (owner && (!hasClients || !mService.isMediaResolutionPending())) mService.suspend();
+            if (owner || hasClients) mService.resetSessionActivity();
         }
     }
 
