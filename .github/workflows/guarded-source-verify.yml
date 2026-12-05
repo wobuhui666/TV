@@ -102,7 +102,7 @@ jobs:
           disable-animations: false
           emulator-boot-timeout: 300
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
-          script: bash .github/scripts/verify-guarded-source.sh
+          script: bash .github/scripts/verify-guazi-probe.sh
       - name: Upload sanitized source and architecture reports
         if: always()
         uses: actions/upload-artifact@v4

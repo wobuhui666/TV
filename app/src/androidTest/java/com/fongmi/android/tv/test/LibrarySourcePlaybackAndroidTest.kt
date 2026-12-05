@@ -36,6 +36,8 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 import java.util.concurrent.Callable
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
@@ -54,9 +56,12 @@ class LibrarySourcePlaybackAndroidTest {
     fun requestedGuaziLibrarySelectionPlaysAndPreservesItsPreparedPlaylist() {
         assertEquals("Only the separate validation app", "com.fongmi.android.tv.sourceprobe", context.packageName)
         assumeTrue("Explicit opt-in for real decoded playback", arguments.getString("source_playback") == "true")
-        assertEquals(CONFIG_URL, arguments.getString("source_config_url"))
+        val configUrl = arguments.getString("source_config_url")
+        assertTrue(configUrl in setOf(CONFIG_URL, "http://127.0.0.1:18763/current.json", "http://127.0.0.1:18763/managed.json"))
         val title = arguments.getString("source_title", "庆余年")!!
         val movie = arguments.getString("source_movie", "false").toBoolean()
+        val episode = arguments.getString("source_episode", "1")!!.toInt()
+        val resolveOnly = arguments.getString("source_resolve_only") == "true"
         val requirePlayback = arguments.getString("source_expect_playback", "false").toBoolean()
         val seekMs = arguments.getString("source_seek_ms", "0")!!.toLongOrNull()?.coerceAtLeast(0) ?: 0
         val observeMs = arguments.getString("source_observe_ms", "5000")!!.toLongOrNull()?.coerceIn(1, 60_000) ?: 5000
@@ -65,7 +70,7 @@ class LibrarySourcePlaybackAndroidTest {
         val directory = context.getExternalFilesDir("library-source-playback")!!
         directory.mkdirs()
         val report = JSONObject().put("schema", "tv.library-source-playback.v1")
-            .put("configUrl", CONFIG_URL).put("title", title).put("movie", movie)
+            .put("configUrl", configUrl).put("title", title).put("movie", movie).put("episode", episode)
             .put("requestedSeekMs", seekMs).put("requestedObservationMs", observeMs).put("seekApplied", false)
             .put("networkFixtures", false).put("cookieSubmission", false).put("timestampMs", System.currentTimeMillis())
         val observed = JSONArray()
@@ -76,23 +81,26 @@ class LibrarySourcePlaybackAndroidTest {
         val firstFrame = AtomicBoolean()
         val listener = object : Player.Listener { override fun onRenderedFirstFrame() { firstFrame.set(true) } }
         try {
+            report.put("stage", "config")
             Prefers.put("incognito", true)
             Prefers.put("debug", false)
             val configReady = CountDownLatch(1)
             val loaded = AtomicBoolean()
             workers.submit {
-                VodConfig.load(Config.find(CONFIG_URL, 0), object : Callback() {
+                VodConfig.load(Config.find(configUrl, 0), object : Callback() {
                     override fun success() { loaded.set(true); configReady.countDown() }
                     override fun error(message: String?) { configReady.countDown() }
                 })
             }
             assertTrue("Load the actual source configuration", configReady.await(90, TimeUnit.SECONDS) && loaded.get())
             val site = VodConfig.get().getSite("WexAiGuaZi")
+            report.put("stage", "search")
             val search = call { SiteApi.searchRawContent(site, title, false, "1") }
             report.put("sourceSearchItems", search.list.size)
             val candidate = search.list.filter { !it.isFolder && !it.isAction }
                 .maxByOrNull { LibrarySourceMatcher.match(it, title, emptyList(), "2019", movie, if (movie) null else 1).score() }
                 ?: throw AssertionError("The requested source returned no media sample")
+            report.put("stage", "detail")
             val detail = call { SiteApi.detailContent(site.key, candidate.id) }.vod
             detail.site = site
             detail.id = candidate.id
@@ -101,11 +109,51 @@ class LibrarySourcePlaybackAndroidTest {
                 .put("libraryMatch", match.matches()).put("libraryAutomatic", match.automatic())
             val selection = if (movie) SmartSourceSelector.selectMovie(detail, "", "") else
                 detail.flags.firstNotNullOfOrNull { flag ->
-                    SmartSourceSelector.findEpisode(flag, EpisodeTarget.coordinate(1, 1), SmartSourceSelector.implicitEpisodeSeason(detail))
+                    SmartSourceSelector.findEpisode(flag, EpisodeTarget.coordinate(1, episode), SmartSourceSelector.implicitEpisodeSeason(detail))
                         ?.let { SmartSourceSelector.FlagSelection(flag, it, 0, flag.episodes.size) }
                 }
             val chosen = selection ?: throw AssertionError("The requested episode could not be selected")
             report.put("selectedEpisodeName", chosen.episode().name).put("selectedFlag", chosen.flag().flag)
+            if (resolveOnly) {
+                report.put("stage", "resolve")
+                val result = call { SiteApi.playerContent(site.key, chosen.flag().flag, chosen.episode().url) }
+                val resolved = result.url.v()
+                report.put("parse", result.parse).put("jx", result.jx).put("hasPlaybackUrl", resolved.isNotBlank())
+                if (result.msg.isNotBlank()) {
+                    val message = result.msg
+                    report.put("sourceMessageType", when {
+                        "超时" in message || "timeout" in message.lowercase() -> "timeout"
+                        "登录" in message || "授权" in message -> "authentication"
+                        "解析" in message -> "resolve"
+                        "播放" in message -> "playback"
+                        "地址" in message || "链接" in message -> "url"
+                        else -> "other"
+                    })
+                }
+                if (resolved.startsWith("http://") || resolved.startsWith("https://")) {
+                    report.put("stage", "media")
+                    val connection = URL(resolved).openConnection() as HttpURLConnection
+                    try {
+                        connection.connectTimeout = 10_000
+                        connection.readTimeout = 10_000
+                        result.header.forEach { (header, value) -> connection.setRequestProperty(header, value) }
+                        connection.setRequestProperty("Range", "bytes=0-8191")
+                        report.put("mediaHttpStatus", connection.responseCode)
+                        if (connection.responseCode in 200..299) {
+                            connection.inputStream.use { input ->
+                                val prefix = ByteArray(4096)
+                                val count = input.read(prefix)
+                                val hls = count >= 7 && prefix.copyOf(7).decodeToString() == "#EXTM3U"
+                                report.put("mediaHasBytes", count > 0).put("mediaHls", hls)
+                            }
+                        }
+                    } finally {
+                        connection.disconnect()
+                    }
+                }
+                return
+            }
+            report.put("stage", "playback")
             verifyPreparedDetailIsolation(detail, chosen.flag(), chosen.episode(), report)
             instrumentation.runOnMainSync { ExperienceSettings.putMode(ExperienceMode.LIBRARY) }
             home = instrumentation.startActivitySync(Intent(context, HomeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -117,7 +165,7 @@ class LibrarySourcePlaybackAndroidTest {
                     String::class.java, Int::class.javaObjectType, Int::class.javaObjectType, Flag::class.java,
                     Episode::class.java, History::class.java)
                 entry.invoke(null, homeActivity, detail, if (movie) "tmdb:movie:535167" else "tmdb:tv:95842",
-                    if (movie) null else 1, if (movie) null else 1, chosen.flag(), chosen.episode(), null) as Intent
+                    if (movie) null else 1, if (movie) null else episode, chosen.flag(), chosen.episode(), null) as Intent
             }
             report.put("preparedDetailTokenAttached", libraryIntent.hasExtra("libraryDetail"))
             video = instrumentation.startActivitySync(libraryIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as VideoActivity
