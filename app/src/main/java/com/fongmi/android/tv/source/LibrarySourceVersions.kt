@@ -10,10 +10,14 @@ class LibrarySourceVersions private constructor(
     val source: Vod,
     val lines: List<Line>,
     val initialLine: Line?,
-    val fileCount: Int
+    val fileCount: Int,
+    private val previous: History?
 ) {
     class File(val key: String, val episode: Episode, val title: String, val subtitle: String)
     class Line(val key: String, val flag: Flag, val files: List<File>, val initialFile: File)
+
+    fun progress(flag: Flag, episode: Episode): History? =
+        previous?.takeIf { it.vodFlag == flag.flag && it.episodeUrl == episode.url }
 
     companion object {
         private val extension = Regex("(?i)\\.(?:mkv|mp4|m4v|avi|mov|wmv|ts|m2ts|webm|strm)$")
@@ -66,7 +70,7 @@ class LibrarySourceVersions private constructor(
             val initial = savedLines.firstOrNull { it.flag.flag == previous?.vodFlag } ?: savedLines.firstOrNull()
                 ?: lines.firstOrNull { line -> line.files.any { target?.matches(it.episode, season) == true } }
                 ?: lines.firstOrNull()
-            return LibrarySourceVersions(source, lines, initial, lines.sumOf { it.files.size })
+            return LibrarySourceVersions(source, lines, initial, lines.sumOf { it.files.size }, previous)
         }
     }
 }

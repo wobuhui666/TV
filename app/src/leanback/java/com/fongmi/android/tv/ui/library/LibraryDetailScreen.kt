@@ -112,6 +112,7 @@ import kotlin.math.min
 private const val HERO = "hero"
 private const val EPISODES = "episodes"
 private const val RESOURCES = "resources"
+private const val SOURCE_SEASONS = "sourceSeasons"
 private const val VERSIONS = "versions"
 private const val INFORMATION = "information"
 private const val CAST = "cast"
@@ -241,7 +242,7 @@ internal fun LibraryDetailScreen(
         }
     }
     var handledFocusToken by remember(state.identity) { mutableIntStateOf(-1) }
-    LaunchedEffect(state.identity, focusRequest.token, state.resources.size, state.episodes.size, state.versions) {
+    LaunchedEffect(state.identity, focusRequest.token, state.resources.size, state.sourceSeasons.size, state.episodes.size, state.versions) {
         if (handledFocusToken == focusRequest.token) return@LaunchedEffect
         val key = if (focusRequest.key == "play" && !state.playEnabled) "source" else focusRequest.key
         if (focusDetailTarget(key, state, sections, listState, registry)) handledFocusToken = focusRequest.token
@@ -285,6 +286,7 @@ internal fun LibraryDetailScreen(
                                 HERO -> HeroInformation(state, heroHeight, focusModifier, onAction)
                                 EPISODES -> EpisodeSection(state, registry, focusModifier, onAction)
                                 RESOURCES -> ResourceSection(state, registry, focusModifier, onAction)
+                                SOURCE_SEASONS -> SourceSeasonSection(state, registry, focusModifier, onAction)
                                 VERSIONS -> VersionSection(state.versions!!, registry, focusModifier, onAction)
                                 INFORMATION -> MediaInformationSection(state, focusModifier, onAction)
                                 CAST -> PeopleSection(state.cast, registry, focusModifier, onAction)
@@ -315,7 +317,10 @@ private fun detailSections(state: LibraryDetailState) = buildList {
     add(HERO)
     if (!state.movie || state.episodes.isNotEmpty() || state.episodesLoading) add(EPISODES)
     add(RESOURCES)
-    if (state.versions != null) add(VERSIONS)
+    val sourceSeasonOpen = state.versions?.sourceKey?.startsWith("sourceSeason:") == true
+    if (state.versions != null && !sourceSeasonOpen) add(VERSIONS)
+    if (state.sourceSeasons.isNotEmpty()) add(SOURCE_SEASONS)
+    if (sourceSeasonOpen) add(VERSIONS)
     if (state.mediaInformation.isNotBlank() || state.productionLogos.isNotEmpty()) add(INFORMATION)
     if (state.cast.isNotEmpty()) add(CAST)
     if (state.genres.isNotEmpty()) add(GENRES)
@@ -340,7 +345,7 @@ private fun detailFocusLocation(key: String, state: LibraryDetailState, sections
         val file = versions.files.indexOfFirst { it.key == key }
         if (line >= 0 || file >= 0) return sections.indexOf(VERSIONS) to if (line >= 0) line else file
     }
-    val lists = listOf(EPISODES to state.episodes, RESOURCES to state.resources, CAST to state.cast,
+    val lists = listOf(EPISODES to state.episodes, RESOURCES to state.resources, SOURCE_SEASONS to state.sourceSeasons, CAST to state.cast,
         TRAILERS to state.trailers, STILLS to state.stills, SIMILAR to state.similar)
     for ((section, values) in lists) {
         val index = values.indexOfFirst { it.key == key }
@@ -410,7 +415,9 @@ private fun detailVerticalTarget(key: String, down: Boolean, state: LibraryDetai
         return resourceFilter ?: aboveResources
     }
     state.versions?.let { versions ->
-        val owner = versions.sourceKey.takeIf { source -> state.resources.any { it.key == source } } ?: resourceCard
+        val owner = versions.sourceKey.takeIf { source ->
+            state.resources.any { it.key == source } || state.sourceSeasons.any { it.key == source }
+        } ?: resourceCard
         if (versions.lines.any { it.key == key }) return if (down) versionFileEntry(versions, registry) else owner
         val file = versions.files.indexOfFirst { it.key == key }
         if (file >= 0 && !down) return versions.lines.firstOrNull { it.selected }?.key ?: owner
@@ -424,6 +431,7 @@ private fun detailVerticalTarget(key: String, down: Boolean, state: LibraryDetai
         val items = when (section) {
             EPISODES -> state.episodes
             RESOURCES -> state.resources
+            SOURCE_SEASONS -> state.sourceSeasons
             CAST -> state.cast
             TRAILERS -> state.trailers
             STILLS -> state.stills
@@ -763,22 +771,36 @@ private fun ResourceSection(state: LibraryDetailState, registry: DetailFocusRegi
                     }
                 }
             }
-        } else {
-            LazyRow(state = row, modifier = Modifier.fillMaxWidth().focusGroup(),
-                horizontalArrangement = Arrangement.spacedBy(16.dp), contentPadding = PaddingValues(8.dp)) {
-                items(state.resources, key = { it.key }, contentType = { "resource" }) { item ->
-                    DetailCard(item, focus(item.key).width(240.dp).heightIn(min = 100.dp),
-                        onAction = { onAction("resource", item.key) },
-                        onLongAction = { onAction("resourceDetails", item.key) }) {
-                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                            Text(item.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            if (item.subtitle.isNotBlank()) Text(item.subtitle, style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = .7f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            if (item.badge.isNotBlank()) Text(item.badge, style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = .62f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
+        } else ResourceCards(state.resources, row, focus, "resource", onAction)
+    }
+}
+
+@Composable
+private fun SourceSeasonSection(state: LibraryDetailState, registry: DetailFocusRegistry,
+    focus: @Composable (String) -> Modifier, onAction: (String, String) -> Unit) {
+    val row = rememberDetailRow(SOURCE_SEASONS, registry)
+    SectionColumn {
+        SectionTitle(stringResource(R.string.library_source_seasons))
+        ResourceCards(state.sourceSeasons, row, focus, "sourceSeason", onAction)
+    }
+}
+
+@Composable
+private fun ResourceCards(values: List<LibraryDetailItem>, row: LazyListState, focus: @Composable (String) -> Modifier,
+    action: String, onAction: (String, String) -> Unit) {
+    LazyRow(state = row, modifier = Modifier.fillMaxWidth().focusGroup(),
+        horizontalArrangement = Arrangement.spacedBy(16.dp), contentPadding = PaddingValues(8.dp)) {
+        items(values, key = { it.key }, contentType = { "resource" }) { item ->
+            DetailCard(item, focus(item.key).width(240.dp).heightIn(min = 100.dp),
+                onAction = { onAction(action, item.key) },
+                onLongAction = if (action == "resource") ({ onAction("resourceDetails", item.key) }) else null) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text(item.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (item.subtitle.isNotBlank()) Text(item.subtitle, style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = .7f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (item.badge.isNotBlank()) Text(item.badge, style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = .62f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -795,30 +817,32 @@ private fun VersionSection(versions: LibraryDetailVersions, registry: DetailFocu
     }
     val focusedFile = versions.files.firstOrNull { it.key == versionFileEntry(versions, registry) }
         ?: versions.files.firstOrNull()
+    val colors = MaterialTheme.colorScheme
     SectionColumn {
         if (versions.lines.isNotEmpty()) {
             LazyRow(state = lines, modifier = Modifier.fillMaxWidth().focusGroup(),
-                horizontalArrangement = Arrangement.spacedBy(20.dp), contentPadding = PaddingValues(8.dp)) {
+                horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(horizontal = 8.dp)) {
                 items(versions.lines, key = { it.key }) { line ->
                     val interactions = remember { MutableInteractionSource() }
                     val onClick = { onAction("versionLine", line.key) }
                     Button(onClick = onClick, interactionSource = interactions,
                         modifier = focus(line.key).height(40.dp).tvTouchInput(true, onClick, null, interactions)
                             .semantics { selected = line.selected },
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                        shape = ButtonDefaults.shape(RoundedCornerShape(6.dp)),
+                        contentPadding = PaddingValues(0.dp),
+                        shape = ButtonDefaults.shape(CircleShape),
                         scale = ButtonDefaults.scale(focusedScale = 1f),
-                        colors = ButtonDefaults.colors(containerColor = Color.Transparent,
-                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            focusedContainerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = .08f),
-                            focusedContentColor = MaterialTheme.colorScheme.onSurface),
-                        border = ButtonDefaults.border(focusedBorder = Border(BorderStroke(1.dp,
-                            MaterialTheme.colorScheme.onSurface.copy(alpha = .8f)), shape = RoundedCornerShape(6.dp)))) {
-                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                            Text(line.label, style = MaterialTheme.typography.labelLarge,
-                                color = if (line.selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
-                            Box(Modifier.width(24.dp).height(2.dp).background(
-                                if (line.selected) MaterialTheme.colorScheme.onSurface else Color.Transparent))
+                        colors = ButtonDefaults.colors(
+                            containerColor = if (line.selected) colors.onSurface.copy(alpha = .18f) else Color.Transparent,
+                            contentColor = if (line.selected) colors.onSurface else colors.onSurfaceVariant,
+                            focusedContainerColor = colors.inverseSurface,
+                            focusedContentColor = colors.inverseOnSurface
+                        )
+                    ) {
+                        Box(
+                            Modifier.fillMaxHeight().widthIn(min = 64.dp, max = 192.dp).padding(horizontal = 14.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(line.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
