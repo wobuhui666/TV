@@ -120,8 +120,6 @@ class LibrarySearchAdapter(private val width: Int, private val open: OnOpenListe
 
     fun fullSpan(position: Int): Boolean = currentList.getOrNull(position)?.let { it.header || it.navigation } == true
 
-    fun isHeader(position: Int): Boolean = currentList.getOrNull(position)?.header == true
-
     fun firstCardPosition(): Int = currentList.indexOfFirst { !it.header }
 
     fun sourceSections(): List<Row> = currentList.filter { it.key.startsWith("source-site:") }

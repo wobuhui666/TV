@@ -6,6 +6,7 @@ import android.graphics.Rect;
 import android.os.Bundle;
 import android.view.KeyEvent;
 import android.view.View;
+import android.view.ViewTreeObserver;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -48,7 +49,7 @@ public final class LibrarySearchActivity extends BaseActivity {
     private final List<List<Vod>> pendingWorks = new ArrayList<>(), pendingSources = new ArrayList<>();
     private ExecutorService matcher;
     private final Runnable matchPending = this::matchPending;
-    private final Runnable focusFirst = this::requestInitialFocus;
+    private final ViewTreeObserver.OnGlobalLayoutListener focusFirst = this::requestInitialFocus;
     private ActivityLibrarySearchBinding binding;
     private LibrarySearchAdapter adapter;
     private SiteViewModel siteViewModel;
@@ -83,7 +84,7 @@ public final class LibrarySearchActivity extends BaseActivity {
             @Override public int getSpanSize(int position) { return adapter.fullSpan(position) ? columns() : 1; }
         });
         grid.getSpanSizeLookup().setSpanIndexCacheEnabled(true);
-        // Keep scrolled posters inside the list, away from the fixed search controls.
+        // Keep scrolled posters inside the list, away from the fixed title.
         binding.results.setClipChildren(true);
         binding.results.setLayoutManager(grid);
         binding.results.setItemAnimator(null);
@@ -103,6 +104,7 @@ public final class LibrarySearchActivity extends BaseActivity {
         reset();
     }
     @Override protected void initEvent() {
+        binding.results.getViewTreeObserver().addOnGlobalLayoutListener(focusFirst);
         binding.retrySearch.setOnClickListener(view -> reset());
         binding.more.setOnClickListener(view -> load(page + 1));
         binding.results.addOnScrollListener(new RecyclerView.OnScrollListener() {
@@ -120,7 +122,6 @@ public final class LibrarySearchActivity extends BaseActivity {
     private void reset() {
         generation++;
         binding.results.removeCallbacks(matchPending);
-        binding.results.removeCallbacks(focusFirst);
         if (matcher != null) matcher.shutdownNow();
         matcher = Executors.newSingleThreadExecutor(runnable -> new Thread(() -> {
             android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
@@ -236,18 +237,15 @@ public final class LibrarySearchActivity extends BaseActivity {
     }
 
     private void requestInitialFocus() {
-        if (!initialFocus || isInactive() || !hasWindowFocus() || adapter.getItemCount() == 0) return;
-        int position = 0;
-        while (position < adapter.getItemCount() && adapter.isHeader(position)) position++;
-        if (position == adapter.getItemCount()) return;
+        if (!initialFocus || isInactive() || !hasWindowFocus()) return;
+        int position = adapter.firstCardPosition();
+        if (position < 0) return;
         RecyclerView.ViewHolder first = binding.results.findViewHolderForAdapterPosition(position);
         if (first != null && first.itemView.requestFocus()) initialFocus = false;
-        else { binding.results.removeCallbacks(focusFirst); binding.results.postDelayed(focusFirst, 32); }
     }
 
     private void cancelRequestedFocus() {
         initialFocus = false;
-        binding.results.removeCallbacks(focusFirst);
     }
 
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
@@ -284,7 +282,6 @@ public final class LibrarySearchActivity extends BaseActivity {
             setStatusText(binding.emptyMessage, getString(empty));
         }
         binding.retrySearch.setVisibility(!hasResults && !pending && (tmdbError || sourceError) ? View.VISIBLE : View.GONE);
-
     }
 
     private int searchProgress() {
@@ -300,7 +297,9 @@ public final class LibrarySearchActivity extends BaseActivity {
 
     private boolean isInactive() { return isFinishing() || isDestroyed(); }
     @Override protected void onDestroy() {
-        generation++; binding.results.removeCallbacks(matchPending); binding.results.removeCallbacks(focusFirst);
+        generation++;
+        binding.results.removeCallbacks(matchPending);
+        binding.results.getViewTreeObserver().removeOnGlobalLayoutListener(focusFirst);
         if (matcher != null) matcher.shutdownNow();
         sourceSearch.stop(); TmdbLibraryApi.cancel(tag); super.onDestroy();
     }
