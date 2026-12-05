@@ -7,6 +7,7 @@ import com.fongmi.android.tv.bean.Flag;
 import org.junit.Test;
 
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -92,6 +93,29 @@ public class LibrarySourceMatcherPreparedTest {
         assertEquals(new LibrarySourceMatcher.Match(false, false, 0), LibrarySourceMatcher.match(laterSource, first));
         assertEquals(new LibrarySourceMatcher.Match(true, true, 90), LibrarySourceMatcher.match(laterSource, second));
         assertEquals(new LibrarySourceMatcher.Match(true, false, 80), LibrarySourceMatcher.match(laterSource, unselected));
+    }
+
+    @Test public void shouldShowExplicitMissingSourceSeasonsWithTheCatalogWork() {
+        var work = LibrarySourceMatcher.prepareWork("庆余年", List.of("Joy of Life"), "2019", false, 1);
+        for (String title : List.of("庆余年 第二季", "慶餘年 第２季", "Joy of Life S02", "Joy of Life Season 2")) {
+            var summary = LibrarySourceMatcher.prepareSource(source(title, "2024", "电视剧"));
+            assertEquals(title, 2, work.missingSourceSeason(summary, Set.of(1)));
+            assertEquals(title, 0, work.missingSourceSeason(summary, Set.of(1, 2)));
+            assertEquals(title, 0, work.missingSourceSeason(summary, Set.of()));
+            assertFalse(work.match(summary).matches());
+        }
+    }
+
+    @Test public void shouldExcludeUncertainTitlesAndRecognizeConflictingFirstSeasonYears() {
+        var work = LibrarySourceMatcher.prepareWork("庆余年", List.of("Joy of Life"), "2019", false, 1);
+        for (String title : List.of("庆余年2", "庆余年 第二部", "庆余年 第二季 / 第三季", "庆余年 第二季预告", "余年 S02")) {
+            assertEquals(title, 0, work.missingSourceSeason(LibrarySourceMatcher.prepareSource(source(title, "2024", "电视剧")), Set.of(1)));
+        }
+        assertEquals(0, work.missingSourceSeason(LibrarySourceMatcher.prepareSource(source("庆余年 第二季 (2015)", "", "电视剧")), Set.of(1)));
+        assertEquals(0, work.missingSourceSeason(LibrarySourceMatcher.prepareSource(source("庆余年 第二季", "2024", "电影")), Set.of(1)));
+        assertTrue(work.conflictingFirstSeason(LibrarySourceMatcher.prepareSource(source("Joy of Life Season 1", "2012", "电视剧"))));
+        assertFalse(work.conflictingFirstSeason(LibrarySourceMatcher.prepareSource(source("庆余年 第一季", "2019", "电视剧"))));
+        assertFalse(work.conflictingFirstSeason(LibrarySourceMatcher.prepareSource(source("庆余年 第二季", "2024", "电视剧"))));
     }
 
     @Test public void shouldPreserveAliasScoreAndExcludeSupplementaryClips() {

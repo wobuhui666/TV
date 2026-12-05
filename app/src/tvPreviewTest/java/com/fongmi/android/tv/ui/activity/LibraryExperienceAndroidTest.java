@@ -110,6 +110,7 @@ public final class LibraryExperienceAndroidTest {
     private final List<String> requestedMedia = java.util.Collections.synchronizedList(new ArrayList<>());
     private final List<String> requestedSites = java.util.Collections.synchronizedList(new ArrayList<>());
     private final List<String> searchRequests = java.util.Collections.synchronizedList(new ArrayList<>());
+    private final List<String> sourceSeasonDetails = java.util.Collections.synchronizedList(new ArrayList<>());
     private final AtomicInteger extrasRequests = new AtomicInteger();
     private final AtomicInteger sourceActions = new AtomicInteger();
     private final List<String> requestedFolders = java.util.Collections.synchronizedList(new ArrayList<>());
@@ -122,8 +123,8 @@ public final class LibraryExperienceAndroidTest {
     private int versionCount;
     private boolean emptyVersions;
     private int longSeasonCount = 35;
-    private boolean folderSearch, manySupplements, snapshotTaken;
-    private String failedDetailSite = "", failedPlaybackSite = "", heldDetailSite = "";
+    private boolean folderSearch, manySupplements, splitSourceSeasons, snapshotTaken;
+    private String failedDetailSite = "", failedPlaybackSite = "", heldDetailSite = "", heldDetailId = "";
 
     @Before public void setup() throws Exception {
         assertEquals("Only an isolated preview application", "com.fongmi.android.tv.preview", instrumentation.getTargetContext().getPackageName());
@@ -191,7 +192,9 @@ public final class LibraryExperienceAndroidTest {
                         catch (InterruptedException error) { Thread.currentThread().interrupt(); throw new IOException(error); }
                         throw new IOException("Held fixture never decodes remote media");
                     }
-                    if (url.queryParameter("ids") != null && holdDetails
+                    String requestedId = url.queryParameter("ids");
+                    if (requestedId != null && requestedId.startsWith("split-")) sourceSeasonDetails.add(url.encodedPath() + "/" + requestedId);
+                    if (requestedId != null && holdDetails && (heldDetailId.isEmpty() || requestedId.equals(heldDetailId))
                             && (heldDetailSite.isEmpty() || url.encodedPath().equals(heldDetailSite))) {
                         detailsEntered.countDown();
                         try { if (!releaseDetails.await(45, TimeUnit.SECONDS)) throw new IOException("Held source detail timed out"); }
@@ -949,6 +952,78 @@ public final class LibraryExperienceAndroidTest {
         await("Down restores the distant version card", () -> state(detail).getVersions().getFiles().get(118).getKey().equals(focused(detail)));
         assertEquals(0, plays.get());
         capturePage(detail, "library-inline-long-files");
+    }
+
+    @Test public void tmdbDetailOpensMissingSourceSeasonsAndKeepsPlaybackProgressSeparate() {
+        splitSourceSeasons = true;
+        LibraryDetailActivity detail = open(true, false);
+        await("Source seasons are ready before fetching any episode details",
+                () -> state(detail).getSourceSeasons().size() == 3 && !state(detail).getEpisodes().isEmpty());
+        List<String> keys = state(detail).getSourceSeasons().stream().map(item -> item.getKey()).toList();
+        assertEquals(List.of("sourceSeason:9:fixture-a:split-2", "sourceSeason:9:fixture-a:split-3", "sourceSeason:9:fixture-b:split-2"), keys);
+        assertFalse(state(detail).getResources().stream().anyMatch(item -> item.getKey().contains("split-")));
+        assertTrue(sourceSeasonDetails.isEmpty());
+        String owner = keys.get(0);
+        focus(detail, owner);
+        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
+        await("A single source episode still awaits explicit confirmation", () -> state(detail).getVersions() != null
+                && state(detail).getVersions().getFiles().size() == 1);
+        Object selectedEpisode = field(detail, "selectedEpisode");
+        assertEquals(List.of("/fixture-a/split-2"), sourceSeasonDetails);
+        assertEquals(0, plays.get());
+        String episode = state(detail).getVersions().getFiles().get(0).getKey();
+        assertEquals("第1集", state(detail).getVersions().getFiles().get(0).getOverview());
+        focus(detail, episode);
+        device.pressDPadUp();
+        await("Up returns to the source season card", () -> owner.equals(focused(detail)));
+        device.pressDPadDown();
+        await("Down restores the provider episode", () -> episode.equals(focused(detail)));
+        NativeUiEvidence.capture("library-source-season-episodes");
+        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
+        VideoActivity video = awaitPlayer();
+        await("Only the provider's chosen episode starts", () -> plays.get() == 1);
+        assertEquals(List.of("split-2-first"), requestedMedia);
+        assertEquals("source:" + VodConfig.getCid() + ":9:fixture-a:split-2", video.getIntent().getStringExtra("mediaRef"));
+        assertFalse(video.getIntent().hasExtra("mediaSeason"));
+        assertFalse(video.getIntent().hasExtra("mediaEpisode"));
+        device.pressBack();
+        await("Return leaves the catalog season and selected episode intact", () -> video.isDestroyed() && detail.hasWindowFocus());
+        awaitRestoredPlaybackFocus(detail, episode);
+        assertEquals(1, field(detail, "selectedSeason"));
+        assertEquals(selectedEpisode, field(detail, "selectedEpisode"));
+        device.pressBack();
+        await("Back collapses the list and focuses the provider season", () -> state(detail).getVersions() == null && owner.equals(focused(detail)));
+        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
+        await("Reopening uses the loaded source detail", () -> state(detail).getVersions() != null && state(detail).getVersions().getFiles().size() == 1);
+        assertEquals(List.of("/fixture-a/split-2"), sourceSeasonDetails);
+        assertEquals(1, plays.get());
+    }
+
+    @Test public void switchingSourceSeasonsIgnoresTheOldLoadAndAllowsRetry() throws Exception {
+        splitSourceSeasons = holdDetails = true;
+        heldDetailSite = "/fixture-a"; heldDetailId = "split-2";
+        LibraryDetailActivity detail = open(true, false);
+        await("Source season cards ready", () -> state(detail).getSourceSeasons().size() == 3);
+        focus(detail, "sourceSeason:9:fixture-a:split-2");
+        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
+        assertTrue(detailsEntered.await(10, TimeUnit.SECONDS));
+        String second = "sourceSeason:9:fixture-b:split-2";
+        failedDetailSite = "/fixture-b";
+        focus(detail, second);
+        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
+        await("Replacement error is visible and can be retried", () -> state(detail).getVersions() != null
+                && second.equals(state(detail).getVersions().getSourceKey())
+                && detail.getString(R.string.library_versions_error).equals(state(detail).getVersions().getStatus()));
+        holdDetails = false; releaseDetails.countDown();
+        await("Earlier request settles", () -> fixture.dispatcher().runningCallsCount() == 0);
+        assertEquals(second, state(detail).getVersions().getSourceKey());
+        assertTrue(state(detail).getVersions().getFiles().isEmpty());
+        failedDetailSite = "";
+        focus(detail, "versionRetry");
+        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
+        await("Retry opens the selected site's episodes", () -> state(detail).getVersions() != null
+                && second.equals(state(detail).getVersions().getSourceKey()) && state(detail).getVersions().getFiles().size() == 1);
+        assertEquals(0, plays.get());
     }
 
     @Test public void anotherResourceReplacesPendingVersionsAndTheSameCardCollapses() throws Exception {
@@ -1863,6 +1938,13 @@ public final class LibraryExperienceAndroidTest {
         }
         Vod item = new Vod(); item.setId("fixture-work"); item.setName(work().getName()); item.setYear("2026"); item.setTypeName(series ? "电视剧" : "电影"); item.setPic(work().getPic()); item.setRemarks(mixedQualities && url.encodedPath().equals("/fixture-b") ? "4K" : "1080P");
         if (url.queryParameter("ids") != null) {
+            if (splitSourceSeasons && url.queryParameter("ids").startsWith("split-")) {
+                String id = url.queryParameter("ids");
+                Vod split = splitSeason(Integer.parseInt(id.substring("split-".length())));
+                split.setPlayFrom("线路一");
+                split.setPlayUrl("第1集$" + id + "-first");
+                return App.gson().toJson(Result.vod(split));
+            }
             item.setPlayFrom("线路一"); item.setPlayUrl(series ? generatedEpisodes ? "first#second#third#fourth" : reorderedEpisodes ? "第4集$fourth#第2集$second#第1集$first#第3集$third" : "第1集$first#第2集$second#第3集$third#第4集$fourth" : "正片$movie");
             if (versionCount > 0) {
                 List<String> files = new ArrayList<>();
@@ -1880,7 +1962,10 @@ public final class LibraryExperienceAndroidTest {
         }
         if (summaryTypesMissing) item.setTypeName("");
         List<Vod> items = new ArrayList<>(List.of(item));
-        if (manySupplements) {
+        if (splitSourceSeasons) {
+            if (url.encodedPath().equals("/fixture-a")) items.add(splitSeason(3));
+            items.add(splitSeason(2));
+        } else if (manySupplements) {
             for (int i = 0; i < 24; i++) {
                 Vod supplement = new Vod();
                 supplement.setId("supplement-" + i);
@@ -1904,6 +1989,13 @@ public final class LibraryExperienceAndroidTest {
         }
         return App.gson().toJson(Result.list(items));
     }
+    private Vod splitSeason(int season) {
+        Vod split = new Vod();
+        split.setId("split-" + season); split.setName(work().getName() + " 第" + season + "季");
+        split.setYear("2027"); split.setTypeName("电视剧"); split.setPic(work().getPic());
+        return split;
+    }
+
     private String metadataResponse(okhttp3.HttpUrl url) {
         if (url.encodedPath().endsWith("/images")) return "{\"logos\":[{\"iso_639_1\":\"ja\",\"file_path\":\"/anime-logo.png\"}]}";
         if (url.encodedPath().contains("/search/tv")) return "{\"page\":1,\"total_pages\":1,\"results\":[{\"id\":101,\"media_type\":\"tv\",\"name\":\"锦金钗\",\"first_air_date\":\"2026-10-01\",\"poster_path\":\"/series-backdrop.jpg\"}]}";
