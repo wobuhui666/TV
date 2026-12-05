@@ -26,6 +26,15 @@
             android:clipToPadding="false"
             android:overScrollMode="never" />
 
+        <com.fongmi.android.tv.ui.custom.JetStreamHorizontalGridView
+            android:id="@+id/sourceBar"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/library_search_source_bar_height"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
+            android:overScrollMode="never"
+            android:visibility="invisible" />
+
         <LinearLayout
             android:id="@+id/searchMessage"
             android:layout_width="wrap_content"
