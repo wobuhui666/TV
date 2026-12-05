@@ -42,3 +42,23 @@ MPV 掉帧取自播放中的最后一次采样，片尾事件不再提供帧计�
 HDR 的两轮分别在播放中切到全屏和保持播放窗口。保持窗口的复测没有出现掉帧，切换全屏一轮的 16 帧丢弃原因尚未单独定位。完成后关闭临时诊断记录。
 
 TV ARM64 Debug 的 `:app:testLeanbackArm64_v8aDebugUnitTest` 通过 8 项专项 JUnit，覆盖格式白名单、设备范围及已有音视频单轨回退。真机复测均未触发硬解错误，因此自动回退由 JUnit 覆盖。
+
+## 通用 HDR10 能力漏报策略
+
+`c8677d8b18` 保留 DBBOXH3S 的 4K 例外并优先命中已验证的规则。通用试播覆盖 Android 10 及以上、默认显示设备申报 HDR10、使用 Exo 硬解的非加密直连 MP4／MKV／MOV。只有平台判定超出能力、首选解码器是硬件、缺少 HDR10 档次，同时已申报足够的 Main 10 档次、尺寸、帧率及已知码率时才试播。解码器接收原视频格式和色彩信息。
+
+试播在实际播放阶段检查视频输入和持续出帧。暂停、跳播、显示表面变化和缓冲不足会重置观察窗口。硬解错误或持续输出不足沿已有视频单轨回退从当前进度恢复。成功规格按固件、解码器和视频参数保存在本机，再次播放仍检查出帧。失败规格在 24 小时内使用常规选解码逻辑。
+
+新增对照素材从前述 HDR 片段转码到 1920×1080、24 fps、HEVC Main 10 Level 4.1 PQ，时长 12 秒。盒子通过 `MediaCodecList` 返回该尺寸和帧率受支持，同时缺少 HDR10 profile。安装通用包前，用 `5.8.7+20261205.100906` 从片头测得 FFmpeg 软解，渲染 68 帧、丢弃 83 帧。
+
+安装 ARM64 签名主包 `5.8.7+20261205.130435` 后，核对安装包 SHA-256 为 `a90486957f0a25ae6808bcb123c5d77d4cf5860ce120ca56e840217d7128d2af`。保持播放窗口，从片头连续播放以下五次。[签名构建](https://github.com/wobuhui666/TV/actions/runs/47522968189)
+
+| 复测 | 解码器 | 渲染／丢弃 | 片尾 |
+| --- | --- | --- | --- |
+| 1080p24 HEVC 10 位 PQ，首次 | `OMX.rk.video_decoder.hevc` | 288／0 | 正常结束 |
+| 1080p24 HEVC 10 位 PQ，同一素材的新文件名 | `OMX.rk.video_decoder.hevc` | 288／0 | 正常结束 |
+| 4K60 H.264 High 5.2 | `OMX.rk.video_decoder.avc` | 1,454／0 | 正常结束 |
+| 4K24 HEVC 10 位 PQ | `OMX.rk.video_decoder.hevc` | 288／0 | 正常结束 |
+| 普通 H.264 160×90／15 fps | `OMX.rk.video_decoder.avc` | 150／0 | 正常结束 |
+
+首次 1080p HDR10 记录 `hdr10TrialVerified cached=false`，第二次记录 `cached=true`。两次 4K 使用既有机型适配。TV ARM64 Debug 的 `:app:testLeanbackArm64_v8aDebugUnitTest --tests 'com.fongmi.android.tv.player.exo.*'` 通过 70 项 Exo 测试。试播失败和播放中断边界由单测覆盖，实机覆盖当前盒子的成功路径和常规解码回归。实机输出为 1080p60，诊断记录已关闭。
