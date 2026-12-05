@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 
 /** A work owns its resources. Arrival order never changes the order of known works. */
 public final class LibrarySearchIndex {
@@ -15,6 +16,7 @@ public final class LibrarySearchIndex {
     private final Map<String, Attachment> sources = new LinkedHashMap<>();
     private final Map<SourceText, LibrarySourceMatcher.PreparedSource> preparedSources = new LinkedHashMap<>();
     private Snapshot cached;
+    private Predicate<Vod> cachedFilter;
 
     public synchronized void clear() { works.clear(); sources.clear(); preparedSources.clear(); cached = null; }
     public synchronized void addWorks(List<Vod> items) {
@@ -52,16 +54,17 @@ public final class LibrarySearchIndex {
     public List<Vod> supplements() { return snapshot().supplements(); }
 
     /** Compare each source/work pair once; pagination can still make an earlier match ambiguous. */
-    public synchronized Snapshot snapshot() {
-        if (cached != null) return cached;
+    public Snapshot snapshot() { return snapshot(null); }
+
+    public synchronized Snapshot snapshot(Predicate<Vod> supplementFilter) {
+        if (cached != null && cachedFilter == supplementFilter) return cached;
         List<CatalogEntry> orderedWorks = new ArrayList<>(works.values());
         Map<String, List<Vod>> attached = new LinkedHashMap<>();
         for (String key : works.keySet()) attached.put(key, new ArrayList<>());
         List<Vod> supplements = new ArrayList<>();
         int count = 0;
         for (Attachment source : sources.values()) {
-            if (source.prepared == null) { supplements.add(source.item); continue; }
-            while (source.compared < orderedWorks.size()) {
+            while (source.prepared != null && source.compared < orderedWorks.size()) {
                 if (Thread.currentThread().isInterrupted()) throw new java.util.concurrent.CancellationException();
                 CatalogEntry work = orderedWorks.get(source.compared);
                 LibrarySourceMatcher.Match match = LibrarySourceMatcher.match(source.prepared, work.prepared);
@@ -70,11 +73,19 @@ public final class LibrarySearchIndex {
                 if (match.score() > source.best) { source.chosen = work.item; source.best = match.score(); source.ambiguous = false; }
                 else if (match.score() == source.best) source.ambiguous = true;
             }
-            if (source.chosen != null && !source.ambiguous) { attached.get(source.chosen.getId()).add(source.item); count++; }
-            else supplements.add(source.item);
+            // Search metadata has no season inventory. Keep separately listed later seasons
+            // reachable even when the catalog work only lists a first season.
+            if (source.chosen != null && !source.ambiguous
+                    && (!source.prepared.hasLaterSeason() || "movie".equals(source.chosen.getTypeName()))) {
+                attached.get(source.chosen.getId()).add(source.item);
+                count++;
+            } else if (source.isVisibleSupplement(supplementFilter)) {
+                supplements.add(source.item);
+            }
         }
         List<Work> result = new ArrayList<>();
         for (CatalogEntry work : orderedWorks) result.add(new Work(work.item, List.copyOf(attached.get(work.item.getId()))));
+        cachedFilter = supplementFilter;
         return cached = new Snapshot(List.copyOf(result), List.copyOf(supplements), count);
     }
 
@@ -87,6 +98,17 @@ public final class LibrarySearchIndex {
         int compared, best = -1;
         Vod chosen;
         boolean ambiguous;
+        Predicate<Vod> lastFilter;
+        boolean visible;
         Attachment(Vod item, LibrarySourceMatcher.PreparedSource prepared) { this.item = item; this.prepared = prepared; }
+
+        boolean isVisibleSupplement(Predicate<Vod> filter) {
+            if (filter == null || item.isAction()) return true;
+            if (lastFilter != filter) {
+                visible = filter.test(item);
+                lastFilter = filter;
+            }
+            return visible;
+        }
     }
 }

@@ -1,9 +1,11 @@
 package com.fongmi.android.tv.ui.adapter
 
+import android.graphics.Rect
 import android.view.View
 import android.view.ViewGroup
 import android.view.LayoutInflater
 import androidx.recyclerview.widget.DiffUtil
+import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.fongmi.android.tv.R
@@ -25,7 +27,7 @@ class LibrarySearchAdapter(private val width: Int, private val open: OnOpenListe
     fun interface OnOpenListener { fun open(item: Vod) }
 
     data class Row(val key: String, val item: Vod?, val resources: List<Vod> = emptyList(),
-                   val source: Boolean = false) {
+                   val source: Boolean = false, val heading: String = "") {
         val header: Boolean get() = item == null
         val navigation = item?.let { it.isFolder || it.isAction } == true
         val display = item?.let { listOf(it.name, it.year, it.pic, it.siteName, it.remarks) }
@@ -34,28 +36,77 @@ class LibrarySearchAdapter(private val width: Int, private val open: OnOpenListe
 
     var createdCards = 0
         private set
+    private val stableIds = mutableMapOf<String, Long>()
+    private var nextId = 0L
 
-    fun rows(snapshot: LibrarySearchIndex.Snapshot): List<Row> = buildList {
+    init { setHasStableIds(true) }
+
+    override fun getItemId(position: Int): Long = stableIds.getOrPut(getItem(position).key) { nextId++ }
+
+    fun clearRows() {
+        submitList(null)
+        stableIds.clear()
+    }
+
+    fun rows(snapshot: LibrarySearchIndex.Snapshot, siteOrder: List<String>): List<Row> = buildList {
         snapshot.works().forEach { add(Row("work:" + it.item().id, it.item(), it.resources())) }
-        if (snapshot.supplements().isNotEmpty()) {
-            add(Row("supplements", null))
-            snapshot.supplements().forEach { add(Row("source:" + LibraryIdentity.sourceKey(it), it, source = true)) }
+        val sites = snapshot.supplements().groupBy(Vod::getSiteKey)
+        for (site in (siteOrder.asSequence() + sites.keys.asSequence()).distinct()) {
+            val items = sites[site] ?: continue
+            add(Row(siteKey(site), null, heading = items.first().siteName.ifBlank { site }))
+            items.forEach { add(Row("source:" + LibraryIdentity.sourceKey(it), it, source = true)) }
         }
     }
 
     fun submitRows(rows: List<Row>, recycler: RecyclerView, complete: Runnable) {
-        val focused = recycler.focusedChild?.let(recycler::getChildViewHolder) as? CardHolder
+        val focused = recycler.focusedChild?.let(recycler::getChildViewHolder)?.let(::rowOf)
         // Preserve a selected source when later metadata attaches it to a work.
-        val retained = focused?.row?.takeIf { it.source && rows.none { row -> row.key == it.key } }
-        val next = if (retained == null) rows else rows.toMutableList().apply {
-            var header = indexOfFirst { it.header }
-            if (header < 0) { add(Row("supplements", null)); header = lastIndex }
-            val oldPosition = currentList.indexOfFirst { it.key == retained.key }
-            val oldHeader = currentList.indexOfFirst { it.header }
-            add((header + (oldPosition - oldHeader).coerceAtLeast(1)).coerceAtMost(size), retained)
+        val retained = focused?.takeIf { source ->
+            source.source && rows.none { it.key == source.key } &&
+                rows.any { source.key.removePrefix("source:") in it.resourceKeys }
         }
-        submitList(next, complete)
+        val next = if (retained == null) rows else rows.toMutableList().apply {
+            val headerKey = siteKey(requireNotNull(retained.item).siteKey)
+            val oldHeader = currentList.indexOfFirst { it.key == headerKey }
+            var header = indexOfFirst { it.key == headerKey }
+            if (header < 0 && oldHeader >= 0) {
+                val nextSite = currentList.asSequence().drop(oldHeader + 1)
+                    .filter(Row::header).map { candidate -> indexOfFirst { it.key == candidate.key } }
+                    .firstOrNull { it >= 0 }
+                header = nextSite ?: size
+                add(header, currentList[oldHeader])
+            }
+            val oldPosition = currentList.indexOfFirst { it.key == retained.key }
+            val groupEnd = (header + 1 until size).firstOrNull { get(it).header } ?: size
+            add((header + (oldPosition - oldHeader).coerceAtLeast(1)).coerceAtMost(groupEnd), retained)
+        }
+        submitList(next) {
+            preserveSourceScroll(recycler)
+            complete.run()
+        }
     }
+
+    private fun preserveSourceScroll(recycler: RecyclerView) {
+        val grid = recycler.layoutManager as? GridLayoutManager ?: return
+        val anchor = recycler.focusedChild ?: grid.findViewByPosition(grid.findFirstVisibleItemPosition()) ?: return
+        val holder = recycler.getChildViewHolder(anchor)
+        val row = rowOf(holder) ?: return
+        if (!row.source && !row.header) return
+        val position = positionOf(row.key)
+        if (position < 0 || position == holder.layoutPosition) return
+        val bounds = Rect()
+        grid.getDecoratedBoundsWithMargins(anchor, bounds)
+        grid.scrollToPositionWithOffset(position, bounds.top - recycler.paddingTop)
+    }
+
+    private fun rowOf(holder: RecyclerView.ViewHolder): Row? = when (holder) {
+        is CardHolder -> holder.row
+        is NavigationHolder -> holder.row
+        is HeaderHolder -> holder.row
+        else -> null
+    }
+
+    private fun siteKey(site: String) = "source-site:$site"
 
     fun fullSpan(position: Int): Boolean = currentList.getOrNull(position)?.let { it.header || it.navigation } == true
 
@@ -65,6 +116,8 @@ class LibrarySearchAdapter(private val width: Int, private val open: OnOpenListe
 
     fun firstSourcePosition(): Int = currentList.indexOfFirst { it.source }
 
+    fun sourceSections(): List<Row> = currentList.filter(Row::header)
+
     fun keyAt(position: Int): String? = currentList.getOrNull(position)?.key
 
     fun positionOf(key: String): Int = currentList.indexOfFirst { it.key == key }
@@ -73,7 +126,6 @@ class LibrarySearchAdapter(private val width: Int, private val open: OnOpenListe
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
         if (viewType == 1) return HeaderHolder(JetStreamNativeSectionHeaderView(parent.context).apply {
-            setText(R.string.library_source_supplement)
             layoutParams = RecyclerView.LayoutParams(-1, -2)
         })
         if (viewType == 2) {
@@ -103,6 +155,12 @@ class LibrarySearchAdapter(private val width: Int, private val open: OnOpenListe
     }
 
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+        if (holder is HeaderHolder) {
+            val row = getItem(position)
+            holder.row = row
+            holder.label.setText(row.heading)
+            return
+        }
         if (holder is NavigationHolder) {
             val row = getItem(position)
             val previous = holder.row
@@ -157,7 +215,9 @@ class LibrarySearchAdapter(private val width: Int, private val open: OnOpenListe
         super.onViewRecycled(holder)
     }
 
-    private class HeaderHolder(view: View) : RecyclerView.ViewHolder(view)
+    private class HeaderHolder(val label: JetStreamNativeSectionHeaderView) : RecyclerView.ViewHolder(label) {
+        var row: Row? = null
+    }
     private class CardHolder(val binding: AdapterRexPosterBinding) : RecyclerView.ViewHolder(binding.root) {
         var row: Row? = null
     }
@@ -171,7 +231,8 @@ class LibrarySearchAdapter(private val width: Int, private val open: OnOpenListe
             // These immutable List<String> snapshots have value equality; no Vod identity comparison.
             @android.annotation.SuppressLint("DiffUtilEquals")
             override fun areContentsTheSame(old: Row, new: Row) = old.display == new.display &&
-                old.resourceKeys == new.resourceKeys && old.source == new.source && old.navigation == new.navigation
+                old.resourceKeys == new.resourceKeys && old.source == new.source && old.navigation == new.navigation &&
+                old.heading == new.heading
         }
     }
 }

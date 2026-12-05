@@ -4,10 +4,13 @@ import com.fongmi.android.tv.bean.Site;
 import com.fongmi.android.tv.bean.Vod;
 import com.fongmi.android.tv.bean.Episode;
 import com.fongmi.android.tv.bean.Flag;
+import com.fongmi.android.tv.utils.SearchResultFilter;
 
 import org.junit.Test;
 
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Predicate;
 
 import static org.junit.Assert.*;
 
@@ -180,6 +183,43 @@ public class LibrarySearchIndexTest {
         assertEquals(List.of(remake), index.works().get(1).resources());
         assertFalse(LibrarySourceMatcher.match(remake, "某剧", List.of(), "2011", false, 1).matches());
         assertTrue(LibrarySourceMatcher.match(source("a", "season-2", "某剧 第二季", "2026", "电视剧"), "某剧", List.of(), "2011", false, 2).automatic());
+    }
+
+    @Test public void shouldKeepLaterSourceSeasonsReachableAfterTheCatalogWorkArrives() {
+        LibrarySearchIndex index = new LibrarySearchIndex();
+        Vod first = source("a", "s1", "庆余年 第一季", "2019", "电视剧");
+        Vod second = source("a", "s2", "庆余年 第二季", "2024", "电视剧");
+        Predicate<Vod> related = SearchResultFilter.matcher("庆余年", 1);
+        index.addSources(List.of(first, second));
+        assertEquals(List.of(first, second), index.snapshot(related).supplements());
+
+        index.addWorks(List.of(work("tmdb:tv:1", "庆余年", "2019", "tv")));
+        LibrarySearchIndex.Snapshot result = index.snapshot(related);
+        assertEquals(List.of(first), result.works().get(0).resources());
+        assertEquals(List.of(second), result.supplements());
+        assertEquals(List.of(second), index.snapshot(SearchResultFilter.matcher("庆余年 第二季", 2)).supplements());
+        assertFalse(LibrarySourceMatcher.match(second, "庆余年", List.of(), "2019", false, 1).matches());
+    }
+
+    @Test public void shouldFilterSupplementsWithoutRemovingAttachedAliasesOrRecheckingUnchangedRows() {
+        LibrarySearchIndex index = new LibrarySearchIndex();
+        Vod film = work("tmdb:movie:1", "星际穿越", "2014", "movie");
+        film.setOriginalName("Interstellar");
+        Vod alias = source("a", "film", "Interstellar", "2014", "电影");
+        Vod unrelated = source("a", "other", "黑客帝国", "1999", "电影");
+        Vod related = source("b", "related", "星际穿越 解说", "", "电影");
+        AtomicInteger evaluations = new AtomicInteger();
+        Predicate<Vod> matcher = SearchResultFilter.matcher("星际穿越", 1);
+        Predicate<Vod> filter = item -> { evaluations.incrementAndGet(); return matcher.test(item); };
+        index.addWorks(List.of(film));
+        index.addSources(List.of(alias, unrelated, related));
+        assertEquals(List.of(alias), index.snapshot(filter).works().get(0).resources());
+        assertEquals(List.of(related), index.snapshot(filter).supplements());
+        index.addWorks(List.of(work("tmdb:movie:2", "降临", "2016", "movie")));
+        assertEquals(List.of(related), index.snapshot(filter).supplements());
+        assertEquals(2, evaluations.get());
+        assertTrue(index.snapshot(SearchResultFilter.matcher("星际穿越", 2)).supplements().isEmpty());
+        assertEquals(List.of(related), index.snapshot(filter).supplements());
     }
 
     @Test public void shouldRecognizeAnimeSeriesAndKeepAnimatedMoviesSeparate() {

@@ -85,6 +85,8 @@ public final class LibrarySourceMatcher {
         private PreparedSource(boolean accepted, MediaIdentity.Kind kind, boolean hasPlayback, Integer mediaSeason, SearchRelevance.PreparedResult title) {
             this.accepted = accepted; this.kind = kind; this.hasPlayback = hasPlayback; this.mediaSeason = mediaSeason; this.title = title;
         }
+
+        boolean hasLaterSeason() { return mediaSeason != null && mediaSeason > 1; }
     }
 
     /** Immutable, so a selection may keep using it on a worker after the page moves to other metadata. */

@@ -2,6 +2,15 @@
 <resources>
     <string name="library_search_sources">片源</string>
     <string name="library_search_more">加载更多</string>
-    <string name="library_search_result_count">共 %1$d 项结果</string>
+    <string name="library_search_result_count">已找到 %1$d 项</string>
     <string name="library_search_resource_count">%1$d 个资源</string>
+    <string name="library_search_edit_query">修改搜索词「%1$s」</string>
+    <string name="library_search_clear_query">清空</string>
+    <string name="library_search_loading_works">正在搜索作品…</string>
+    <string name="library_search_loading_sources">正在查找片源…</string>
+    <string name="library_search_loading_more">正在加载更多…</string>
+    <string name="library_search_unavailable">搜索暂时不可用</string>
+    <string name="library_search_metadata_unavailable">影片资料暂时不可用</string>
+    <string name="library_search_sources_unavailable">有片源未能返回结果</string>
+    <string name="library_search_more_error">更多结果加载失败</string>
 </resources>
