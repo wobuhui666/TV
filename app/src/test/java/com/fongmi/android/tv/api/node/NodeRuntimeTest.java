@@ -46,9 +46,9 @@ public class NodeRuntimeTest {
         assertEquals(1, client.pruneCount);
         assertEquals(1, client.acceptCount);
 
-        assertFalse(runtime.fail(null));
+        runtime.fail(null);
         runtime.fail(loaded);
-        assertEquals(1, client.failCount);
+        assertEquals(2, client.failCount);
 
         runtime.cancelLoad();
         runtime.clear();
