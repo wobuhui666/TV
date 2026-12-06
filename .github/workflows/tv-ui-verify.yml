@@ -306,6 +306,14 @@ jobs:
               --tests com.fongmi.android.tv.playback.vod.LibraryPlaybackPrefetchTest \
               --tests com.fongmi.android.tv.playback.vod.VodPlaybackControllerTest \
               -PtvPreview --no-daemon --build-cache --max-workers=2 --console=plain
+          elif [ "${{ inputs.launcher_banner }}" = 'true' ]; then
+            ./gradlew -I "$RUNNER_TEMP/tv-sdk-compat.init.gradle" \
+              :app:assembleLeanbackArm64_v8aPreview \
+              :app:assembleLeanbackArm64_v8aPreviewAndroidTest \
+              :app:testLeanbackArm64_v8aPreviewUnitTest \
+              --tests com.fongmi.android.tv.player.track.LangUtilTest \
+              --tests com.fongmi.android.tv.player.mpv.MpvLoadFileTest \
+              -PtvPreview --no-daemon --build-cache --max-workers=2 --console=plain
           else
             ./gradlew -I "$RUNNER_TEMP/tv-sdk-compat.init.gradle" :app:assembleLeanbackArm64_v8aPreview :app:assembleLeanbackArm64_v8aPreviewAndroidTest :app:testLeanbackArm64_v8aPreviewUnitTest ${{ inputs.wasm && ':wasm:testDebugUnitTest' || '' }} -PtvPreview --no-daemon --build-cache --max-workers=2 --console=plain
           fi
@@ -381,7 +389,7 @@ jobs:
         if: always() && !inputs.airing_calendar
         uses: actions/upload-artifact@v4
         with:
-          name: tv-preview-apk${{ inputs.library_detail_handoff && '-library-detail-handoff' || inputs.launcher_banner && format('-launcher-banner-api-{0}', matrix.api) || inputs.live_lines_touch_scroll && '-live-lines-touch-scroll' || inputs.wasm && format('-wasm-api-{0}', matrix.api) || '' }}
+          name: tv-preview-apk${{ inputs.library_detail_handoff && '-library-detail-handoff' || inputs.launcher_banner && format('-app-language-api-{0}', matrix.api) || inputs.live_lines_touch_scroll && '-live-lines-touch-scroll' || inputs.wasm && format('-wasm-api-{0}', matrix.api) || '' }}
           path: app/build/outputs/apk/leanbackArm64_v8a/preview/*.apk
       - name: Upload airing calendar APKs
         if: always() && inputs.airing_calendar
@@ -455,7 +463,7 @@ jobs:
             adb shell wm size 1920x1080
             adb shell wm density 320
             bash .github/scripts/verify-upstream-features.sh \
-              com.fongmi.android.tv.test.LauncherBannerTest "artifacts/launcher-banner-api-$TV_EMULATOR_API" '2'
+              com.fongmi.android.tv.test.AppLanguageSettingsTest "artifacts/app-language-api-$TV_EMULATOR_API" '1'
           elif [ "$TV_LIVE_LINES_TOUCH_SCROLL" = 'true' ]; then
             bash .github/scripts/verify-live-lines-touch-scroll.sh
           elif [ "$TV_WASM" = 'true' ]; then
@@ -870,9 +878,9 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: tv-ui-verification-${{ github.run_id }}${{ inputs.library_detail_handoff && '-library-detail-handoff' || inputs.airing_calendar && format('-calendar-api-{0}', matrix.api) || inputs.launcher_banner && format('-launcher-banner-api-{0}', matrix.api) || inputs.live_lines_touch_scroll && '-live-lines-touch-scroll' || inputs.wasm && format('-wasm-api-{0}', matrix.api) || '' }}
+          name: tv-ui-verification-${{ github.run_id }}${{ inputs.library_detail_handoff && '-library-detail-handoff' || inputs.airing_calendar && format('-calendar-api-{0}', matrix.api) || inputs.launcher_banner && format('-app-language-api-{0}', matrix.api) || inputs.live_lines_touch_scroll && '-live-lines-touch-scroll' || inputs.wasm && format('-wasm-api-{0}', matrix.api) || '' }}
           path: |
-            artifacts/launcher-banner-api-*/
+            artifacts/app-language-api-*/
             artifacts/tv-ui/
             artifacts/upstream-features/
             artifacts/playback-specs/
