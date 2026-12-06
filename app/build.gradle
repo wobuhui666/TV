@@ -198,6 +198,7 @@ dependencies {
     implementation project(':catvod')
     implementation project(':chaquo')
     implementation project(':quickjs')
+    implementation project(':nodejs')
     implementation 'me.zhanghai.android.libarchive:library:1.1.7'
     implementation libs.appcompat
     implementation libs.coroutines.android

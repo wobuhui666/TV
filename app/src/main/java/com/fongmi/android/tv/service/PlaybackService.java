@@ -29,6 +29,7 @@ import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.BuildConfig;
 import com.fongmi.android.tv.Constant;
 import com.fongmi.android.tv.R;
+import com.fongmi.android.tv.api.node.NodeRuntime;
 import com.fongmi.android.tv.bean.Result;
 import com.fongmi.android.tv.browse.BrowseTree;
 import com.fongmi.android.tv.event.ActionEvent;
@@ -249,6 +250,7 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
         removeForeground();
         Server.get().setService(null);
         EventBus.getDefault().unregister(this);
+        NodeRuntime.get().releaseIfUnused();
         super.onDestroy();
     }
 

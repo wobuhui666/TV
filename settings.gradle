@@ -26,6 +26,7 @@ include ':media3-av3a'
 include ':subtitle-ass'
 include ':catvod'
 include ':chaquo'
+include ':nodejs'
 include ':quickjs'
 include ':wasm'
 // Isolated instrumentation compiles the production H5E adapter with the fixed Media3 build.

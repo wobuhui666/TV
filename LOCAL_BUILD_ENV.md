@@ -8,13 +8,13 @@
 | --- | --- |
 | JDK | 完整 JDK 21，包含 `java`、`javac` 和 `keytool` |
 | Python | `python3.10` 可从 `PATH` 调用，供 Chaquopy 17 使用 |
-| Android SDK | `platform-tools`、`platforms;android-37.0`、`build-tools;37.0.0` |
+| Android SDK | `platform-tools`、`platforms;android-37.0`、`build-tools;37.0.0`、`ndk;29.0.14206865`、`cmake;3.22.1` |
 | Android Gradle Plugin | 仓库固定为 9.0.1 |
 | Gradle | 使用 `./gradlew`，仓库固定为 9.1.0，无需另装系统 Gradle |
 | Media3 | 公开仓库 `wobuhui666/media` 的固定提交 `342f6590e02ac390e0bd6b4488b8a1bff55747c1`、本仓库配套的 composite settings 与固定补丁 |
 | APK 目标 | Android 7.0 / API 24 起；`arm64-v8a` 或 `armeabi-v7a` |
 
-建议准备 4 核、16 GB 内存和至少 64 GB 磁盘；同时运行模拟器会增加资源占用。通常无需安装 NDK：MPV、FFmpeg、libass 等原生库已经随仓库提供。修改 MPV 桥时，再按 [MPV 原生桥说明](third_party/mpv/README.md) 使用固定 NDK r29 重编。
+建议准备 4 核、16 GB 内存和至少 64 GB 磁盘；同时运行模拟器会增加资源占用。`:nodejs` 会在 `:nodejs` JNI 桥接构建时使用固定 NDK r29 与 CMake 3.22.1；MPV、FFmpeg、libass 与 prebuilt `libnode.so` 等原生库已经随仓库提供。修改 MPV 桥时，也可参考 [MPV 原生桥说明](third_party/mpv/README.md)。
 
 ## 使用公开 Codespace 模板
 
@@ -87,7 +87,8 @@ fi
 
 sdkmanager --sdk_root="$ANDROID_HOME" --licenses
 sdkmanager --sdk_root="$ANDROID_HOME" \
-  "platform-tools" "platforms;android-37.0" "build-tools;37.0.0"
+  "platform-tools" "platforms;android-37.0" "build-tools;37.0.0" \
+  "ndk;29.0.14206865" "cmake;3.22.1"
 sdkmanager --sdk_root="$ANDROID_HOME" --list_installed
 ```
 

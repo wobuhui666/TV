@@ -24,11 +24,13 @@ public class BaseLoader {
     private final JarLoader jarLoader;
     private final PyLoader pyLoader;
     private final JsLoader jsLoader;
+    private volatile NodeLoader nodeLoader;
 
     private BaseLoader() {
         jarLoader = new JarLoader();
         pyLoader = new PyLoader();
         jsLoader = new JsLoader();
+        nodeLoader = new NodeLoader();
     }
 
     public static BaseLoader get() {
@@ -47,12 +49,19 @@ public class BaseLoader {
         return !TextUtils.isEmpty(api) && api.contains(".py");
     }
 
+    static boolean isNode(String api) {
+        return api != null && api.startsWith("node:");
+    }
+
     private static boolean isCsp(String api) {
         return !TextUtils.isEmpty(api) && api.startsWith("csp_");
     }
 
     public void clear() {
+        NodeLoader previousNode = nodeLoader;
+        nodeLoader = new NodeLoader();
         Task.execute(() -> {
+            previousNode.clear();
             jarLoader.clear();
             pyLoader.clear();
             jsLoader.clear();
@@ -60,7 +69,8 @@ public class BaseLoader {
     }
 
     public Spider getSpider(String key, int type, String api, String ext, String jar) {
-        if (isPy(api)) return pyLoader.getSpider(key, api, ext);
+        if (isNode(api)) return nodeLoader.getSpider(key, api, ext);
+        else if (isPy(api)) return pyLoader.getSpider(key, api, ext);
         else if (isCsp(api)) return jarLoader.getSpider(key, api, ext, jar);
         else if (type == 3 || isJs(api) || isForward(api)) return jsLoader.getSpider(key, api, ext, jar);
         else return new SpiderNull();
@@ -79,7 +89,8 @@ public class BaseLoader {
     }
 
     public void setRecent(String key, int type, String api, String jar) {
-        if (isPy(api)) pyLoader.setRecent(key);
+        if (isNode(api)) return;
+        else if (isPy(api)) pyLoader.setRecent(key);
         else if (isCsp(api)) jarLoader.setRecent(Util.md5(jar));
         else if (type == 3 || isJs(api) || isForward(api)) jsLoader.setRecent(key);
     }

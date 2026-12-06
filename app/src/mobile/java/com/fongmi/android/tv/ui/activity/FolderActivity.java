@@ -55,7 +55,7 @@ public class FolderActivity extends BaseActivity {
     @Override
     protected void initView(Bundle savedInstanceState) {
         new ViewModelProvider(this).get(SiteViewModel.class).getAction().observe(this, value -> {
-            if (value != null) Notify.show(value.getMsg());
+            if (value != null) WebActivity.handleAction(this, value);
         });
         setSupportActionBar(mBinding.toolbar);
         Class type = getResult().getTypes().get(0);

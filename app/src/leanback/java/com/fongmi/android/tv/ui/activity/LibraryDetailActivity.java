@@ -213,7 +213,7 @@ public final class LibraryDetailActivity extends BaseActivity implements Library
         }
         folders = new LibraryFolderBrowser(this::folderChanged);
         siteActions = new ViewModelProvider(this).get(SiteViewModel.class);
-        siteActions.getAction().observe(this, result -> { if (result != null) Notify.show(result.getMsg()); });
+        siteActions.getAction().observe(this, result -> WebActivity.handleAction(this, result));
         resources = new LibraryResourcesController(this);
         List<Vod> seeded = new ArrayList<>(work.getSourceCandidates());
         if (key == null && !work.getSiteKey().isEmpty()) seeded.add(0, work);

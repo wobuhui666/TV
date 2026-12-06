@@ -36,7 +36,7 @@ The promo shows the interface at the time of recording using a demonstration lib
 | Additional media routes | Configured magnet/torrent/ed2k, YouTube, and selected TVBus, Force, or Jianpian extractor paths; these depend on the associated runtime libraries and source services. |
 | Watch together | [Official Syncplay server compatibility](docs/syncplay.md), with play/pause/position synchronization and optional TLS. |
 | Multi-device sync | [WebDAV favorites and viewing-progress sync](docs/webdav-sync.md), record-level merging, deletion propagation, and optional extra sync scopes. |
-| Extensions and networking | Java JAR, QuickJS, and Python sources; compatible old/new APIs, source login forms, raw binary HTTP bodies, proxy rules, DoH, and ECH on supported shared-client paths. |
+| Extensions and networking | Java JAR, QuickJS, Python, and built-in Node.js (CatVod `index.js.md5` bundles); compatible old/new APIs, source dialogs, in-app web login, raw binary HTTP bodies, proxy rules, DoH, and ECH on supported shared-client paths. |
 | Maintenance and updates | Cache categories, protected cleanup, diagnostic export, source health, cloud-share link checks, local backup/restore, and verified in-app OTA updates. |
 | Mobile controls | A dedicated touch interface with gesture seeking, temporary speed, orientation/lock controls, a sleep timer, and picture-in-picture on supported Android devices. |
 
@@ -243,7 +243,7 @@ See [the maintenance guide](docs/practical-improvements.md) and [OTA behavior](d
 
 ## Configuration and integrations
 
-Bring your own sources and choose the extensions you need. Java JAR, QuickJS JavaScript, and Python integrations retain compatible legacy entry points while exposing newer network/storage/proxy helpers. Supported source-defined dialogs can request text/passwords, selection, or multiple selection, and return the user's choices to the requesting source. Waiting for user input and source cancellation are scoped to that request; background tasks cannot open surprise login forms.
+Bring your own sources and choose the extensions you need. Java JAR, QuickJS JavaScript, Python, and built-in Node.js (`index.js.md5` bundles running in an isolated `:nodejs` service process) retain compatible entry points while exposing network, storage, cookie/webview, playback-info, and proxy helpers. Supported source-defined dialogs can request text/passwords, selection, or multiple selection, and sources can also open in-app web login flows (`WebActivity`) and return the user's choices or cookies cleanly. Waiting for user input and source cancellation are scoped to that request; background tasks cannot open surprise login forms.
 
 Sources can also request supported image or QR-code prompts. Long forms retain remote scrolling and gentle overflow hints; their available fields and login flow come from the requesting source.
 
@@ -311,10 +311,10 @@ A public [TV Codespace template](https://github.com/zhhshss/tv-codespace-templat
 ./gradlew :app:assembleMobileArm64_v8aDebug
 
 # Run the app and proxy unit-test variants.
-./gradlew :app:testLeanbackArm64_v8aDebugUnitTest :catvod:testDebugUnitTest
+./gradlew :app:testLeanbackArm64_v8aDebugUnitTest :catvod:testDebugUnitTest :nodejs:testDebugUnitTest
 ```
 
-Shared application code lives in `app/src/main/`; TV and mobile interfaces live in `app/src/leanback/` and `app/src/mobile/`. The `catvod`, `quickjs`, and `chaquo` modules provide the extension foundations.
+Shared application code lives in `app/src/main/`; TV and mobile interfaces live in `app/src/leanback/` and `app/src/mobile/`. The `catvod`, `quickjs`, `chaquo`, and `nodejs` modules provide the extension foundations.
 
 For a bug report, include the APK version or source commit, Android version, device ABI, playback engine, reproduction steps, and relevant logs. Remove credentials and private source URLs before posting to [Issues](https://github.com/wobuhui666/TV/issues).
 
@@ -348,7 +348,7 @@ The ARM node reported `redroid`; it was not physical Samsung hardware. These dat
 
 This fork builds on [FongMi/TV](https://github.com/FongMi/TV) and [CatVod](https://github.com/CatVodTVOfficial/CatVodTVJarLoader), with thanks to their authors and the wider open-source community.
 
-The project is distributed under [GNU GPL v3.0](LICENSE.md). Third-party components retain their own licenses and notices; see [libass](third_party/libass), [MPV](third_party/mpv), [apple-like-waves](third_party/apple-like-waves/NOTICE.md), [libarchive](third_party/libarchive/NOTICE.md), and [Chicory](third_party/chicory/NOTICE.md).
+The project is distributed under [GNU GPL v3.0](LICENSE.md). Third-party components retain their own licenses and notices; see [libass](third_party/libass), [MPV](third_party/mpv), [apple-like-waves](third_party/apple-like-waves/NOTICE.md), [libarchive](third_party/libarchive/NOTICE.md), [Chicory](third_party/chicory/NOTICE.md), and [Node.js](third_party/nodejs/NOTICE.md).
 
 Promotional footage includes Blender Foundation / Blender Studio films and a synthesized soundtrack. See [the media credits](docs/media/CREDITS.md) and the [earlier videos' credits](docs/archive/promotional-videos/CREDITS.md).
 

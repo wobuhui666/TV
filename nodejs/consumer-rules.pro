@@ -1,0 +1,6 @@
+-keep class com.fongmi.nodejs.NodeService { *; }
+-keep class com.fongmi.nodejs.RuntimeEntry { *; }
+-keep class com.fongmi.nodejs.** { *; }
+-keep interface com.github.catvod.runtime.NodeRuntimeApi { *; }
+-keep interface com.github.catvod.runtime.NodeRuntimeApi$* { *; }
+-keep class com.github.catvod.runtime.NodeRuntimeApi$LoadedConfig { *; }

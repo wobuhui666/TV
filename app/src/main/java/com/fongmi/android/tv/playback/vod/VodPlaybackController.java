@@ -554,6 +554,7 @@ public class VodPlaybackController {
 
     private void requestPlayer(Flag flag, Episode episode) {
         historyPolicy.updateEpisode(state.getHistory(), flag, episode);
+        VodPlaybackInfo.update(state.getHistory(), flag, episode);
         communitySkipEnabled = Setting.isCommunitySkipEnabled();
         if (host.getVodPlayId().isEmpty()) communitySkip.prepare(state.getMedia(), state.getHistory(), episode);
         else stopCommunitySkip();

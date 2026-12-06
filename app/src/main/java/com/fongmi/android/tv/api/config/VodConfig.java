@@ -5,6 +5,7 @@ import android.text.TextUtils;
 import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.api.Decoder;
 import com.fongmi.android.tv.api.loader.BaseLoader;
+import com.fongmi.android.tv.api.node.NodeRuntime;
 import com.fongmi.android.tv.bean.Config;
 import com.fongmi.android.tv.bean.Depot;
 import com.fongmi.android.tv.bean.Parse;
@@ -17,6 +18,7 @@ import com.fongmi.android.tv.utils.UrlUtil;
 import com.github.catvod.bean.Doh;
 import com.github.catvod.bean.Header;
 import com.github.catvod.bean.Proxy;
+import com.github.catvod.runtime.NodeRuntimeApi;
 import com.github.catvod.utils.Json;
 import com.google.gson.JsonObject;
 
@@ -104,6 +106,11 @@ public class VodConfig extends BaseConfig {
     }
 
     @Override
+    protected void cancelLoad() {
+        NodeRuntime.get().cancelLoad();
+    }
+
+    @Override
     protected void postEvent() {
         super.postEvent();
         ConfigEvent.vod();
@@ -111,8 +118,19 @@ public class VodConfig extends BaseConfig {
 
     @Override
     protected void load(Config config) throws Throwable {
-        String json = Decoder.getJson(UrlUtil.convert(config.getUrl()), TAG);
-        checkJson(config, Json.parse(json).getAsJsonObject());
+        boolean node = NodeRuntime.isConfig(config.getUrl());
+        NodeRuntime runtime = NodeRuntime.get();
+        if (!node) runtime.clear();
+        NodeRuntimeApi.LoadedConfig loaded = null;
+        try {
+            if (node) loaded = runtime.loadConfig(config.getUrl());
+            String json = node ? loaded.json() : Decoder.getJson(UrlUtil.convert(config.getUrl()), TAG);
+            runtime.prune(loaded, Config.getAll(VOD).stream().map(Config::getUrl).toList(), config.getUrl());
+            checkJson(config, Json.parse(json).getAsJsonObject(), loaded);
+        } catch (Throwable e) {
+            if (node) runtime.fail(loaded);
+            throw e;
+        }
     }
 
     @Override
@@ -120,13 +138,15 @@ public class VodConfig extends BaseConfig {
         return !getSites().isEmpty();
     }
 
-    private void checkJson(Config config, JsonObject object) throws Throwable {
+    private void checkJson(Config config, JsonObject object, NodeRuntimeApi.LoadedConfig loaded) throws Throwable {
         if (object.has("msg")) {
             throw new Exception(object.get("msg").getAsString());
         } else if (object.has("urls")) {
+            if (loaded != null) NodeRuntime.get().accept(loaded);
             parseDepot(config, object);
         } else {
             parseConfig(config, object);
+            if (loaded != null) NodeRuntime.get().accept(loaded);
         }
     }
 

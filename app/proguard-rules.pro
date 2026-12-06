@@ -119,3 +119,6 @@
 -keep class com.github.catvod.bean.Sub { *; }
 -keep class com.github.catvod.bean.Danmaku { *; }
 -keep class com.github.catvod.utils.Util { *; }
+
+# Built-in Node.js runtime bridge
+-keep class com.fongmi.android.tv.api.node.** { *; }

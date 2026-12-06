@@ -34,7 +34,7 @@
 | 音频与画面 | 对白、夜间、音乐、自定义音效，五段 EQ、中置增强、响度归一化和限幅；MPV 另提供 GPU Next、Vulkan、HDR、Anime4K 等选项。 |
 | 缓存与预加载 | 当前片预缓存、符合条件的 Exo 下一集预加载；后台工作在缓冲、快进和切换媒体时让出资源。 |
 | 直播与时移 | 频道分组、节目表 EPG、频道线路、节目回看；源提供时移协议时显示时间轴和“返回直播”，TV／手机共用。 |
-| 来源扩展与登录 | Java JAR、QuickJS、Python 扩展，保留新旧源 API；Java／JS 来源可运行 WASM 模块，来源可展示输入、密码、列表、图片／二维码等登录交互。 |
+| 来源扩展与登录 | Java JAR、QuickJS、Python 与内置 Node.js（猫影视 `index.js.md5`）扩展，保留新旧源 API；Java／JS 来源可运行 WASM 模块，支持来源弹窗登录、内置网页登录与 Cookie 回传。 |
 | 扩展播放协议 | STRM、磁力／种子／ed2k、YouTube 和部分 TVBus／Force／荐片适配，按对应来源配置、第三方运行库与服务可用性处理。 |
 | DLNA 与局域网 | TV 接收兼容 DLNA 控制端投放，手机版控制兼容渲染设备；局域网推送播放、字幕、弹幕及播放控制。 |
 | 一起看 | 兼容官方 [Syncplay](docs/syncplay.md) 服务端，同步各设备本地影片的播放、暂停与进度，支持 TLS。 |
@@ -140,7 +140,7 @@ ASSRT 服务的 API 请求限制为每分钟 20 次，字幕下载链接临时�
 
 直播支持 M3U、TXT、JSON 来源、频道分组、线路列表选择与 EPG 节目表；点击当前线路可直接选择其他线路，取消或选择当前项不会重播。节目回看沿用来源的 catchup 协议。来源提供时移信息时，TV 和手机显示最近一段可回看的时间窗口、时间轴和“返回直播”；没有时移协议的直播使用原有控制。请求失败会保留现有播放和暂停状态，切节目或移除媒体会取消旧查询。详见 [直播格式](docs/LIVE.md) 与 [直播时移协议](docs/live-timeshift.md)。
 
-来源可通过 Java JAR、QuickJS、Python 扩展提供列表、搜索、详情、播放、代理和弹幕接口。新旧接口兼容入口共存，支持常见二进制请求体；Python 按需初始化，失败与销毁按来源隔离。来源主动请求登录时，TV／手机可显示文本／密码输入、选择列表、图片／二维码等交互，长表单支持遥控滚动和淡色滚动提示。离开页面或取消任务会关闭对应交互，后台任务不会擅自弹出登录界面。接口约定见 [SPIDER.md](docs/SPIDER.md)。
+来源可通过 Java JAR、QuickJS、Python 与内置 Node.js（猫影视 / CatVodOpen `index.js.md5` 包）扩展提供列表、搜索、详情、播放、代理、弹幕和交互动作。新旧接口兼容入口共存，支持常见二进制请求体；Python 按需初始化，Node.js 在独立的 `:nodejs` 进程中运行并在切源或退出后释放；失败与销毁按来源隔离。来源主动请求登录时，TV／手机可显示文本／密码输入、选择列表、图片／二维码及内置网页登录交互（`WebActivity`），长表单支持遥控滚动和淡色滚动提示。离开页面或取消任务会关闭对应交互，后台任务不会擅自弹出登录界面。接口约定见 [SPIDER.md](docs/SPIDER.md)。
 
 Forward Widget 仅支持 [配置说明](docs/CONFIG.md) 所列的适配范围，包括部分视频列表、搜索和播放模块；依赖未实现宿主 API、WebView 或特定加密格式的模块不能直接通用。
 
@@ -275,10 +275,10 @@ TV 正式发布同时提供两种包名，按是否要与 FongMi/TV 同时安装
 # 按构建指南准备环境；手动配置 SDK 37.0 时带上对应的 -I 参数。
 ./gradlew :app:assembleLeanbackArm64_v8aDebug
 ./gradlew :app:assembleMobileArm64_v8aDebug
-./gradlew :app:testLeanbackArm64_v8aDebugUnitTest :catvod:testDebugUnitTest
+./gradlew :app:testLeanbackArm64_v8aDebugUnitTest :catvod:testDebugUnitTest :nodejs:testDebugUnitTest
 ```
 
-共享业务位于 `app/src/main/`，TV 与手机界面分别位于 `app/src/leanback/`、`app/src/mobile/`；`catvod`、`quickjs`、`chaquo` 提供扩展基础，`mpv` 和 `subtitle-ass` 集成原生播放与字幕库。开发目录、验证资料和可重建产物的整理规则见 [工作区维护](docs/workspace-maintenance.md)。
+共享业务位于 `app/src/main/`，TV 与手机界面分别位于 `app/src/leanback/`、`app/src/mobile/`；`catvod`、`quickjs`、`chaquo`、`nodejs` 提供扩展基础，`mpv` 和 `subtitle-ass` 集成原生播放与字幕库。开发目录、验证资料和可重建产物的整理规则见 [工作区维护](docs/workspace-maintenance.md)。
 
 ### 最近验证与范围
 
@@ -306,6 +306,6 @@ TV 正式发布同时提供两种包名，按是否要与 FongMi/TV 同时安装
 
 感谢 [FongMi/TV](https://github.com/FongMi/TV)、[CatVod](https://github.com/CatVodTVOfficial/CatVodTVJarLoader) 以及相关开源项目的作者与贡献者。
 
-项目采用 [GNU GPL v3.0](LICENSE.md)。第三方组件保留各自许可证，详见 [libass 说明](third_party/libass/NOTICE.md)、[MPV 来源与重编说明](third_party/mpv/README.md)、[apple-like-waves 音浪](third_party/apple-like-waves/NOTICE.md)、[libarchive 字幕解包说明](third_party/libarchive/NOTICE.md)、[Chicory WASM 说明](third_party/chicory/NOTICE.md) 和[宣传素材署名](docs/media/CREDITS.md)。
+项目采用 [GNU GPL v3.0](LICENSE.md)。第三方组件保留各自许可证，详见 [libass 说明](third_party/libass/NOTICE.md)、[MPV 来源与重编说明](third_party/mpv/README.md)、[apple-like-waves 音浪](third_party/apple-like-waves/NOTICE.md)、[libarchive 字幕解包说明](third_party/libarchive/NOTICE.md)、[Chicory WASM 说明](third_party/chicory/NOTICE.md)、[Node.js 运行时说明](third_party/nodejs/NOTICE.md) 和[宣传素材署名](docs/media/CREDITS.md)。
 
 应用是播放与配置工具，不提供影视资源、订阅或第三方内容的使用权。请自行添加并合法使用有权访问的来源。

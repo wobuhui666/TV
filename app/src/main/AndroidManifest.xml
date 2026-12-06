@@ -94,6 +94,11 @@
             android:name=".ai.subtitle.AiSubtitleSettingsActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".ui.activity.WebActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation"
+            android:exported="false" />
+
         <receiver
             android:name=".receiver.ActionReceiver"
             android:exported="false">
@@ -117,6 +122,12 @@
                 <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
             </intent-filter>
         </service>
+
+        <service
+            android:name=".api.node.NodeService"
+            android:exported="false"
+            android:process=":nodejs"
+            android:stopWithTask="true" />
 
         <meta-data
             android:name="com.google.android.gms.car.application"

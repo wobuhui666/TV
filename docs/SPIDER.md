@@ -79,6 +79,7 @@ init(context, ext)
 | `3`    | `csp_ClassName` | JAR（DexClassLoader） | 從 `jar` 指定的 .jar 檔載入 `com.github.catvod.spider.ClassName`。 |
 | `3`    | `xxx.js`        | JavaScript（QuickJS） | 載入 `.js` 檔作為 Spider。                                       |
 | `3`    | `xxx.py`        | Python（Chaquopy）    | 載入 `.py` 檔作為 Spider。                                       |
+| `3`    | `node:/spider/...` | Node.js（內建 `:nodejs`） | 透過 `index.js.md5` 載入貓影視 Node.js 包，經獨立 `:nodejs` 行程路由呼叫。 |
 | `4`    | HTTP URL        | 內建 JSON+Base64 ext  | 同 `1`，擴充參數以 Base64 編碼傳遞（`ext=`）。                           |
 
 > 本文件主要說明 `type=3`（Spider 直接呼叫）的情境。

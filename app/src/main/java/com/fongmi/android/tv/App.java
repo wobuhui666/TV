@@ -1,12 +1,15 @@
 package com.fongmi.android.tv;
 
 import android.app.Activity;
+import android.app.ActivityManager;
 import android.app.Application;
 import android.content.Context;
 import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.Process;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -20,6 +23,8 @@ import com.fongmi.android.tv.sync.WebDavSyncManager;
 import com.fongmi.hook.Hook;
 import com.github.catvod.Init;
 import com.google.gson.Gson;
+
+import java.util.List;
 
 public class App extends Application implements Application.ActivityLifecycleCallbacks {
 
@@ -99,6 +104,7 @@ public class App extends Application implements Application.ActivityLifecycleCal
     @Override
     public void onCreate() {
         super.onCreate();
+        if (!isMainProcess()) return;
         GlideWarmup.start();
         com.fongmi.android.tv.player.skip.LegacySkipMigration.clearPreferences();
         // Only schedules Pine when toast filter is already enabled in settings.
@@ -108,6 +114,19 @@ public class App extends Application implements Application.ActivityLifecycleCal
         Init.setActivity(App::activity);
         Init.setToast(text -> App.post(() -> Notify.show(text)));
         Init.setDialog(com.fongmi.android.tv.ui.dialog.SpiderDialog::show);
+    }
+
+    private boolean isMainProcess() {
+        String name = getBaseContext().getPackageName();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) return name.equals(Application.getProcessName());
+        ActivityManager manager = getSystemService(ActivityManager.class);
+        List<ActivityManager.RunningAppProcessInfo> processes = manager == null ? null : manager.getRunningAppProcesses();
+        if (processes != null) {
+            for (ActivityManager.RunningAppProcessInfo process : processes) {
+                if (process.pid == Process.myPid()) return name.equals(process.processName);
+            }
+        }
+        return true;
     }
 
     @Override

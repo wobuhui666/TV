@@ -142,6 +142,7 @@ jobs:
             :wasm:testDebugUnitTest \
             :catvod:testDebugUnitTest \
             :quickjs:testDebugUnitTest \
+            :nodejs:testDebugUnitTest \
             :app:assembleMobileArm64_v8aDebug \
             --no-daemon --build-cache --max-workers=2
 
@@ -277,6 +278,10 @@ jobs:
                       if budget not in names:
                           raise SystemExit('QuickJS execution budget JNI missing from APK')
                       metadata['quickJsBudgetJniSha256'] = hashlib.sha256(bundle.read(budget)).hexdigest()
+                      for lib in ('lib/arm64-v8a/libnode.so', 'lib/arm64-v8a/libnodebridge.so'):
+                          if lib not in names:
+                              raise SystemExit('Node.js native library missing from APK: ' + lib)
+                      metadata['nodeBridgeJniSha256'] = hashlib.sha256(bundle.read('lib/arm64-v8a/libnodebridge.so')).hexdigest()
               metadata['files'].append({'file': output.name, 'applicationId': expected,
                                         'sha256': hashlib.sha256(output.read_bytes()).hexdigest()})
           (destination / 'build-metadata.json').write_text(json.dumps(metadata, indent=2) + '\n')
@@ -321,6 +326,7 @@ jobs:
             artifacts/lint/
             artifacts/playback-stutter/
             catvod/build/test-results/
+            nodejs/build/test-results/
             quickjs/build/test-results/
             wasm/build/test-results/
           if-no-files-found: warn

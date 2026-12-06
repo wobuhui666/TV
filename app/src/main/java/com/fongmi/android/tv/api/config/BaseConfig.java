@@ -80,12 +80,26 @@ abstract class BaseConfig {
         OkHttp.dns().addAll(hosts);
     }
 
+    public void cancel() {
+        synchronized (requestLock) {
+            taskId.incrementAndGet();
+            if (future != null && !future.isDone()) future.cancel(true);
+            future = null;
+            cancelLoad();
+            OkHttp.cancel(getTag());
+        }
+    }
+
+    protected void cancelLoad() {
+    }
+
     public void load(Callback callback) {
         int id;
         synchronized (requestLock) {
             id = taskId.incrementAndGet();
             Config requestConfig = config;
             if (future != null && !future.isDone()) future.cancel(true);
+            cancelLoad();
             OkHttp.cancel(getTag());
             future = Task.submit(() -> loadConfig(id, requestConfig, callback));
         }

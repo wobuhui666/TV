@@ -23,6 +23,7 @@ import com.fongmi.android.tv.Updater;
 import com.fongmi.android.tv.api.config.LiveConfig;
 import com.fongmi.android.tv.api.config.VodConfig;
 import com.fongmi.android.tv.api.config.WallConfig;
+import com.fongmi.android.tv.api.node.NodeRuntime;
 import com.fongmi.android.tv.bean.Config;
 import com.fongmi.android.tv.databinding.ActivityHomeBinding;
 import com.fongmi.android.tv.db.AppDatabase;
@@ -59,7 +60,12 @@ public class HomeActivity extends BaseActivity implements NavigationBarView.OnIt
 
     private FragmentStateManager mManager;
     private ActivityHomeBinding mBinding;
+    private static volatile boolean running;
     private int orientation;
+
+    public static boolean isRunning() {
+        return running;
+    }
 
     @Override
     protected ViewBinding getBinding() {
@@ -75,13 +81,14 @@ public class HomeActivity extends BaseActivity implements NavigationBarView.OnIt
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         SplashScreen.installSplashScreen(this);
+        running = true;
         super.onCreate(savedInstanceState);
     }
 
     @Override
     protected void initView(Bundle savedInstanceState) {
         new ViewModelProvider(this).get(SiteViewModel.class).getAction().observe(this, value -> {
-            if (value != null) Notify.show(value.getMsg());
+            if (value != null) WebActivity.handleAction(this, value);
         });
         orientation = getResources().getConfiguration().orientation;
         mBinding.navigation.setOnItemSelectedListener(this);
@@ -247,8 +254,10 @@ public class HomeActivity extends BaseActivity implements NavigationBarView.OnIt
 
     @Override
     protected void onDestroy() {
+        running = false;
         LiveConfig.get().clear();
         VodConfig.get().clear();
+        NodeRuntime.get().releaseIfUnused();
         AppDatabase.backup();
         OkHttp.get().clear();
         Source.get().exit();

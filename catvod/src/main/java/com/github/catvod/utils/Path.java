@@ -1,16 +1,23 @@
 package com.github.catvod.utils;
 
+import android.net.Uri;
 import android.os.Environment;
+import android.system.ErrnoException;
+import android.system.Os;
+import android.system.OsConstants;
 
 import com.github.catvod.Init;
 import com.orhanobut.logger.Logger;
 
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InterruptedIOException;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -19,6 +26,7 @@ import java.util.List;
 public class Path {
 
     private static final String TAG = Path.class.getSimpleName();
+    private static final int BUFFER_SIZE = 16384;
 
     private static File mkdir(File file) {
         if (file == null || file.exists()) return file;
@@ -150,10 +158,20 @@ public class Path {
 
     public static String read(InputStream is) {
         try {
-            return new String(readToByte(is), StandardCharsets.UTF_8);
+            return readOrThrow(is);
         } catch (IOException e) {
             return "";
         }
+    }
+
+    public static String readOrThrow(InputStream is) throws IOException {
+        return new String(readToByte(is), StandardCharsets.UTF_8);
+    }
+
+    public static InputStream open(Uri uri, String error) throws IOException {
+        InputStream input = Init.context().getContentResolver().openInputStream(uri);
+        if (input == null) throw new IOException(error);
+        return input;
     }
 
     public static byte[] readToByte(File file) {
@@ -184,6 +202,32 @@ public class Path {
         }
     }
 
+    public static void writeAtomically(File file, InputStream is) throws IOException {
+        try (InputStream input = is) {
+            File parent = file.getAbsoluteFile().getParentFile();
+            if (parent == null || (!parent.isDirectory() && !parent.mkdirs() && !parent.isDirectory())) throw new IOException("Unable to create " + parent);
+            File temp = File.createTempFile("write-", ".tmp", parent);
+            try {
+                writeSynced(temp, input);
+                move(temp, file);
+            } finally {
+                clear(temp);
+            }
+        }
+    }
+
+    private static void writeSynced(File file, InputStream input) throws IOException {
+        try (FileOutputStream output = new FileOutputStream(file)) {
+            transfer(input, output);
+            output.flush();
+            output.getFD().sync();
+        }
+    }
+
+    public static void writeAtomically(File file, byte[] data) throws IOException {
+        writeAtomically(file, new ByteArrayInputStream(data));
+    }
+
     public static File write(File file, byte[] data) {
         try (FileOutputStream fos = new FileOutputStream(create(file))) {
             fos.write(data);
@@ -194,10 +238,29 @@ public class Path {
         }
     }
 
-    public static void move(File in, File out) {
-        if (in.renameTo(out)) return;
-        copy(in, out);
-        clear(in);
+    public static void deleteIfExists(File file) throws IOException {
+        try {
+            Os.remove(file.getAbsolutePath());
+        } catch (ErrnoException e) {
+            if (e.errno != OsConstants.ENOENT) throw new IOException("Unable to delete " + file, e);
+        }
+    }
+
+    public static void move(File source, File target) throws IOException {
+        try {
+            Os.rename(source.getAbsolutePath(), target.getAbsolutePath());
+        } catch (ErrnoException e) {
+            throw new IOException("Unable to move file", e);
+        }
+    }
+
+    private static void transfer(InputStream input, OutputStream output) throws IOException {
+        int read;
+        byte[] buffer = new byte[BUFFER_SIZE];
+        while ((read = input.read(buffer)) != -1) {
+            if (Thread.currentThread().isInterrupted()) throw new InterruptedIOException("Canceled");
+            output.write(buffer, 0, read);
+        }
     }
 
     public static void copy(File in, File out) {

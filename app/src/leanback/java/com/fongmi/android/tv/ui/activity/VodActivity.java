@@ -116,7 +116,7 @@ public class VodActivity extends BaseActivity implements TypeAdapter.OnClickList
         setTypes();
         setPager();
         new ViewModelProvider(this).get(SiteViewModel.class).getAction().observe(this, value -> {
-            if (value != null) Notify.show(value.getMsg());
+            if (value != null) WebActivity.handleAction(this, value);
         });
     }
 

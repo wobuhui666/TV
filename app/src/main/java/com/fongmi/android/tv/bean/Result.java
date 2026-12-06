@@ -98,6 +98,8 @@ public class Result implements Parcelable {
     private Drm drm;
     @SerializedName("timeshift")
     private Timeshift timeshift;
+    @SerializedName("web")
+    private Web web;
 
     public Result() {
     }
@@ -324,6 +326,16 @@ public class Result implements Parcelable {
 
     public void setTimeshift(Timeshift timeshift) {
         this.timeshift = timeshift;
+    }
+
+    public boolean hasWeb() {
+        return web != null && web.isValid();
+    }
+
+    public Web takeWeb() {
+        Web value = web;
+        web = null;
+        return value;
     }
 
     public boolean hasMsg() {

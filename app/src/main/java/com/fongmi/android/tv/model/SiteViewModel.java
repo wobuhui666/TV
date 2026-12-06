@@ -186,7 +186,7 @@ public class SiteViewModel extends ViewModel {
         Runnable restore = Init.enterActivity(request);
         try {
             tasks.execute(TaskType.ACTION, Constant.TIMEOUT_VOD, callable, value -> {
-                request.finishAction(value != null && (!value.getMsg().isEmpty() || !value.getVod().getFlags().isEmpty()));
+                request.finishAction(value != null && (!value.getMsg().isEmpty() || !value.getVod().getFlags().isEmpty() || value.hasWeb()));
                 onResult.accept(value, null);
             }, error -> {
                 request.cancel();

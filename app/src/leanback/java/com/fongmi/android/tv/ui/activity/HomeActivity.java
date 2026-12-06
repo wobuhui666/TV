@@ -35,6 +35,7 @@ import com.fongmi.android.tv.Updater;
 import com.fongmi.android.tv.api.config.LiveConfig;
 import com.fongmi.android.tv.api.config.VodConfig;
 import com.fongmi.android.tv.api.config.WallConfig;
+import com.fongmi.android.tv.api.node.NodeRuntime;
 import com.fongmi.android.tv.bean.Cache;
 import com.fongmi.android.tv.bean.Config;
 import com.fongmi.android.tv.bean.FeaturedVodRow;
@@ -113,6 +114,11 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
     private String mTmdbEndpoints;
     private final HomeSourceState mHomeSource = new HomeSourceState();
     private HomeSourceState.Request mActionSourceRequest;
+    private static volatile boolean running;
+
+    public static boolean isRunning() {
+        return running;
+    }
     private ViewTreeObserver.OnGlobalFocusChangeListener mCompactContentFocus;
     private ViewTreeObserver.OnPreDrawListener mCompactFocusAlignment;
     private boolean mPosterHeroVisible;
@@ -161,6 +167,7 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         SplashScreen.installSplashScreen(this);
+        running = true;
         super.onCreate(savedInstanceState);
     }
 
@@ -297,7 +304,7 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
         mViewModel = new ViewModelProvider(this).get(SiteViewModel.class);
         mViewModel.getAction().observe(this, result -> {
             if (result != null && (mHomeLayout != BrowseExperienceSettings.HOME_COMPACT
-                    || mHomeSource.accepts(mActionSourceRequest, VodConfig.getCid(), getHome().getKey()))) Notify.show(result.getMsg());
+                    || mHomeSource.accepts(mActionSourceRequest, VodConfig.getCid(), getHome().getKey()))) WebActivity.handleAction(this, result);
         });
         mViewModel.getResult().observe(this, result -> {
             if (result == null || mPosterHome != null) return;
@@ -1415,8 +1422,10 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
         mHistoryRequests.close();
         mHistoryTasks.close();
         DLNARendererService.stop(this);
+        running = false;
         LiveConfig.get().clear();
         VodConfig.get().clear();
+        NodeRuntime.get().releaseIfUnused();
         AppDatabase.backup();
         OkHttp.get().clear();
         Source.get().exit();

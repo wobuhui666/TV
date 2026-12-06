@@ -30,7 +30,7 @@
 
 ## Vod 配置（VodConfig）
 
-Vod 配置為一個 JSON 物件，作為應用程式的主要配置入口。配置可透過 URL、本地路徑或直接貼入字串的方式載入。
+Vod 配置為一個 JSON 物件，作為應用程式的主要配置入口，亦可直接填寫貓影視 Node.js 來源入口 `index.js.md5` URL（支援 HTTP(S) 基本驗證、相對側車 `index.js` / `index.config.js` / `index.config.js.md5` 與選填簽章清單 `index.manifest.json`）。配置可透過 URL、本地路徑或直接貼入字串的方式載入。
 
 ### 頂層欄位
 
@@ -85,7 +85,7 @@ Vod 配置為一個 JSON 物件，作為應用程式的主要配置入口。配�
 |--------|---------------------------------------|------------------------------------------------------------------|
 | `0`    | HTTP URL                              | 直接 GET 請求，回傳 XML 格式（`ac=videolist`）。                             |
 | `1`    | HTTP URL                              | 直接 GET 請求，回傳 JSON 格式，額外支援 Filter 篩選參數（`f=`）。                     |
-| `3`    | `csp_ClassName` / `xxx.js` / `xxx.fwd` / `xxx.py` | 爬蟲直接呼叫：JAR（DexClassLoader）、JavaScript（QuickJS）、Forward Widget、Python（Chaquopy）。 |
+| `3`    | `csp_ClassName` / `xxx.js` / `xxx.fwd` / `xxx.py` / `node:/spider/...` | 爬蟲直接呼叫：JAR（DexClassLoader）、JavaScript（QuickJS）、Forward Widget、Python（Chaquopy）、內建 Node.js（由 `index.js.md5` 自動轉換）。 |
 | `4`    | HTTP URL                              | 同 `1`，`ext` 擴充參數以 Base64 編碼傳遞（`ext=`）。                           |
 
 **範例：**

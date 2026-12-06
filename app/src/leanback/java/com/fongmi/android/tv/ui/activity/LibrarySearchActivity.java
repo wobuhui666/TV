@@ -79,7 +79,7 @@ public final class LibrarySearchActivity extends BaseActivity {
     }
     @Override protected void initView(Bundle saved) {
         siteViewModel = new ViewModelProvider(this).get(SiteViewModel.class);
-        siteViewModel.getAction().observe(this, result -> { if (result != null) Notify.show(result.getMsg()); });
+        siteViewModel.getAction().observe(this, result -> WebActivity.handleAction(this, result));
         adapter = new LibrarySearchAdapter(cardWidth(), getResources().getDimensionPixelSize(R.dimen.library_search_source_bar_height), item -> {
             if (item.isAction()) siteViewModel.action(item.getSiteKey(), item.getAction());
             else LibraryNavigation.open(this, item, null);
