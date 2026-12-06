@@ -39,4 +39,12 @@ public class NodeBundleTest {
         assertEquals("https://example.com/index.js", NodeBundle.companion("https://example.com/index.js.md5", "index.js"));
         assertThrows(IOException.class, () -> NodeBundle.companion("index.js.md5", "index.js"));
     }
+
+    @Test
+    public void upgradeToHttpsPreservesCredentialsPathAndQuery() {
+        assertEquals("https://user:pass@example.com/cat/index.js.md5?a=1", NodeBundle.upgradeToHttps("http://user:pass@example.com/cat/index.js.md5?a=1"));
+        assertEquals("https://example.com/index.js.md5", NodeBundle.upgradeToHttps("https://example.com/index.js.md5"));
+        assertTrue(NodeBundle.isPlainHttpToHttpsMessage("<title>400 The plain HTTP request was sent to HTTPS port</title>"));
+        assertFalse(NodeBundle.isPlainHttpToHttpsMessage("400 Bad Request"));
+    }
 }

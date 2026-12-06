@@ -46,6 +46,12 @@ public class OkDnsInitializationTest {
         dns.clear();
         assertEquals(3, invalidations.get());
     }
+
+    @Test public void localhostResolvesToLoopbackEvenWhenDohIsConfigured() throws Exception {
+        OkDns dns = new OkDns(() -> {});
+        dns.setDoh(choice("https://dns.example.test/dns-query"));
+        assertTrue(dns.lookup("localhost").get(0).isLoopbackAddress());
+    }
     // Keep this JVM lifecycle regression independent of Android's TextUtils convenience getter.
     private static Doh choice(String url) {
         return new Doh() {

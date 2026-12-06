@@ -89,7 +89,9 @@ public class OkDns implements Dns {
     public List<InetAddress> lookup(@NonNull String hostname) throws UnknownHostException {
         Supplier<Doh> supplier = this.supplier;
         if (supplier != null) initDoh(supplier);
-        return (doh != null ? doh : Dns.SYSTEM).lookup(get(hostname));
+        String target = get(hostname);
+        if ("localhost".equalsIgnoreCase(target)) return List.of(InetAddress.getLoopbackAddress());
+        return (doh != null ? doh : Dns.SYSTEM).lookup(target);
     }
 
     private synchronized void initDoh(Supplier<Doh> supplier) {

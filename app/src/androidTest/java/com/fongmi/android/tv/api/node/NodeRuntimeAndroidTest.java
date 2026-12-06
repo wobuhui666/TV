@@ -32,6 +32,7 @@ import org.junit.After;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.net.InetAddress;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -62,7 +63,7 @@ public final class NodeRuntimeAndroidTest {
     @Test(timeout = 120_000)
     public void builtInNodeRuntimeLoadsBundleRoutesSpiderOpensWebAndCleansUp() throws Exception {
         server = new MockWebServer();
-        server.start();
+        server.start(InetAddress.getLoopbackAddress(), 0);
         String baseUrl = server.url("/bundle/").toString();
         String loginUrl = server.url("/web-login").toString();
 

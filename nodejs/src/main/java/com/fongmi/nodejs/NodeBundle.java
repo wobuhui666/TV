@@ -113,11 +113,18 @@ public final class NodeBundle {
         File active = new File(sourceRoot, "active");
         NodeBundle stored = restorePrevious(active);
         pruneSourceRoot(sourceRoot);
-        String indexLocation = companion(source, "index.js");
-        String configLocation = companion(source, "index.config.js");
-        String configMd5Location = companion(source, "index.config.js.md5");
-        String manifestLocation = companion(source, NodeManifest.FILE_NAME);
-        String indexMd5 = fetchMd5(source, session);
+        String activeSource = source;
+        String indexMd5;
+        try {
+            indexMd5 = fetchMd5(activeSource, session);
+        } catch (PlainHttpOnHttpsPortException e) {
+            activeSource = upgradeToHttps(activeSource);
+            indexMd5 = fetchMd5(activeSource, session);
+        }
+        String indexLocation = companion(activeSource, "index.js");
+        String configLocation = companion(activeSource, "index.config.js");
+        String configMd5Location = companion(activeSource, "index.config.js.md5");
+        String manifestLocation = companion(activeSource, NodeManifest.FILE_NAME);
         String configMd5 = fetchMd5(configMd5Location, session);
         String manifestText = fetchOptional(manifestLocation, MAX_MANIFEST_BYTES, session);
         String trustedKey = readTrustedKey(sourceRoot);
@@ -310,6 +317,9 @@ public final class NodeBundle {
             if (!response.isSuccessful()) {
                 int code = response.code();
                 String url = response.request().url().redact();
+                if (code == 400 && location.regionMatches(true, 0, "http://", 0, 7) && isPlainHttpOnHttpsPort(response)) {
+                    throw new PlainHttpOnHttpsPortException("HTTP " + code + " for " + url);
+                }
                 throw new IOException("HTTP " + code + " for " + url);
             }
             return new Resource(body.byteStream(), body.contentLength(), response, session, call);
@@ -682,6 +692,30 @@ public final class NodeBundle {
         }
     }
 
+    private static boolean isPlainHttpOnHttpsPort(Response response) {
+        try {
+            String snippet = response.peekBody(512).string().toLowerCase(Locale.ROOT);
+            return snippet.contains("plain http request was sent to https port");
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    static boolean isPlainHttpToHttpsMessage(String body) {
+        return body != null && body.toLowerCase(Locale.ROOT).contains("plain http request was sent to https port");
+    }
+
+    static String upgradeToHttps(String source) {
+        if (source != null && source.regionMatches(true, 0, "http://", 0, 7)) return "https://" + source.substring(7);
+        return source;
+    }
+
+    private static final class PlainHttpOnHttpsPortException extends IOException {
+        PlainHttpOnHttpsPortException(String message) {
+            super(message);
+        }
+    }
+
     private static OkHttpClient client() {
         return HttpClientHolder.INSTANCE;
     }
@@ -691,7 +725,6 @@ public final class NodeBundle {
                 .connectTimeout(30, TimeUnit.SECONDS)
                 .readTimeout(60, TimeUnit.SECONDS)
                 .writeTimeout(30, TimeUnit.SECONDS)
-                .followSslRedirects(false)
                 .build();
     }
 }
