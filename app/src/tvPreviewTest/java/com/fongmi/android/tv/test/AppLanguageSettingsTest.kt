@@ -31,6 +31,8 @@ class AppLanguageSettingsTest {
                 activity.findViewById<JetStreamSettingView>(R.id.settingView)
                     .showSection(JetStreamSettingView.SECTION_APP)
             }
+            find("App language")
+            capture("app-language-entry")
             find("App language").click()
             find("简体中文")
             capture("app-language-picker")
