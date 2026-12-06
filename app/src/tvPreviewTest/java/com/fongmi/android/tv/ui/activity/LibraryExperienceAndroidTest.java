@@ -727,6 +727,10 @@ public final class LibraryExperienceAndroidTest {
             LibrarySearchAdapter adapter = (LibrarySearchAdapter) results.getAdapter();
             await("Both source groups render before metadata", () -> adapter.sourceSections().size() == 2 && adapter.getItemCount() == 54);
             assertEquals(List.of("影视源一", "影视源二"), adapter.sourceSections().stream().map(LibrarySearchAdapter.Row::getHeading).toList());
+            await("The first source poster takes initial focus before scrolling", () -> {
+                RecyclerView.ViewHolder holder = results.findViewHolderForAdapterPosition(adapter.firstSourcePosition());
+                return holder != null && holder.itemView == search.getCurrentFocus();
+            });
 
             LibrarySearchIndex.Snapshot before = (LibrarySearchIndex.Snapshot) field(search, "snapshot");
             Vod entry = before.supplements().stream().filter(vod -> vod.getSiteKey().equals("fixture-b") && vod.getId().equals("supplement-8")).findFirst().orElseThrow();
@@ -734,9 +738,14 @@ public final class LibraryExperienceAndroidTest {
             int position = adapter.positionOf(key);
             View sourceBar = search.findViewById(R.id.sourceBar);
             main(() -> ((GridLayoutManager) results.getLayoutManager()).scrollToPositionWithOffset(position, sourceBar.getHeight() + 12));
-            await("The later source row is laid out", () -> results.findViewHolderForAdapterPosition(position) != null);
-            main(() -> assertTrue(results.findViewHolderForAdapterPosition(position).itemView.requestFocus()));
-            int top = search.getCurrentFocus().getTop();
+            int[] top = {Integer.MIN_VALUE};
+            await("Focus a laid out poster in the later source", () -> {
+                main(() -> {
+                    RecyclerView.ViewHolder holder = results.findViewHolderForAdapterPosition(adapter.positionOf(key));
+                    if (holder != null && holder.itemView.requestFocus()) top[0] = holder.itemView.getTop();
+                });
+                return top[0] != Integer.MIN_VALUE;
+            });
 
             holdSearch = false;
             releaseSearch.countDown();
@@ -744,7 +753,7 @@ public final class LibraryExperienceAndroidTest {
                 RecyclerView.ViewHolder holder = results.findViewHolderForAdapterPosition(adapter.positionOf(key));
                 return searchComplete(search) && holder != null && holder.itemView == search.getCurrentFocus();
             });
-            assertEquals("The focused source remains at the same viewport offset", top, search.getCurrentFocus().getTop(), 2);
+            assertEquals("The focused source remains at the same viewport offset", top[0], search.getCurrentFocus().getTop(), 2);
             assertEquals("The source selector remains pinned", results.getPaddingTop(), sourceBar.getTranslationY(), 1);
             device.pressDPadUp();
             await("Up reaches the pinned source selector", sourceBar::hasFocus);
