@@ -588,7 +588,7 @@ public final class LibraryDetailActivity extends BaseActivity implements Library
         versionsStatus = getString(R.string.library_versions_loading);
         storePlaybackFocus(versionsSourceKey());
         if (provider) resources.loadSourceSeason(source, refresh);
-        else resources.loadVersions(episodeTarget(), source, refresh);
+        else resources.loadVersions(episodeTarget(true), source, refresh);
         publishUi();
     }
 
@@ -727,7 +727,7 @@ public final class LibraryDetailActivity extends BaseActivity implements Library
         originalEpisodeSelection = false; pendingAutoplay = true; App.removeCallbacks(warmSelection);
         if (metadataError) loadMetadata();
         if (!resources.isRunning() && resources.snapshot().isEmpty()) resources.start();
-        resources.choose(episodeTarget(), manual); updatePlay();
+        resources.choose(episodeTarget(true), manual); updatePlay();
     }
 
     private void chooseSeason() {
@@ -1017,14 +1017,14 @@ public final class LibraryDetailActivity extends BaseActivity implements Library
         });
     }
 
-    private EpisodeTarget episodeTarget() {
+    private EpisodeTarget episodeTarget(boolean updateSelection) {
         if (movie()) return null;
         if (key == null && selectedEpisode == null && history != null && !history.getEpisodeUrl().isEmpty()) {
-            originalEpisodeSelection = true;
+            if (updateSelection) originalEpisodeSelection = true;
             return EpisodeTarget.of(history.getEpisode(), originalSource == null ? null : MediaMatcher.identity(originalSource).getSeason());
         }
         int number = selectedEpisode == null ? 1 : selectedEpisode;
-        selectedEpisode = number;
+        if (updateSelection) selectedEpisode = number;
         return EpisodeTarget.coordinate(selectedSeason, number);
     }
 
@@ -1046,7 +1046,7 @@ public final class LibraryDetailActivity extends BaseActivity implements Library
     }
 
     private EpisodeTarget preparationTarget() {
-        return !movie() && key != null && focusedEpisode != null ? EpisodeTarget.coordinate(selectedSeason, focusedEpisode) : episodeTarget();
+        return !movie() && key != null && focusedEpisode != null ? EpisodeTarget.coordinate(selectedSeason, focusedEpisode) : episodeTarget(false);
     }
 
     @Override public void onPrepared(Vod source, Flag flag, Episode episode) {
@@ -1062,7 +1062,7 @@ public final class LibraryDetailActivity extends BaseActivity implements Library
         if (!fallbackPending || !hasWindowFocus() || isInactive()) return;
         fallbackPending = false;
         if (fallbackSeasonChanged) resources.start();
-        resources.retryAfterPlayback(playingSource, episodeTarget());
+        resources.retryAfterPlayback(playingSource, episodeTarget(true));
     }
 
     @Override public void onWindowFocusChanged(boolean focused) {

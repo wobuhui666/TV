@@ -446,6 +446,8 @@ public final class LibraryExperienceAndroidTest {
             device.executeShellCommand("settings put global animator_duration_scale 0");
             LibraryDetailActivity detail = open(true, false);
             await("Episode cards loaded", () -> ((List<?>) field(detail, "episodes")).size() == 4);
+            await("The first episode link is prefetched", () -> prefetchedEpisodes.contains("first"));
+            assertNull("Prefetch leaves the default playback target unselected", field(detail, "selectedEpisode"));
             assertEpisodeFocusRoundTrip(detail);
             assertHeroFocusRoundTrip(detail, false);
             assertEquals("Disabled animations do not trigger playback", 0, plays.get());
