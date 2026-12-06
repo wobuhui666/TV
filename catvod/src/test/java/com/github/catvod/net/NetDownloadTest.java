@@ -82,4 +82,17 @@ public class NetDownloadTest {
             assertEquals(2, server.getRequestCount());
         }
     }
+
+    @Test
+    public void usableSpaceFallsBackToFileWhenFileStoreLookupIsBlocked() throws Exception {
+        File directory = Files.createTempDirectory("net-space-fallback").toFile();
+        long securityFallback = Download.usableSpace(directory, dir -> {
+            throw new SecurityException("getFileStore");
+        });
+        assertTrue(securityFallback > 0);
+        long ioFallback = Download.usableSpace(directory, dir -> {
+            throw new java.io.IOException("Mount point not found");
+        });
+        assertTrue(ioFallback > 0);
+    }
 }

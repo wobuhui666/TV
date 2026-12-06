@@ -503,7 +503,22 @@ public final class Download implements AutoCloseable {
         long saved = offset;
         if (parts > 0) for (int i = 0; i < parts; i++) saved += positions.get(i);
         long needed = length - saved;
-        if (needed > 0 && Files.getFileStore(directory.toPath()).getUsableSpace() < needed) throw new IOException("Insufficient download space");
+        if (needed > 0 && usableSpace(directory, dir -> Files.getFileStore(dir.toPath()).getUsableSpace()) < needed) throw new IOException("Insufficient download space");
+    }
+
+    interface UsableSpaceLookup {
+        long getUsableSpace(File directory) throws IOException;
+    }
+
+    static long usableSpace(File directory, UsableSpaceLookup lookup) throws IOException {
+        try {
+            return lookup.getUsableSpace(directory);
+        } catch (SecurityException | IOException e) {
+            long usable = directory.getUsableSpace();
+            if (usable > 0 || directory.isDirectory()) return usable;
+            if (e instanceof IOException) throw (IOException) e;
+            throw e;
+        }
     }
 
     private void writeSequential(Call call, Response response, long responseLength, BiConsumer<Long, Long> progress) throws IOException {

@@ -23,7 +23,7 @@ import com.fongmi.android.tv.bean.Result;
 import com.fongmi.android.tv.bean.Site;
 import com.fongmi.android.tv.impl.Callback;
 import com.fongmi.android.tv.server.Server;
-import com.fongmi.android.tv.ui.activity.SearchActivity;
+import com.fongmi.android.tv.test.CorePlaybackActivity;
 import com.fongmi.android.tv.ui.activity.WebActivity;
 import com.github.catvod.Init;
 import com.github.catvod.utils.Crypto;
@@ -170,7 +170,7 @@ public final class NodeRuntimeAndroidTest {
         });
 
         Init.setActivity(App::activity);
-        hostActivity = instrumentation.startActivitySync(new Intent(instrumentation.getTargetContext(), SearchActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        hostActivity = instrumentation.startActivitySync(new Intent(instrumentation.getTargetContext(), CorePlaybackActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         instrumentation.waitForIdleSync();
         awaitResumed(hostActivity);
         Server.get().start();
