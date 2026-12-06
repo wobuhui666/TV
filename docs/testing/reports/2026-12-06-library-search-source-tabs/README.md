@@ -23,3 +23,7 @@ API 34 模拟器通过首页和媒体库 104 项回归、目录和来源弹窗 1
 | ![深色站源条](screenshots/library-search-source-bar-dark.png) | ![浅色站源条](screenshots/library-search-source-bar-light.png) |
 
 首轮发现 TMDB 首排按上会跳到下方站源条，滚动用例也在卡片回收时失败。第二轮焦点正确，迟到结果使海报位置偏移 10 px。最终修正后，站源切换、焦点和滚动位置用例均通过。[首轮回归](https://github.com/wobuhui666/TV/actions/runs/47584990883) · [第二轮回归](https://github.com/wobuhui666/TV/actions/runs/47586710588)
+
+## TMDB 在线接口
+
+基于整合提交 `41e5b02ceb`，在本地主机使用应用的 `search/multi` 路径和中文语言参数访问 TMDB。2026-12-06 查询《庆余年》第一页得到 4 条剧集。《Dune》第一页有 8 条电影和 4 条剧集，第二页有 3 条电影，两页也包含人物条目。结果记录覆盖在线响应的媒体类型和分页。电视端呈现、焦点和目录操作由上述界面回归和真机测试覆盖。
