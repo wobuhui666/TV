@@ -38,6 +38,15 @@ data class LibraryDetailVersions(
 )
 
 @Immutable
+data class LibraryDetailFolder(
+    val title: String,
+    val items: List<LibraryDetailItem>,
+    val loading: Boolean,
+    val failed: Boolean,
+    val more: Boolean
+)
+
+@Immutable
 data class LibraryDetailState(
     val identity: String = "",
     val title: String = "",
@@ -74,7 +83,9 @@ data class LibraryDetailState(
     val showMoreAction: Boolean = true,
     val followable: Boolean = false,
     val versions: LibraryDetailVersions? = null,
-    val sourceSeasons: List<LibraryDetailItem> = emptyList()
+    val sourceSeasons: List<LibraryDetailItem> = emptyList(),
+    val sourceFolders: List<LibraryDetailItem> = emptyList(),
+    val folder: LibraryDetailFolder? = null
 ) {
     /** Java fills a builder; submit() takes an immutable snapshot once per update. */
     class Builder {
@@ -114,6 +125,8 @@ data class LibraryDetailState(
         @JvmField var followable = false
         @JvmField var versions: LibraryDetailVersions? = null
         @JvmField var sourceSeasons: List<LibraryDetailItem> = emptyList()
+        @JvmField var sourceFolders: List<LibraryDetailItem> = emptyList()
+        @JvmField var folder: LibraryDetailFolder? = null
 
         fun build() = LibraryDetailState(identity, title, backdrop, logo, metadata, overview,
             seriesStatus, ratings.toList(), formats.toList(), playLabel, playHint,
@@ -121,6 +134,6 @@ data class LibraryDetailState(
             episodesLoading, episodes.toList(), ranges.toList(), resources.toList(),
             resourceStatus, resourcesLoading, resourceFilters.toList(), cast.toList(),
             genres.toList(), trailers.toList(), stills.toList(), similar.toList(),
-            mediaInformation, productionLogos.toList(), showMoreAction, followable, versions, sourceSeasons.toList())
+            mediaInformation, productionLogos.toList(), showMoreAction, followable, versions, sourceSeasons.toList(), sourceFolders.toList(), folder)
     }
 }

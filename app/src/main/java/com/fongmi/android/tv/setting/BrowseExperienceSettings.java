@@ -7,6 +7,7 @@ public final class BrowseExperienceSettings {
     private static final String HOME = "browse_poster_home";
     private static final String HOME_LAYOUT = "browse_home_layout_v1";
     private static final String FILTER = "browse_search_filter";
+    private static final String LIBRARY_FILTER = "browse_library_search_filter";
     private static final String SOURCES = "browse_detail_sources";
     private static final String SMART = "browse_smart_sources";
     private static final String HISTORY_ACTIONS = "browse_history_actions";
@@ -36,6 +37,8 @@ public final class BrowseExperienceSettings {
     public static void putPosterHomeEnabled(boolean enabled) { putHomeLayout(enabled ? HOME_POSTERS : HOME_SOURCE); }
     public static int getSearchFilterMode() { return Math.max(0, Math.min(2, Prefers.getInt(FILTER, 0))); }
     public static void putSearchFilterMode(int mode) { Prefers.put(FILTER, Math.max(0, Math.min(2, mode))); }
+    public static int getLibrarySearchFilterMode() { return Math.max(0, Math.min(2, Prefers.getInt(LIBRARY_FILTER, 1))); }
+    public static void putLibrarySearchFilterMode(int mode) { Prefers.put(LIBRARY_FILTER, Math.max(0, Math.min(2, mode))); }
     public static boolean isDetailSourcesEnabled() { return Prefers.getBoolean(SOURCES, false); }
     public static void putDetailSourcesEnabled(boolean enabled) { Prefers.put(SOURCES, enabled); }
     public static boolean isSmartSourceEnabled() { return Prefers.getBoolean(SMART, false); }
@@ -59,6 +62,7 @@ public final class BrowseExperienceSettings {
         PosterSourcePrioritySetting.clear();
         putPosterHomeEnabled(false);
         putSearchFilterMode(0);
+        putLibrarySearchFilterMode(1);
         putDetailSourcesEnabled(false);
         putSmartSourceEnabled(false);
         putHistoryActionsEnabled(false);

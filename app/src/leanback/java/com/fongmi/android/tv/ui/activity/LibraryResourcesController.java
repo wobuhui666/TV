@@ -10,6 +10,7 @@ import com.fongmi.android.tv.bean.Episode;
 import com.fongmi.android.tv.bean.Flag;
 import com.fongmi.android.tv.bean.History;
 import com.fongmi.android.tv.bean.Result;
+import com.fongmi.android.tv.bean.Site;
 import com.fongmi.android.tv.bean.Vod;
 import com.fongmi.android.tv.model.DiscoverSourceSearch;
 import com.fongmi.android.tv.setting.PosterSourcePrioritySetting;
@@ -48,6 +49,7 @@ final class LibraryResourcesController {
     private final Listener listener;
     private final DiscoverSourceSearch search = new DiscoverSourceSearch();
     private final Map<String, Vod> sources = new LinkedHashMap<>();
+    private final Map<String, Found> sourceFolders = new LinkedHashMap<>();
     private final Map<String, SourceSeason> sourceSeasons = new LinkedHashMap<>();
     private final Set<String> conflictingSeasonSites = new HashSet<>();
     private Set<Integer> catalogSeasons = Set.of();
@@ -106,6 +108,8 @@ final class LibraryResourcesController {
             sourceSeasons.values().removeIf(entry -> work.missingSourceSeason(LibrarySourceMatcher.prepareSource(entry.source()), catalogSeasons) == 0);
             collectSourceSeasons(found);
         }
+        sourceFolders.values().removeIf(entry -> !matchesFolder(entry.summary(), entry.source().getSiteKey()));
+        for (Found entry : found) if (entry.source().isFolder()) collectFolder(entry);
     }
 
     void seed(List<Vod> items) {
@@ -134,6 +138,13 @@ final class LibraryResourcesController {
     }
 
     List<Vod> snapshot() { return List.copyOf(sources.values()); }
+    List<Vod> sourceFolders() {
+        if (sourceFolders.isEmpty()) return List.of();
+        Map<String, List<Vod>> sites = sourceFolders.values().stream().map(Found::source)
+                .collect(java.util.stream.Collectors.groupingBy(Vod::getSiteKey));
+        return VodConfig.get().getSites().stream().filter(Site::isSearchable)
+                .flatMap(site -> sites.getOrDefault(site.getKey(), List.of()).stream()).toList();
+    }
     List<SourceSeason> sourceSeasons() {
         if (sourceSeasons.isEmpty()) return List.of();
         Map<String, Integer> siteOrder = new LinkedHashMap<>();
@@ -177,7 +188,8 @@ final class LibraryResourcesController {
 
     private static List<Found> prepareResults(Result result) {
         List<Found> summaries = new ArrayList<>(result.getList().size());
-        for (Vod source : result.getList()) summaries.add(new Found(source, LibrarySourceMatcher.prepareSource(source)));
+        for (Vod source : result.getList()) if (source != null) summaries.add(new Found(source, source.isFolder()
+                ? LibrarySourceMatcher.prepareFolder(source) : LibrarySourceMatcher.prepareSource(source)));
         return summaries;
     }
 
@@ -200,7 +212,8 @@ final class LibraryResourcesController {
                     for (Found item : result) {
                         keep(item);
                         Vod source = item.source();
-                        if (matchesCatalog(item.summary()) && sources.putIfAbsent(LibraryIdentity.sourceKey(source), source) == null) changed = true;
+                        if (source.isFolder()) changed |= collectFolder(item);
+                        else if (matchesCatalog(item.summary()) && sources.putIfAbsent(LibraryIdentity.sourceKey(source), source) == null) changed = true;
                     }
                 }
                 if (changed) render();
@@ -230,7 +243,7 @@ final class LibraryResourcesController {
         prepared = null;
         preparedAttemptAt = 0;
         for (Found item : found) {
-            if (matchesCatalog(item.summary())) sources.putIfAbsent(LibraryIdentity.sourceKey(item.source()), item.source());
+            if (!item.source().isFolder() && matchesCatalog(item.summary())) sources.putIfAbsent(LibraryIdentity.sourceKey(item.source()), item.source());
         }
         render();
         if (selecting && pending == null) attemptNext();
@@ -256,6 +269,16 @@ final class LibraryResourcesController {
         return work.match(source).matches() && work.missingSourceSeason(source, catalogSeasons) == 0;
     }
 
+    private boolean matchesFolder(LibrarySourceMatcher.PreparedSource source, String site) {
+        return work.match(source).matches() || !conflictingSeasonSites.contains(site) && work.missingSourceSeason(source, catalogSeasons) > 0;
+    }
+
+    private boolean collectFolder(Found entry) {
+        Vod folder = entry.source();
+        return !folder.getSiteKey().isEmpty() && matchesFolder(entry.summary(), folder.getSiteKey())
+                && sourceFolders.putIfAbsent(LibraryIdentity.sourceKey(folder), entry) == null;
+    }
+
     private boolean collectSourceSeasons(List<Found> batch) {
         if (catalogSeasons.isEmpty()) return false;
         boolean conflict = false;
@@ -263,9 +286,10 @@ final class LibraryResourcesController {
             if (work.conflictingFirstSeason(item.summary())) conflict |= conflictingSeasonSites.add(item.source().getSiteKey());
         }
         boolean changed = conflict && sourceSeasons.values().removeIf(entry -> conflictingSeasonSites.contains(entry.source().getSiteKey()));
+        if (conflict) changed |= sourceFolders.values().removeIf(entry -> !matchesFolder(entry.summary(), entry.source().getSiteKey()));
         for (Found item : batch) {
             Vod source = item.source();
-            if (source.getId().isEmpty() || source.getSiteKey().isEmpty() || conflictingSeasonSites.contains(source.getSiteKey())) continue;
+            if (source.isFolder() || source.getId().isEmpty() || source.getSiteKey().isEmpty() || conflictingSeasonSites.contains(source.getSiteKey())) continue;
             int number = work.missingSourceSeason(item.summary(), catalogSeasons);
             if (number > 0) {
                 SourceSeason entry = new SourceSeason(source, number);

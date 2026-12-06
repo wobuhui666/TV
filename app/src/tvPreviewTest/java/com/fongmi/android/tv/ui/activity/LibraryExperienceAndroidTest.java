@@ -91,7 +91,7 @@ import static org.junit.Assert.*;
 /** Offline production activities with real reference artwork and a held media request. */
 @RunWith(AndroidJUnit4.class)
 public final class LibraryExperienceAndroidTest {
-    private static final String[] KEYS = {"tv_experience_mode_v1", "browse_search_filter", "source_selection_mode", "tmdb_connection_mode", "tmdb_proxy_url", "incognito", "player_engine", "community_skip_enabled", "preload_next", "tv_light_theme", "tv_theme_mode", "player_scale"};
+    private static final String[] KEYS = {"tv_experience_mode_v1", "browse_search_filter", "browse_library_search_filter", "source_selection_mode", "tmdb_connection_mode", "tmdb_proxy_url", "incognito", "player_engine", "community_skip_enabled", "preload_next", "tv_light_theme", "tv_theme_mode", "player_scale"};
     private final Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
     private final UiDevice device = UiDevice.getInstance(instrumentation);
     private final List<Activity> activities = new ArrayList<>();
@@ -112,6 +112,7 @@ public final class LibraryExperienceAndroidTest {
     private final List<String> searchRequests = java.util.Collections.synchronizedList(new ArrayList<>());
     private final List<String> sourceSeasonDetails = java.util.Collections.synchronizedList(new ArrayList<>());
     private final AtomicInteger extrasRequests = new AtomicInteger();
+    private final AtomicInteger folderSecondPageAttempts = new AtomicInteger();
     private final AtomicInteger sourceActions = new AtomicInteger();
     private final List<String> requestedFolders = java.util.Collections.synchronizedList(new ArrayList<>());
     private final Map<String, byte[]> artwork = new HashMap<>();
@@ -123,7 +124,7 @@ public final class LibraryExperienceAndroidTest {
     private int versionCount;
     private boolean emptyVersions;
     private int longSeasonCount = 35;
-    private boolean folderSearch, manySupplements, splitSourceSeasons, snapshotTaken;
+    private boolean folderSearch, detailFolders, manySupplements, splitSourceSeasons, snapshotTaken;
     private String failedDetailSite = "", failedPlaybackSite = "", heldDetailSite = "", heldDetailId = "";
 
     @Before public void setup() throws Exception {
@@ -154,6 +155,7 @@ public final class LibraryExperienceAndroidTest {
             set(VodConfig.get(), "sites", sites); set(VodConfig.get(), "home", sites.get(0));
             ExperienceSettings.putMode(ExperienceMode.LIBRARY);
             BrowseExperienceSettings.putSearchFilterMode(0);
+            Prefers.remove("browse_library_search_filter");
             Prefers.put("source_selection_mode", "LEGACY"); Prefers.put("incognito", true);
             Prefers.put("community_skip_enabled", false); Prefers.put("preload_next", false);
             PlayerSetting.putEngine(PlayerSetting.ENGINE_EXO);
@@ -202,6 +204,8 @@ public final class LibraryExperienceAndroidTest {
                     }
                     if (url.queryParameter("ids") != null && url.encodedPath().equals(failedDetailSite)) throw new IOException("Fixture source detail failure");
                     if (url.queryParameter("wd") != null) searchRequests.add(url.encodedPath() + " " + url.queryParameter("wd"));
+                    if (detailFolders && "cloud:quark".equals(url.queryParameter("t"))
+                            && "2".equals(url.queryParameter("pg")) && folderSecondPageAttempts.getAndIncrement() == 0) throw new IOException("Fixture page retry");
                     body = sourceResponse(url).getBytes(java.nio.charset.StandardCharsets.UTF_8);
                 } else {
                     if (tmdbFails) throw new IOException("Offline TMDB failure");
@@ -442,6 +446,8 @@ public final class LibraryExperienceAndroidTest {
             device.executeShellCommand("settings put global animator_duration_scale 0");
             LibraryDetailActivity detail = open(true, false);
             await("Episode cards loaded", () -> ((List<?>) field(detail, "episodes")).size() == 4);
+            await("The first episode link is prefetched", () -> prefetchedEpisodes.contains("first"));
+            assertNull("Prefetch leaves the default playback target unselected", field(detail, "selectedEpisode"));
             assertEpisodeFocusRoundTrip(detail);
             assertHeroFocusRoundTrip(detail, false);
             assertEquals("Disabled animations do not trigger playback", 0, plays.get());
@@ -629,7 +635,7 @@ public final class LibraryExperienceAndroidTest {
         assertEquals(0, plays.get());
     }
 
-    @Test public void sourceFolderSearchOpensItsOriginalListAndReturnsToTheSameRow() {
+    @Test public void sourceFolderSearchUsesClassicArtworkAndRestoresItsPosterAfterBack() {
         folderSearch = true;
         LibrarySearchActivity search = (LibrarySearchActivity) instrumentation.startActivitySync(new Intent(instrumentation.getTargetContext(), LibrarySearchActivity.class)
                 .putExtra("keyword", "野兽之心").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); activities.add(search);
@@ -640,16 +646,25 @@ public final class LibraryExperienceAndroidTest {
         assertEquals(2, snapshot.supplements().size());
         assertTrue(snapshot.works().get(0).resources().isEmpty());
         RecyclerView results = search.findViewById(R.id.results);
-        main(() -> search.findViewById(R.id.sources).performClick());
-        await("Source shortcut focuses the folder row", () -> results.findViewHolderForAdapterPosition(2) != null
-                && search.getCurrentFocus() == results.findViewHolderForAdapterPosition(2).itemView);
-        View row = results.findViewHolderForAdapterPosition(2).itemView;
+        await("TMDB poster is initially focused", () -> results.findViewHolderForAdapterPosition(0) != null
+                && search.getCurrentFocus() == results.findViewHolderForAdapterPosition(0).itemView);
+        device.pressDPadDown();
+        View sourceBar = search.findViewById(R.id.sourceBar);
+        await("Down reaches the source bar before the posters", sourceBar::hasFocus);
+        device.pressDPadRight();
+        await("Moving right selects the site and filters the result grid",
+                () -> "fixture-a".equals(field(search, "selectedSite")) && results.getAdapter().getItemCount() == 5);
+        device.pressDPadDown();
+        await("Down reaches the native folder poster below the works", () -> results.findViewHolderForAdapterPosition(3) != null
+                && search.getCurrentFocus() == results.findViewHolderForAdapterPosition(3).itemView);
+        View row = results.findViewHolderForAdapterPosition(3).itemView;
         main(() -> {
-            assertEquals("Folder results use the available row width", results.getWidth() - results.getPaddingLeft() - results.getPaddingRight(), row.getWidth());
+            View poster = row.findViewById(R.id.poster);
+            assertNotNull("Folder uses the same poster as classic search", poster);
+            assertEquals(Math.round(poster.getWidth() / 0.75f), poster.getHeight());
             assertEquals(work().getName(), ((TextView) row.findViewById(R.id.name)).getText().toString());
-            assertTrue(((TextView) row.findViewById(R.id.remark)).getText().toString().contains("影视源一"));
-            assertNotNull("A missing poster still has a folder icon", ((ImageView) row.findViewById(R.id.image)).getDrawable());
         });
+        await("Provider artwork is bound", () -> ((ImageView) row.findViewById(R.id.image)).getDrawable() != null);
         NativeUiEvidence.capture("library-source-folder-search");
         assertEquals(0, sourceActions.get());
         main(row::performClick);
@@ -663,67 +678,47 @@ public final class LibraryExperienceAndroidTest {
         assertEquals(0, plays.get());
         device.pressBack();
         await("Back restores the chosen folder result", () -> search.hasWindowFocus() && search.getCurrentFocus() == row);
-        main(() -> {
-            results.scrollToPosition(3);
-        });
-        await("The source action row is laid out", () -> results.findViewHolderForAdapterPosition(3) != null);
-        main(() -> results.findViewHolderForAdapterPosition(3).itemView.performClick());
+        device.pressDPadDown();
+        await("Down reaches the separate account action", () -> results.findViewHolderForAdapterPosition(4) != null
+                && search.getCurrentFocus() == results.findViewHolderForAdapterPosition(4).itemView);
+        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
         await("Only an explicit click invokes the source action", () -> sourceActions.get() == 1);
         assertTrue(search.hasWindowFocus());
         assertEquals(0, plays.get());
     }
 
-    @Test public void folderOnlyResultsRemainFocusableWhenMetadataFailsAndFilterChanges() {
+    @Test public void folderOnlyResultsFocusThePosterWhenMetadataFails() {
         folderSearch = true; tmdbFails = true;
         LibrarySearchActivity search = (LibrarySearchActivity) instrumentation.startActivitySync(new Intent(instrumentation.getTargetContext(), LibrarySearchActivity.class)
                 .putExtra("keyword", "野兽之心").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); activities.add(search);
         RecyclerView results = search.findViewById(R.id.results);
-        await("Folder-only search finishes and focuses its first row", () -> searchComplete(search)
-                && results.findViewHolderForAdapterPosition(1) != null && search.getCurrentFocus() == results.findViewHolderForAdapterPosition(1).itemView);
-        main(() -> search.findViewById(R.id.filterMovies).performClick());
-        await("Movie filtering still preserves source navigation", () -> searchComplete(search)
-                && ((com.fongmi.android.tv.source.LibrarySearchIndex.Snapshot) field(search, "snapshot")).supplements().size() == 2);
-        main(() -> {
-            search.findViewById(R.id.filterMovies).requestFocus();
-            search.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_DOWN));
-            search.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_DOWN));
-        });
-        await("Down enters a full-width folder row", () -> results.findViewHolderForAdapterPosition(1) != null
-                && search.getCurrentFocus() == results.findViewHolderForAdapterPosition(1).itemView);
-        assertEquals(0, sourceActions.get()); assertEquals(0, plays.get());
+        await("Folder-only search focuses its first poster", () -> searchComplete(search)
+                && results.findViewHolderForAdapterPosition(3) != null && search.getCurrentFocus() == results.findViewHolderForAdapterPosition(3).itemView);
+        assertEquals(0, sourceActions.get());
+        assertEquals(0, plays.get());
     }
 
-    @Test public void searchRemoteMovesBetweenFiltersResultsAndSourceSupplement() {
+    @Test public void searchKeepsTheTitleOutOfRemoteFocus() {
         LibrarySearchActivity search = (LibrarySearchActivity) instrumentation.startActivitySync(new Intent(instrumentation.getTargetContext(), LibrarySearchActivity.class)
                 .putExtra("keyword", "野兽之心").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); activities.add(search);
-        await("Search completes", () -> searchComplete(search));
         RecyclerView results = search.findViewById(R.id.results);
-        await("First search poster is laid out", () -> results.findViewHolderForAdapterPosition(0) != null);
-        main(() -> {
-            View first = results.findViewHolderForAdapterPosition(0).itemView;
-            assertTrue(first.requestFocus());
-            search.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_UP));
-            search.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_UP));
-            assertSame("Up returns directly to the active filter", search.findViewById(R.id.filter), search.getCurrentFocus());
-            search.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_DOWN));
-            search.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_DOWN));
-            assertSame("Down returns directly to the result grid", first, search.getCurrentFocus());
-            View sources = search.findViewById(R.id.sources);
-            assertEquals(View.VISIBLE, sources.getVisibility());
-            assertTrue(sources.requestFocus());
-            sources.performClick();
-        });
-        await("Source shortcut focuses the original source result", () -> {
-            View source = results.findViewHolderForAdapterPosition(2) == null ? null : results.findViewHolderForAdapterPosition(2).itemView;
-            return source != null && search.getCurrentFocus() == source;
-        });
-        assertEquals("Navigating search never starts playback", 0, plays.get());
+        await("Search opens with a focused poster", () -> searchComplete(search) && results.findViewHolderForAdapterPosition(0) != null
+                && search.getCurrentFocus() == results.findViewHolderForAdapterPosition(0).itemView);
+        assertFalse(search.findViewById(R.id.title).isFocusable());
+        device.pressDPadUp();
+        assertSame(results.findViewHolderForAdapterPosition(0).itemView, search.getCurrentFocus());
+        device.pressDPadDown();
+        await("Down moves to the source selector", search.findViewById(R.id.sourceBar)::hasFocus);
+        device.pressDPadDown();
+        await("Down moves from the source selector to the posters", () -> results.findViewHolderForAdapterPosition(4) != null
+                && search.getCurrentFocus() == results.findViewHolderForAdapterPosition(4).itemView);
+        assertEquals(0, plays.get());
     }
 
     @Test public void browsingSourceGroupsKeepsTheFocusedPosterWhenCatalogArrivesAboveIt() throws Exception {
         manySupplements = holdSearch = true;
-        int previousFilter = BrowseExperienceSettings.getSearchFilterMode();
-        main(() -> BrowseExperienceSettings.putSearchFilterMode(0));
+        int previousFilter = BrowseExperienceSettings.getLibrarySearchFilterMode();
+        main(() -> BrowseExperienceSettings.putLibrarySearchFilterMode(0));
         try {
             LibrarySearchActivity search = (LibrarySearchActivity) instrumentation.startActivitySync(
                     new Intent(instrumentation.getTargetContext(), LibrarySearchActivity.class)
@@ -732,31 +727,65 @@ public final class LibraryExperienceAndroidTest {
             assertTrue("TMDB search is in flight", searchEntered.await(10, TimeUnit.SECONDS));
             RecyclerView results = search.findViewById(R.id.results);
             LibrarySearchAdapter adapter = (LibrarySearchAdapter) results.getAdapter();
-            await("Both source groups render before metadata", () -> adapter.sourceSections().size() == 2 && adapter.getItemCount() == 52);
+            await("Both source groups render before metadata", () -> adapter.sourceSections().size() == 2 && adapter.getItemCount() == 54);
             assertEquals(List.of("影视源一", "影视源二"), adapter.sourceSections().stream().map(LibrarySearchAdapter.Row::getHeading).toList());
+            await("The first source poster takes initial focus before scrolling", () -> {
+                RecyclerView.ViewHolder holder = results.findViewHolderForAdapterPosition(adapter.firstSourcePosition());
+                return holder != null && holder.itemView == search.getCurrentFocus();
+            });
 
             LibrarySearchIndex.Snapshot before = (LibrarySearchIndex.Snapshot) field(search, "snapshot");
             Vod entry = before.supplements().stream().filter(vod -> vod.getSiteKey().equals("fixture-b") && vod.getId().equals("supplement-8")).findFirst().orElseThrow();
             String key = "source:" + LibraryIdentity.sourceKey(entry);
             int position = adapter.positionOf(key);
-            main(() -> ((GridLayoutManager) results.getLayoutManager()).scrollToPositionWithOffset(position, 12));
-            await("The later source row is laid out", () -> results.findViewHolderForAdapterPosition(position) != null);
-            main(() -> assertTrue(results.findViewHolderForAdapterPosition(position).itemView.requestFocus()));
+            View sourceBar = search.findViewById(R.id.sourceBar);
+            main(() -> ((GridLayoutManager) results.getLayoutManager()).scrollToPositionWithOffset(position, sourceBar.getHeight() + 12));
+            boolean[] focused = {false};
+            await("Focus a laid out poster in the later source", () -> {
+                main(() -> {
+                    RecyclerView.ViewHolder holder = results.findViewHolderForAdapterPosition(adapter.positionOf(key));
+                    focused[0] = holder != null && holder.itemView.requestFocus();
+                });
+                return focused[0];
+            });
+            instrumentation.waitForIdleSync();
+            await("The source row settles before metadata arrives", () -> results.getScrollState() == RecyclerView.SCROLL_STATE_IDLE
+                    && !results.hasPendingAdapterUpdates());
             int top = search.getCurrentFocus().getTop();
 
             holdSearch = false;
             releaseSearch.countDown();
             await("Catalog merges without moving focus out of the current source row", () -> {
                 RecyclerView.ViewHolder holder = results.findViewHolderForAdapterPosition(adapter.positionOf(key));
-                return searchComplete(search) && holder != null && holder.itemView == search.getCurrentFocus();
+                return searchComplete(search) && !results.hasPendingAdapterUpdates() && !results.isLayoutRequested()
+                        && results.getScrollState() == RecyclerView.SCROLL_STATE_IDLE && holder != null && holder.itemView == search.getCurrentFocus();
             });
             assertEquals("The focused source remains at the same viewport offset", top, search.getCurrentFocus().getTop(), 2);
+            assertEquals("The source selector remains pinned", results.getPaddingTop(), sourceBar.getTranslationY(), 1);
+            device.pressDPadUp();
+            await("Up reaches the pinned source selector", sourceBar::hasFocus);
+            List<String> sourceQueries = searches();
+            device.pressDPadRight(); device.pressDPadRight();
+            await("The second source filters the supplements without new searches", () -> "fixture-b".equals(field(search, "selectedSite"))
+                    && searchComplete(search) && adapter.sourceSections().isEmpty());
+            assertEquals(sourceQueries, searches());
+            assertTrue("The original TMDB card is kept", adapter.keyAt(0).startsWith("work:"));
             instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN);
-            await("Down continues deeper into the same source",
-                    () -> search.getCurrentFocus() != null && results.getChildAdapterPosition(search.getCurrentFocus()) > adapter.positionOf(key));
-            NativeUiEvidence.capture("library-search-source-groups");
+            await("Down enters the selected site's first result", () -> results.findViewHolderForAdapterPosition(adapter.firstSourcePosition()) != null
+                    && results.findViewHolderForAdapterPosition(adapter.firstSourcePosition()).itemView == search.getCurrentFocus());
+            for (boolean light : new boolean[]{false, true}) {
+                main(() -> com.fongmi.android.tv.ui.rex.RexTheme.setLight(light));
+                instrumentation.waitForIdleSync();
+                SystemClock.sleep(400);
+                NativeUiEvidence.capture(light ? "library-search-source-bar-light" : "library-search-source-bar-dark");
+            }
+            device.pressDPadUp();
+            await("Up returns to the selected source", sourceBar::hasFocus);
+            device.pressDPadUp();
+            await("Returning to TMDB unpins the source selector", () -> (!sourceBar.isShown() || sourceBar.getTranslationY() > results.getPaddingTop())
+                    && results.getChildAdapterPosition(search.getCurrentFocus()) == 0);
         } finally {
-            main(() -> BrowseExperienceSettings.putSearchFilterMode(previousFilter));
+            main(() -> BrowseExperienceSettings.putLibrarySearchFilterMode(previousFilter));
         }
     }
 
@@ -945,7 +974,10 @@ public final class LibraryExperienceAndroidTest {
         assertFocused(detail, last);
         device.pressDPadLeft();
         await("Left moves within the catalogue", () -> state(detail).getVersions().getFiles().get(118).getKey().equals(focused(detail)));
-        await("The full filename follows long-row navigation", () -> state(detail).getVersions().getFiles().get(118).getOverview().equals(detailNode("versionFilename").getText()));
+        await("The full filename follows long-row navigation", () -> {
+            UiObject2 name = device.findObject(By.res("versionFilename"));
+            return name != null && state(detail).getVersions().getFiles().get(118).getOverview().equals(name.getText());
+        });
         device.pressDPadUp();
         await("Up returns to the source card", () -> state(detail).getVersions().getSourceKey().equals(focused(detail)));
         device.pressDPadDown();
@@ -996,6 +1028,65 @@ public final class LibraryExperienceAndroidTest {
         instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
         await("Reopening uses the loaded source detail", () -> state(detail).getVersions() != null && state(detail).getVersions().getFiles().size() == 1);
         assertEquals(List.of("/fixture-a/split-2"), sourceSeasonDetails);
+        assertEquals(1, plays.get());
+    }
+
+    @Test public void tmdbDetailBrowsesTwoKindsOfProviderFoldersAndPlaysTheChosenLeaf() {
+        detailFolders = true;
+        LibraryDetailActivity detail = open(true, false);
+        await("Both provider folders are matched without opening either", () -> state(detail).getSourceFolders().size() == 2);
+        assertTrue(requestedFolders.isEmpty());
+        assertEquals(detail.getString(R.string.library_browse_source_folders), state(detail).getPlayLabel());
+        String first = state(detail).getSourceFolders().get(0).getKey();
+        String second = state(detail).getSourceFolders().get(1).getKey();
+        focus(detail, "play");
+        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
+        await("Primary button focuses a directory rather than playing", () -> first.equals(focused(detail)));
+        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
+        await("First site's opaque root loads inside detail", () -> state(detail).getFolder() != null && state(detail).getFolder().getItems().size() == 1);
+        String cloud = state(detail).getFolder().getItems().get(0).getKey();
+        focus(detail, cloud);
+        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
+        await("Only the chosen child is loaded", () -> state(detail).getFolder().getItems().size() == 1
+                && state(detail).getFolder().getMore());
+        focus(detail, "folderMore");
+        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
+        await("A failed second page can be retried in place", () -> state(detail).getFolder().getFailed());
+        focus(detail, "folderRetry");
+        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
+        await("Page two appended", () -> state(detail).getFolder().getItems().size() == 2 && !state(detail).getFolder().getMore());
+        String version = state(detail).getFolder().getItems().get(1).getKey();
+        focus(detail, version);
+        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
+        await("Versions are loaded without autoplay", () -> state(detail).getVersions() != null && state(detail).getVersions().getFiles().size() == 1);
+        assertEquals(0, plays.get());
+        String episode = state(detail).getVersions().getFiles().get(0).getKey();
+        focus(detail, episode);
+        NativeUiEvidence.capture("library-directory-detail-dark");
+        main(() -> com.fongmi.android.tv.ui.rex.RexTheme.setLight(true));
+        instrumentation.waitForIdleSync();
+        SystemClock.sleep(400);
+        NativeUiEvidence.capture("library-directory-detail-light");
+        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
+        VideoActivity video = awaitPlayer();
+        await("The chosen leaf plays using its provider episode", () -> plays.get() == 1);
+        assertEquals("provider-episode-14", requestedMedia.get(0));
+        assertEquals("source:" + VodConfig.getCid() + ":9:fixture-a:version:14", video.getIntent().getStringExtra("mediaRef"));
+        assertFalse(video.getIntent().hasExtra("mediaSeason"));
+        device.pressBack();
+        await("Playback returns to the same detail", () -> video.isDestroyed() && detail.hasWindowFocus());
+        awaitRestoredPlaybackFocus(detail, episode);
+        device.pressBack();
+        await("First back restores the version's row", () -> version.equals(focused(detail)));
+        device.pressBack();
+        await("Second back restores the original child folder", () -> cloud.equals(focused(detail)));
+        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
+        await("Reopening the child preserves both pages", () -> state(detail).getFolder().getItems().size() == 2);
+        assertEquals(List.of("root:provider", "cloud:quark", "cloud:quark"), requestedFolders);
+        focus(detail, second);
+        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
+        await("The second provider uses its own category ID", () -> requestedFolders.contains("directory-external")
+                && state(detail).getFolder().getItems().stream().anyMatch(item -> item.getTitle().equals("原始版本")));
         assertEquals(1, plays.get());
     }
 
@@ -1433,27 +1524,23 @@ public final class LibraryExperienceAndroidTest {
         assertFalse(video.isFullscreenForPlayback());
     }
 
-    @Test public void searchFilterRestartsAnInFlightRequestAndIgnoresItsLateResponse() throws Exception {
-        holdSearch = true;
+    @Test public void mediaLibraryDefaultsToRelatedWithASeparateClassicPreference() {
+        main(() -> BrowseExperienceSettings.putSearchFilterMode(2));
+        assertEquals(1, BrowseExperienceSettings.getLibrarySearchFilterMode());
         LibrarySearchActivity search = (LibrarySearchActivity) instrumentation.startActivitySync(new Intent(instrumentation.getTargetContext(), LibrarySearchActivity.class)
                 .putExtra("keyword", "野兽之心").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); activities.add(search);
-        assertTrue("Initial search started", searchEntered.await(10, TimeUnit.SECONDS));
-        main(() -> {
-            View seriesFilter = search.findViewById(R.id.filterSeries);
-            assertTrue("Visible filters are immediately reachable", seriesFilter.requestFocus());
-            seriesFilter.performClick();
-        });
-        await("Replacement series request and matching finish", () -> searchComplete(search) && (int) field(search, "page") == 1);
-        holdSearch = false; releaseSearch.countDown();
-        await("Old search response settles", () -> fixture.dispatcher().runningCallsCount() == 0);
-        com.fongmi.android.tv.source.LibrarySearchIndex.Snapshot snapshot = (com.fongmi.android.tv.source.LibrarySearchIndex.Snapshot) field(search, "snapshot");
-        assertEquals(1, snapshot.works().size()); assertEquals("tv", snapshot.works().get(0).item().getTypeName());
-        assertEquals("tv", field(search, "type"));
-        main(() -> {
-            assertSame("Async results do not steal the selected filter's focus", search.findViewById(R.id.filterSeries), search.getCurrentFocus());
-            assertTrue(search.findViewById(R.id.filterSeries).isSelected());
-            assertFalse(search.findViewById(R.id.filter).isSelected());
-        });
+        await("Related search settled", () -> searchComplete(search));
+        LibrarySearchIndex.Snapshot snapshot = (LibrarySearchIndex.Snapshot) field(search, "snapshot");
+        assertEquals(List.of("exclusive"), snapshot.supplements().stream().map(Vod::getId).toList());
+        assertEquals(2, BrowseExperienceSettings.getSearchFilterMode());
+        main(() -> BrowseExperienceSettings.putLibrarySearchFilterMode(2));
+
+        main(search::finish);
+        await("The first search is closed before starting the next query", search::isDestroyed);
+        LibrarySearchActivity strict = (LibrarySearchActivity) instrumentation.startActivitySync(new Intent(instrumentation.getTargetContext(), LibrarySearchActivity.class)
+                .putExtra("keyword", "野兽之心").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); activities.add(strict);
+        await("Saved strict search settled", () -> searchComplete(strict));
+        assertTrue(((LibrarySearchIndex.Snapshot) field(strict, "snapshot")).supplements().isEmpty());
     }
 
     @Test public void refinedMetadataKeepsTheSourceSearchThatAlreadyAsksEverySource() {
@@ -1925,6 +2012,7 @@ public final class LibraryExperienceAndroidTest {
     }
     private String sourceResponse(okhttp3.HttpUrl url) {
         if (noSources) return "{\"list\":[]}";
+        if (detailFolders) return folderDetailResponse(url);
         if (folderSearch) {
             if (url.encodedPath().equals("/fixture-action")) { sourceActions.incrementAndGet(); return "{\"msg\":\"账号设置已打开\"}"; }
             if (url.queryParameter("t") != null) {
@@ -1933,7 +2021,7 @@ public final class LibraryExperienceAndroidTest {
             }
             if (url.encodedPath().equals("/fixture-b")) return "{\"list\":[]}";
             return App.gson().toJson(Map.of("list", List.of(
-                    Map.of("vod_id", "gy:original-folder-id", "vod_name", work().getName(), "vod_year", "2026", "type_name", "电视剧", "vod_tag", "folder"),
+                    Map.of("vod_id", "gy:original-folder-id", "vod_name", work().getName(), "vod_year", "2026", "type_name", "电视剧", "vod_tag", "folder", "vod_pic", work().getPic()),
                     Map.of("vod_name", "账号设置", "action", "https://library-fixture.invalid/fixture-action"))));
         }
         Vod item = new Vod(); item.setId("fixture-work"); item.setName(work().getName()); item.setYear("2026"); item.setTypeName(series ? "电视剧" : "电影"); item.setPic(work().getPic()); item.setRemarks(mixedQualities && url.encodedPath().equals("/fixture-b") ? "4K" : "1080P");
@@ -1989,6 +2077,29 @@ public final class LibraryExperienceAndroidTest {
         }
         return App.gson().toJson(Result.list(items));
     }
+    private String folderDetailResponse(okhttp3.HttpUrl url) {
+        if (url.queryParameter("ids") != null) {
+            Vod item = new Vod();
+            item.setId(url.queryParameter("ids")); item.setName("原始版本");
+            item.setPlayFrom("线路一"); item.setPlayUrl("第14集$provider-episode-14");
+            return App.gson().toJson(Result.vod(item));
+        }
+        String tid = url.queryParameter("t");
+        if (tid == null) {
+            boolean first = url.encodedPath().equals("/fixture-a");
+            Map<String, Object> folder = Map.of("vod_name", work().getName(), "vod_year", "2026", "type_name", "电视剧",
+                    "vod_id", first ? "root:provider" : "directory-external", "vod_tag", "folder", "vod_pic", work().getPic());
+            return App.gson().toJson(Map.of("list", List.of(folder, Map.of("vod_id", "wrong", "vod_name", "无关剧集", "vod_tag", "folder"))));
+        }
+        requestedFolders.add(tid);
+        if (tid.equals("root:provider")) {
+            return App.gson().toJson(Map.of("list", List.of(Map.of("vod_id", "cloud:quark", "vod_name", "网盘", "vod_tag", "folder")), "pagecount", 1));
+        }
+        boolean secondPage = "2".equals(url.queryParameter("pg"));
+        return App.gson().toJson(Map.of("list", List.of(Map.of("vod_id", secondPage ? "version:14" : "version:13",
+                "vod_name", tid.equals("directory-external") ? "原始版本" : "片源文件")), "pagecount", tid.equals("cloud:quark") ? 2 : 1));
+    }
+
     private Vod splitSeason(int season) {
         Vod split = new Vod();
         split.setId("split-" + season); split.setName(work().getName() + " 第" + season + "季");

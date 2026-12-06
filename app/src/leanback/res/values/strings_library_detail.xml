@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="library_source_seasons">Seasons by source</string>
+    <string name="library_source_folders">Source folders</string>
+    <string name="library_browse_source_folders">Browse sources</string>
+    <string name="library_folder_back">Go back</string>
+    <string name="library_folder_loading">Loading folder…</string>
+    <string name="library_folder_empty">This folder is empty</string>
     <string name="library_sources_action">Sources</string>
     <string name="library_all_episodes">All episodes</string>
     <string name="library_episodes_loading">Loading episodes…</string>

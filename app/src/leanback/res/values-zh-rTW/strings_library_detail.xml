@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="library_source_seasons">片源分季</string>
+    <string name="library_source_folders">片源目錄</string>
+    <string name="library_browse_source_folders">瀏覽片源</string>
+    <string name="library_folder_back">返回上一層</string>
+    <string name="library_folder_loading">正在載入目錄…</string>
+    <string name="library_folder_empty">目錄為空</string>
     <string name="library_sources_action">換源</string>
     <string name="library_all_episodes">全部劇集</string>
     <string name="library_episodes_loading">正在載入劇集…</string>
