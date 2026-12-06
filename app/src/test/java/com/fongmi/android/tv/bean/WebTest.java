@@ -32,11 +32,16 @@ public class WebTest {
     @Test
     public void snapshotAndIsCompleteRequireCookieChangeOnSameOrigin() {
         Web web = GSON.fromJson("{\"url\":\"https://example.com/login\",\"cookie\":[{\"keys\":[\"sid\",\"uid\"]}]}", Web.class);
+        assertTrue(web.isValid());
         web.snapshot(url -> "sid=old; uid=1");
 
         assertFalse(web.isComplete("https://example.com/login", url -> "sid=old; uid=1"));
         assertFalse(web.isComplete("https://other.example.com/login", url -> "sid=new; uid=1"));
         assertTrue(web.isComplete("https://example.com/done", url -> "sid=new; uid=1"));
+
+        Web unvalidated = GSON.fromJson("{\"url\":\"https://example.com/login\",\"cookie\":[{\"keys\":[\"sid\"]}]}", Web.class);
+        unvalidated.snapshot(url -> "sid=old");
+        assertTrue(unvalidated.isComplete("https://example.com/done", url -> "sid=new"));
     }
 
     @Test

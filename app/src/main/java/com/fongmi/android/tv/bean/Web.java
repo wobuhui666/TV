@@ -62,7 +62,10 @@ public class Web {
     }
 
     private void snapshot(Cookie group, Function<String, String> reader) {
-        Map<String, String> current = values(reader.apply(group.url));
+        if (group == null || group.keys == null) return;
+        String target = group.url != null ? group.url : url;
+        if (target == null) return;
+        Map<String, String> current = values(reader.apply(target));
         group.initial = new HashMap<>();
         for (String key : group.keys) group.initial.put(key, current.getOrDefault(key, ""));
     }
@@ -72,8 +75,10 @@ public class Web {
     }
 
     private boolean isComplete(Cookie group, String page, Function<String, String> reader) {
-        if (group.initial == null || !sameOrigin(group.url, page)) return false;
-        Map<String, String> current = values(reader.apply(group.url));
+        if (group == null || group.initial == null || group.keys == null) return false;
+        String target = group.url != null ? group.url : url;
+        if (!sameOrigin(target, page)) return false;
+        Map<String, String> current = values(reader.apply(target));
         boolean ready = true;
         boolean changed = false;
         for (String key : group.keys) {
@@ -94,7 +99,7 @@ public class Web {
     }
 
     private static boolean sameOrigin(String url, String page) {
-        HttpUrl origin = HttpUrl.parse(url);
+        HttpUrl origin = url == null ? null : HttpUrl.parse(url);
         HttpUrl current = page == null ? null : HttpUrl.parse(page);
         return origin != null && current != null && origin.scheme().equals(current.scheme()) && origin.host().equals(current.host()) && origin.port() == current.port();
     }
