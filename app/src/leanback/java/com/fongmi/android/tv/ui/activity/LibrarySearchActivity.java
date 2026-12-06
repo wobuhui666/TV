@@ -157,9 +157,8 @@ public final class LibrarySearchActivity extends BaseActivity {
         binding.relevance.setOnClickListener(view -> {
             cancelRequestedFocus();
             int mode = BrowseExperienceSettings.getSearchFilterMode();
-            JetStreamDialogDecor.setSingleChoiceItems(
-                    new MaterialAlertDialogBuilder(this).setTitle(R.string.search_relevance_title),
-                    getResources().getStringArray(R.array.search_relevance_modes), mode, (dialog, selected) -> {
+            new MaterialAlertDialogBuilder(this).setTitle(R.string.search_relevance_title)
+                    .setSingleChoiceItems(R.array.search_relevance_modes, mode, (dialog, selected) -> {
                         dialog.dismiss();
                         if (selected == mode) return;
                         BrowseExperienceSettings.putSearchFilterMode(selected);
