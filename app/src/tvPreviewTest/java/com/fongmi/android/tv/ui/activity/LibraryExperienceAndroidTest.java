@@ -738,22 +738,27 @@ public final class LibraryExperienceAndroidTest {
             int position = adapter.positionOf(key);
             View sourceBar = search.findViewById(R.id.sourceBar);
             main(() -> ((GridLayoutManager) results.getLayoutManager()).scrollToPositionWithOffset(position, sourceBar.getHeight() + 12));
-            int[] top = {Integer.MIN_VALUE};
+            boolean[] focused = {false};
             await("Focus a laid out poster in the later source", () -> {
                 main(() -> {
                     RecyclerView.ViewHolder holder = results.findViewHolderForAdapterPosition(adapter.positionOf(key));
-                    if (holder != null && holder.itemView.requestFocus()) top[0] = holder.itemView.getTop();
+                    focused[0] = holder != null && holder.itemView.requestFocus();
                 });
-                return top[0] != Integer.MIN_VALUE;
+                return focused[0];
             });
+            instrumentation.waitForIdleSync();
+            await("The source row settles before metadata arrives", () -> results.getScrollState() == RecyclerView.SCROLL_STATE_IDLE
+                    && !results.hasPendingAdapterUpdates());
+            int top = search.getCurrentFocus().getTop();
 
             holdSearch = false;
             releaseSearch.countDown();
             await("Catalog merges without moving focus out of the current source row", () -> {
                 RecyclerView.ViewHolder holder = results.findViewHolderForAdapterPosition(adapter.positionOf(key));
-                return searchComplete(search) && holder != null && holder.itemView == search.getCurrentFocus();
+                return searchComplete(search) && !results.hasPendingAdapterUpdates() && !results.isLayoutRequested()
+                        && results.getScrollState() == RecyclerView.SCROLL_STATE_IDLE && holder != null && holder.itemView == search.getCurrentFocus();
             });
-            assertEquals("The focused source remains at the same viewport offset", top[0], search.getCurrentFocus().getTop(), 2);
+            assertEquals("The focused source remains at the same viewport offset", top, search.getCurrentFocus().getTop(), 2);
             assertEquals("The source selector remains pinned", results.getPaddingTop(), sourceBar.getTranslationY(), 1);
             device.pressDPadUp();
             await("Up reaches the pinned source selector", sourceBar::hasFocus);

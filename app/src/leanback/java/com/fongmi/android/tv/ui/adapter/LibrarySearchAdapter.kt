@@ -39,6 +39,8 @@ class LibrarySearchAdapter(private val width: Int, private val sourceBarHeight: 
 
     data class SourceGroup(val key: String, val label: String, val rows: List<Row>)
 
+    private data class ScrollAnchor(val key: String, val offset: Int)
+
     class Results(val works: List<Row>, val groups: List<SourceGroup>) {
         private val prefix = if (groups.isEmpty()) works else works + listOf(Row(SUPPLEMENTS, null), Row(SOURCE_BAR, null))
         private val all = prefix + groups.flatMap { listOf(Row(siteKey(it.key), null, heading = it.label)) + it.rows }
@@ -91,23 +93,32 @@ class LibrarySearchAdapter(private val width: Int, private val sourceBarHeight: 
     }
 
     fun submitRows(rows: List<Row>, recycler: RecyclerView, preserveScroll: Boolean, complete: Runnable) {
+        val grid = recycler.layoutManager as? GridLayoutManager
+        val previous = currentList
+        val initial = if (preserveScroll && grid != null) sourceScrollAnchor(recycler, grid) else null
         submitList(rows) {
-            if (preserveScroll) preserveSourceScroll(recycler)
+            if (preserveScroll && grid != null) {
+                val anchor = sourceScrollAnchor(recycler, grid)
+                    ?: initial.takeIf { recycler.focusedChild == null }
+                val position = anchor?.let { positionOf(it.key) } ?: RecyclerView.NO_POSITION
+                if (anchor != null && position >= 0) {
+                    val oldPosition = previous.indexOfFirst { it.key == anchor.key }
+                    val leadingRowsChanged = oldPosition != position || (0 until position).any { previous[it].key != rows[it].key }
+                    if (leadingRowsChanged) grid.scrollToPositionWithOffset(position, anchor.offset)
+                }
+            }
             complete.run()
         }
     }
 
-    private fun preserveSourceScroll(recycler: RecyclerView) {
-        val grid = recycler.layoutManager as? GridLayoutManager ?: return
-        val anchor = recycler.focusedChild ?: grid.findViewByPosition(grid.findFirstVisibleItemPosition()) ?: return
+    private fun sourceScrollAnchor(recycler: RecyclerView, grid: GridLayoutManager): ScrollAnchor? {
+        val anchor = recycler.focusedChild ?: grid.findViewByPosition(grid.findFirstVisibleItemPosition()) ?: return null
         val holder = recycler.getChildViewHolder(anchor)
-        val row = rowOf(holder) ?: return
-        if (!row.source && !row.header) return
-        val position = positionOf(row.key)
-        if (position < 0 || position == holder.layoutPosition) return
+        val row = rowOf(holder) ?: return null
+        if (!row.source && !row.header) return null
         val bounds = Rect()
         grid.getDecoratedBoundsWithMargins(anchor, bounds)
-        grid.scrollToPositionWithOffset(position, bounds.top - recycler.paddingTop)
+        return ScrollAnchor(row.key, bounds.top - recycler.paddingTop)
     }
 
     private fun rowOf(holder: RecyclerView.ViewHolder): Row? = when (holder) {
