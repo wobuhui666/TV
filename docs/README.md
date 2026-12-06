@@ -31,7 +31,7 @@
 
 | 主题 | 从这里开始 |
 | --- | --- |
-| Node.js 猫源接入审查 | [初始化重试、更新回退、网页登录隔离与 URL 改写复现](testing/reports/2026-12-06-nodejs-code-review/README.md) |
+| Node.js 猫源接入审查与修复 | [失败重试、更新回退、网页登录隔离及 X20 实机验证](testing/reports/2026-12-06-nodejs-code-review/README.md) |
 | DBBOXH3S 的 4K 播放 | [Exo、MPV 实播及 Rockchip 解码能力](testing/reports/2026-12-05-dbboxh3s-4k-playback/README.md) |
 | 媒体库线路标签 | [选中与焦点截图、遥控器验证](testing/reports/2026-12-03-library-version-line-tabs/README.md) |
 | 媒体库播放按钮居中 | [前后截图与 Android 验证](testing/reports/2026-12-03-library-play-button-centering/README.md) |

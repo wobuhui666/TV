@@ -1,0 +1,81 @@
+{
+  "testedCommit": "6560ae629ec70f4ac56412cd7bdf0080081e5b65",
+  "baselineCommit": "90e707695d8de4405a5c55509171d5685c194531",
+  "ci": "https://github.com/wobuhui666/TV/actions/runs/47656501689",
+  "deviceBuild": "https://github.com/wobuhui666/TV/actions/runs/47656695574",
+  "jvm": {
+    "app": {
+      "tests": 1493,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "catvod": {
+      "tests": 253,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "quickjs": {
+      "tests": 28,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "wasm": {
+      "tests": 19,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "nodejs": {
+      "tests": 29,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  },
+  "totalJvmTests": 1822,
+  "lint": {
+    "baselineCounts": {
+      "Error": 109,
+      "Warning": 411,
+      "Hint": 6
+    },
+    "currentCounts": {
+      "Error": 109,
+      "Warning": 411,
+      "Hint": 6
+    },
+    "newErrors": 0,
+    "newWarningFingerprints": 4
+  },
+  "android": {
+    "device": "X20",
+    "api": 29,
+    "abi": "arm64-v8a",
+    "testClass": "com.fongmi.android.tv.api.node.NodeRuntimeAndroidTest",
+    "tests": 1,
+    "failures": 0,
+    "seconds": 17.802,
+    "package": "com.fongmi.android.tv.sourceprobe.wexdialog",
+    "cleanup": "test packages and transfer files removed; display/power settings restored"
+  },
+  "artifacts": [
+    {
+      "file": "sourceprobe.wexdialog-app-debug.apk",
+      "applicationId": "com.fongmi.android.tv.sourceprobe.wexdialog",
+      "sha256": "5445c8bc698b63553b22c63a621f904e822a749a53a741d1526c59dfd9f40635"
+    },
+    {
+      "file": "sourceprobe.wexdialog-test-debug.apk",
+      "applicationId": "com.fongmi.android.tv.sourceprobe.wexdialog.test",
+      "sha256": "3395aab4f3f50da4644474a40e45eaf5aca4dcf31c7317258141871731e861ff"
+    }
+  ],
+  "coverageLimits": [
+    "Synthetic source and login page; no real account authorization or real media decoding",
+    "One Android 10 arm64 device; mobile UI and ARMv7 not executed",
+    "Power-loss recovery not exercised"
+  ]
+}

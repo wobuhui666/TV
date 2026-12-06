@@ -8,13 +8,25 @@
 - 待接受的新包失败后恢复已接受版本，记录被拒绝的程序／配置哈希组合，避免反复执行同一坏包；新版本仍可更新。启动或配置读取失败时自动重启旧版，应用层拒绝配置时先恢复磁盘旧版，下一次加载使用旧版。
 - Node 请求和异步回调传递请求编号；网页登录恢复原任务的交互权限、页面所有者和取消状态，主线程打开前再次检查。后台、已结束、已取消和页面已退出的回调返回失败。
 - Web URL 和 Cookie URL 仅归一化 `127.0.0.1`／`localhost`，保留外部主机和 HTTPS 地址。
-- X20 实机发现 IPv6 本机别名 `ip6-localhost` 被 DoH 拒绝。已补充本机别名和 IP 字面量旁路，6 项 DNS 生命周期／地址解析专项通过；设备检查继续验证此修复。
+- X20 实机发现 IPv6 本机别名 `ip6-localhost` 被 DoH 拒绝。已补充本机别名和 IP 字面量旁路，6 项 DNS 生命周期／地址解析专项及实机加载通过。
 
-本地已通过：Node.js 原有与新增 29 项 JVM 检查、4 项下载回归、1 项实际 Node 进程异步并发检查。Node.js 最初 27 项通过 Gradle 运行；补充桥接 HTTP 和并发所有者测试后，29 项用同一实际类路径经 `javac`／JUnit4 全部通过。应用 Kotlin 编译已通过；完整应用测试、APK、lint 和设备检查结果待补。
+最终验证提交：`6560ae629ec70f4ac56412cd7bdf0080081e5b65`。完整结果与 APK 校验值见 [verification.json](verification.json)。
+
+| 检查 | 结果 | 证据与范围 |
+| --- | --- | --- |
+| 本地专项 | Node.js 29、下载 4、应用 9、DNS 6 项及 JS 并发 1 项通过 | JDK 21、Gradle 9.1.0；应用改用 in-process 编译与 1536 MiB heap 后通过 |
+| 完整 JVM 回归 | 1,822 项通过，失败／错误／跳过均为 0 | app 1,493、catvod 253、QuickJS 28、WASM 19、Node.js 29；[完整 CI](https://github.com/wobuhui666/TV/actions/runs/47656501689) |
+| TV／手机构建 | 两个 ARM64 Debug 变体与 TV 测试 APK 构建通过 | 同一完整 CI；Node JNI 与固定 Media3 校验通过 |
+| TV lint 比较 | 新增 Error 0；基准与当前均为 Error 109、Warning 411、Hint 6 | 基准 `90e707695d8de4405a5c55509171d5685c194531`；比较器另记录 4 条 Warning 指纹，含缓存 JAR 路径和现有 Manifest 条目，不表示全仓库 lint 清零 |
+| X20 集成 | `OK (1 test)`，17.802 秒 | Android 10／API 29、ARM64；[隔离包构建](https://github.com/wobuhui666/TV/actions/runs/47656695574)，设备 APK SHA-256 与 CI 完全一致 |
+
+实机检查使用真实 Node 子进程和 HTTP 桥接，覆盖配置加载、首页／详情／播放 URL、后台及迟到网页登录拒绝、主动网页登录、新包启动失败自动恢复旧版、重复加载已拒绝更新及切到非 Node 配置后进程退出。使用合成来源和登录页；真实账号授权、实际媒体解码／长播、手机实机界面、ARMv7 和断电恢复未覆盖。
+
+首次设备运行被厂商锁屏清理强制停止；唤醒后发现 IPv6 本机别名解析问题，修复后整项通过。验证结束已卸载两个隔离测试包、移除设备上的临时传输文件，并恢复原显示／电源设置。原始日志保存在本机临时目录，未提交。
 
 回归源码位于 `NodeLoaderTest`、`NodeClientTest`、`NodeBridgeTest`、`NodeBundleRollbackTest` 和 `nodejs/src/test/js/bootstrap.test.cjs`。`NodeRuntimeAndroidTest` 增加后台／迟到回调拒绝、主动登录和坏包自动回退／再次加载检查。CI 已加入 bootstrap 并发检查。
 
-## 发现
+## 修复前的发现
 
 | 优先级 | 问题 | 触发条件与影响 | 代码位置 |
 | --- | --- | --- | --- |
@@ -23,9 +35,7 @@
 | P2 | 拒绝新包后没有恢复已接受的旧包 | 新包通过哈希校验但启动或配置解析失败后，清理只停止运行时；磁盘上的 `active/.pending` 保留。后续加载优先读取这份有效哈希的新包，继续使用被拒绝的内容，`previous` 无法提供运行失败回退。 | `NodeClient.java:188–190,383–386`、`NodeBundle.java:392–402` |
 | P2 | 外部网页登录 URL 被错误改写 | `normalizeInternalUrl` 只比较 HTTP 协议和端口，不核对目标主机。外部 URL 若碰巧使用运行时端口，会被改成 `127.0.0.1`，导致登录页或 Cookie 目标错误。 | `NodeClient.java:556–561` |
 
-对应修复方向：跨进程回调携带请求身份并核对页面／取消状态；初始化失败时不缓存空源；在拒绝待接受更新时恢复上一个已接受版本；URL 归一化明确校验允许改写的主机。
-
-## 复现与结果
+## 修复前的复现与结果
 
 环境：Ubuntu、JDK 21、Gradle 9.1.0、Android SDK 37.0、仓库固定 Media3 composite。机器约 2 GiB 内存、2 GiB swap。测试依赖仓库实际编译出的 Node.js 和 CatVod 类及 Android mockable JAR。
 
@@ -53,7 +63,7 @@ MEDIA3_SOURCE_DIR=/data/TV/.media3 \
 
 加载器复现用 `javac` 编译仓库原始 `NodeLoader.java`，用实际 CatVod 类运行 JUnit4；仅用 `App.get()` 返回 null、未使用的默认 `NodeRuntime` 入口替身解除完整应用编译依赖，源工厂和初始化由测试用例控制。该检查验证缓存逻辑，不验证 Android Application 初始化。
 
-## 覆盖限制
+## 首次审查的覆盖限制
 
 - 登录问题动态复现到桥接层转发，界面影响来自静态调用链；未在 Android 设备重现后台弹页或页面切换。
 - 更新问题使用本地临时包和显式失败通知，不加载原生 Node、不覆盖进程崩溃和断电时的文件恢复。
