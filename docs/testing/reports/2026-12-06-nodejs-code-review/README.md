@@ -19,10 +19,17 @@
 | TV／手机构建 | 两个 ARM64 Debug 变体与 TV 测试 APK 构建通过 | 同一完整 CI；Node JNI 与固定 Media3 校验通过 |
 | TV lint 比较 | 新增 Error 0；基准与当前均为 Error 109、Warning 411、Hint 6 | 基准 `90e707695d8de4405a5c55509171d5685c194531`；比较器另记录 4 条 Warning 指纹，含缓存 JAR 路径和现有 Manifest 条目，不表示全仓库 lint 清零 |
 | X20 集成 | `OK (1 test)`，17.802 秒 | Android 10／API 29、ARM64；[隔离包构建](https://github.com/wobuhui666/TV/actions/runs/47656695574)，设备 APK SHA-256 与 CI 完全一致 |
+| X20 当前应用与原猫源 | 更新后配置、首页、分类及海报加载通过 | `com.fongmi.android.tv.sourceprobe`；原数据 5 个文件恢复前后 SHA-256 一致；设备安装 APK 与完整 CI 产物一致 |
 
 实机检查使用真实 Node 子进程和 HTTP 桥接，覆盖配置加载、首页／详情／播放 URL、后台及迟到网页登录拒绝、主动网页登录、新包启动失败自动恢复旧版、重复加载已拒绝更新及切到非 Node 配置后进程退出。使用合成来源和登录页；真实账号授权、实际媒体解码／长播、手机实机界面、ARMv7 和断电恢复未覆盖。
 
 首次设备运行被厂商锁屏清理强制停止；唤醒后发现 IPv6 本机别名解析问题，修复后整项通过。验证结束已卸载两个隔离测试包、移除设备上的临时传输文件，并恢复原显示／电源设置。原始日志保存在本机临时目录，未提交。
+
+用户随后报告当前应用仍报错，检查确认其打开的 `com.fongmi.android.tv.sourceprobe` 仍是旧 APK，隔离验证没有更新该包。实际堆栈为 `SecurityException: getFileStore`，旧 APK 缺少已有的下载可用空间兼容修复。因新旧调试签名不同，先停止应用并备份数据库、文件和偏好设置，再替换同一包并在首次启动前恢复；5 个原数据文件的 SHA-256 全部一致，私有备份和旧 APK 保留在本机用于回退。
+
+更新使用完整 CI 提交 `6560ae629e` 的官方 APK，安装后的 SHA-256 为 `a3bd5f837a707dd32fb5b4148a0a6ee09ee198d6f76677d7e7e181a2960e2b54`。保持原猫源配置，真实 Node 子进程成功启动，`/config`、源初始化和首页均返回 200；首页解析出 7 个分类、20 条内容。通过应用片库界面验证分类请求返回 200，分类响应含 20 条内容，图片代理返回 200，列表与海报正常显示。更新后未再观察到 `getFileStore` 异常，应用保留安装并停留在片库页面；本次未改显示／电源设置，传输临时文件已清理。
+
+源未提供的可选 `homeVod`／`homeVideo` 路由返回 404，应用仍正常使用首页和分类内容。未配置直播源的后台初始化记录了空 URL 异常，未显示点播配置错误；直播、真实账号授权和实际视频播放不在这次当前应用检查范围内。原始配置、URL、日志和截图均留在本机私有临时目录，未提交。
 
 回归源码位于 `NodeLoaderTest`、`NodeClientTest`、`NodeBridgeTest`、`NodeBundleRollbackTest` 和 `nodejs/src/test/js/bootstrap.test.cjs`。`NodeRuntimeAndroidTest` 增加后台／迟到回调拒绝、主动登录和坏包自动回退／再次加载检查。CI 已加入 bootstrap 并发检查。
 

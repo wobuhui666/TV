@@ -71,11 +71,53 @@
       "file": "sourceprobe.wexdialog-test-debug.apk",
       "applicationId": "com.fongmi.android.tv.sourceprobe.wexdialog.test",
       "sha256": "3395aab4f3f50da4644474a40e45eaf5aca4dcf31c7317258141871731e861ff"
+    },
+    {
+      "file": "sourceprobe-app-debug.apk",
+      "applicationId": "com.fongmi.android.tv.sourceprobe",
+      "sha256": "a3bd5f837a707dd32fb5b4148a0a6ee09ee198d6f76677d7e7e181a2960e2b54"
     }
   ],
   "coverageLimits": [
-    "Synthetic source and login page; no real account authorization or real media decoding",
+    "Synthetic integration source/login page plus manual existing-source config/home/category/image checks; no real account authorization or real media decoding",
     "One Android 10 arm64 device; mobile UI and ARMv7 not executed",
     "Power-loss recovery not exercised"
-  ]
+  ],
+  "activeApplication": {
+    "device": "X20",
+    "api": 29,
+    "abi": "arm64-v8a",
+    "package": "com.fongmi.android.tv.sourceprobe",
+    "applicationCommit": "6560ae629ec70f4ac56412cd7bdf0080081e5b65",
+    "previousApkSha256": "4020b82116fd567d9dd0dc611415ed29bfe09bde0ad8217a3381f9a668a6c262",
+    "installedApkSha256": "a3bd5f837a707dd32fb5b4148a0a6ee09ee198d6f76677d7e7e181a2960e2b54",
+    "artifactCi": "https://github.com/wobuhui666/TV/actions/runs/47656501689",
+    "previousError": "java.lang.SecurityException: getFileStore",
+    "replacement": "Different debug certificates; stopped, backed up, reinstalled same package and restored before first launch",
+    "restoredFilesWithIdenticalSha256": 5,
+    "source": "Existing user CatVod source; URL and credentials omitted",
+    "checks": {
+      "configHttpStatus": 200,
+      "initHttpStatus": 200,
+      "homeHttpStatus": 200,
+      "homeCategories": 7,
+      "homeItems": 20,
+      "categoryHttpStatus": 200,
+      "categoryItems": 20,
+      "imageProxyHttpStatus": 200,
+      "libraryAndPostersVisible": true,
+      "originalExceptionObservedAfterUpdate": false
+    },
+    "optionalEndpoints": {
+      "homeVod": 404,
+      "homeVideo": 404
+    },
+    "otherObservation": "Empty unconfigured LiveConfig URL logged a background exception; live playback not evaluated",
+    "finalActivity": "com.fongmi.android.tv.ui.activity.VodActivity",
+    "cleanup": "Updated actual application retained and open; transfer files removed; private backup and old APK retained locally; no display/power changes",
+    "coverageLimits": [
+      "Manual verification of existing source loading and browsing; no real account authorization or actual media playback",
+      "No live-source validation"
+    ]
+  }
 }
