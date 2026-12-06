@@ -259,7 +259,9 @@ public final class LibrarySearchActivity extends BaseActivity {
             int anchor = adapter.sourceBarPosition();
             int offset = Math.max(0, (int) binding.sourceBar.getTranslationY() - binding.results.getPaddingTop());
             sourceBar.show(rows.getGroups(), site, anchor);
-            if (alignSource && anchor >= 0) grid.scrollToPositionWithOffset(anchor, offset);
+            if (alignSource && anchor >= 0) {
+                grid.scrollToPositionWithOffset(anchor, Math.min(offset, binding.results.getHeight() / 3));
+            }
             alignSource = false;
             if (enterSource) enterSourcePoster();
             renderPending = matching || matchScheduled || !pendingWorks.isEmpty() || !pendingSources.isEmpty();
@@ -294,9 +296,11 @@ public final class LibrarySearchActivity extends BaseActivity {
     }
 
     private boolean requestPosterFocus(int position) {
-        View child = grid.findViewByPosition(position);
+        RecyclerView.ViewHolder holder = binding.results.findViewHolderForAdapterPosition(position);
+        if (holder == null || holder.getItemId() != adapter.getItemId(position)) return false;
+        View child = holder.itemView;
         int visibleTop = adapter.isSource(position) ? sourceBar.visibleTop() : binding.results.getPaddingTop();
-        if (child == null || grid.getDecoratedTop(child) < visibleTop || grid.getDecoratedTop(child) >= binding.results.getHeight()
+        if (grid.getDecoratedTop(child) < visibleTop || grid.getDecoratedTop(child) >= binding.results.getHeight()
                 || !child.requestFocus()) return false;
         pendingPoster = null;
         return true;
@@ -334,8 +338,11 @@ public final class LibrarySearchActivity extends BaseActivity {
                     cancelRequestedFocus();
                     if (moveBetweenSourceBarAndResults(event.getKeyCode() == KeyEvent.KEYCODE_DPAD_DOWN)) return true;
                 }
-                case KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER ->
-                        cancelRequestedFocus();
+                case KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                    cancelRequestedFocus();
+                    if (moveAcrossPosterRow(event.getKeyCode() == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : -1)) return true;
+                }
+                case KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> cancelRequestedFocus();
                 default -> { }
             }
         }
@@ -344,9 +351,8 @@ public final class LibrarySearchActivity extends BaseActivity {
 
     private boolean moveBetweenSourceBarAndResults(boolean down) {
         int anchor = adapter.sourceBarPosition();
-        if (anchor < 0) return false;
         String tab = sourceBar.focusedSite();
-        if (tab != null) {
+        if (anchor >= 0 && tab != null) {
             sourceBar.cancelPendingSelection();
             if (down) {
                 if (!tab.equals(selectedSite)) {
@@ -361,16 +367,16 @@ public final class LibrarySearchActivity extends BaseActivity {
             }
             return true;
         }
-        View child = binding.results.findContainingItemView(getCurrentFocus());
-        int position = child == null ? RecyclerView.NO_POSITION : binding.results.getChildAdapterPosition(child);
+        int position = focusedPosterPosition();
         if (position < 0) return false;
         int next = adjacentCard(position, down ? 1 : -1);
-        if ((down && position < anchor && next > anchor) ||
-                (!down && adapter.isSource(position) && (next <= anchor || isAboveSourceViewport(next)))) {
+        if (!down && !adapter.isSource(position) && next == RecyclerView.NO_POSITION) return true;
+        if (anchor >= 0 && ((down && position < anchor && next > anchor) ||
+                (!down && adapter.isSource(position) && (next <= anchor || isAboveSourceViewport(next))))) {
             lastSourceCard = adapter.isSource(position) ? adapter.keyAt(position) : null;
             pendingPoster = null;
             pendingBar = !sourceBar.focus(selectedSite);
-            if (pendingBar && !binding.sourceBar.isShown()) grid.scrollToPositionWithOffset(anchor - 1, 0);
+            if (pendingBar && !sourceBar.isFullyVisible()) grid.scrollToPositionWithOffset(anchor - 1, 0);
             return true;
         }
         if (adapter.isSource(position) && adapter.isSource(next)) {
@@ -378,6 +384,23 @@ public final class LibrarySearchActivity extends BaseActivity {
             return true;
         }
         return false;
+    }
+
+    private int focusedPosterPosition() {
+        View child = binding.results.findContainingItemView(getCurrentFocus());
+        return child == null ? RecyclerView.NO_POSITION : binding.results.getChildAdapterPosition(child);
+    }
+
+    private boolean moveAcrossPosterRow(int direction) {
+        int position = focusedPosterPosition();
+        if (position < 0) return false;
+        int next = position + direction;
+        if (adapter.isCard(next) && spanGroup(next) == spanGroup(position)) movePosterFocus(next);
+        return true;
+    }
+
+    private int spanGroup(int position) {
+        return grid.getSpanSizeLookup().getSpanGroupIndex(position, grid.getSpanCount());
     }
 
     private boolean isAboveSourceViewport(int position) {

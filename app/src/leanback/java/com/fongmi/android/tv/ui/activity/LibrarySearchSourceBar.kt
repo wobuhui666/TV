@@ -71,9 +71,11 @@ internal class LibrarySearchSourceBar(
 
     fun visibleTop(): Int = maxOf(results.paddingTop, clippedHeight)
 
+    fun isFullyVisible(): Boolean = view.isShown && view.height > 0 && view.translationY + view.height <= results.height
+
     fun focus(site: String): Boolean {
         val position = tabs.currentList.indexOfFirst { it.key == site }
-        if (!view.isShown || position < 0) return false
+        if (!isFullyVisible() || position < 0) return false
         val child = view.findViewHolderForAdapterPosition(position)?.itemView
         if (child != null) return child.requestFocus()
         view.setSelectedPosition(position)
