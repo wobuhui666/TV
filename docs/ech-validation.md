@@ -5,6 +5,7 @@
 - 共享客户端的普通 TLS 与 ECH 均使用官方 `org.conscrypt:conscrypt-android:2.9.0`，不安装全局 provider。ECH 默认开启，可在“设置 → 应用”关闭；该开关只控制 ECH 配置。
 - `EchDnsResolver` 查询 DNS HTTPS 记录（类型 65），从中获取 ECHConfigList。
 - DoH 默认选择腾讯 `https://doh.pub/dns-query`，未手动选择时生效；ECH 查询复用当前 DoH 选择。
+- `localhost`、Android 的 IPv6 本机别名 `ip6-localhost`／`ip6-loopback` 和 IP 字面量直接交给系统地址解析，避免 DoH 的私有主机限制拦住本机或局域网地址；显式 hosts 映射同样适用。
 - 显式选择“系统”时，ECH 查询使用 `https://1.1.1.1/dns-query`。
 - 优先使用目标自己发布的 ECH 配置。目标明确没有 HTTPS 记录或没有 ECH 参数时，使用同一 DoH 查询其 A/AAAA；至少有一个地址且所有已返回地址均属于 Cloudflare 已知官方网段，才使用 `crypto.cloudflare.com` 的共享 ECH 配置。
 - 只补充交给 TLS 的 ECHConfigList，不改变目标 URL、HTTP Host、TLS 内层域名、证书身份或连接地址。DoH 服务端的公开记录不会被修改。

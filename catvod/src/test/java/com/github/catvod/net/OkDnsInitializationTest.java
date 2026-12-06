@@ -52,6 +52,31 @@ public class OkDnsInitializationTest {
         dns.setDoh(choice("https://dns.example.test/dns-query"));
         assertTrue(dns.lookup("localhost").get(0).isLoopbackAddress());
     }
+
+    @Test public void shouldResolveAndroidIpv6LoopbackAliasesWithoutDoh() throws Exception {
+        OkDns dns = new OkDns(() -> {});
+        dns.setDoh(choice("https://dns.example.test/dns-query"));
+        for (String host : new String[]{"ip6-localhost", "IP6-LOCALHOST", "ip6-loopback"}) {
+            assertTrue(dns.lookup(host).get(0).isLoopbackAddress());
+            assertTrue(dns.lookup(host).get(0) instanceof java.net.Inet6Address);
+        }
+    }
+
+    @Test public void shouldResolveAddressLiteralsWithoutDoh() throws Exception {
+        OkDns dns = new OkDns(() -> {});
+        dns.setDoh(choice("https://dns.example.test/dns-query"));
+        assertTrue(dns.lookup("127.0.0.1").get(0).isLoopbackAddress());
+        assertTrue(dns.lookup("::1").get(0).isLoopbackAddress());
+        assertEquals("192.168.1.2", dns.lookup("192.168.1.2").get(0).getHostAddress());
+        assertEquals("4.4.4.4", dns.lookup("4.4.4.4").get(0).getHostAddress());
+    }
+
+    @Test public void shouldHonorLiteralHostOverridesWithDohConfigured() throws Exception {
+        OkDns dns = new OkDns(() -> {});
+        dns.setDoh(choice("https://dns.example.test/dns-query"));
+        dns.addAll(java.util.List.of("local-source.test=127.0.0.1"));
+        assertTrue(dns.lookup("local-source.test").get(0).isLoopbackAddress());
+    }
     // Keep this JVM lifecycle regression independent of Android's TextUtils convenience getter.
     private static Doh choice(String url) {
         return new Doh() {

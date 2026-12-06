@@ -91,7 +91,21 @@ public class OkDns implements Dns {
         if (supplier != null) initDoh(supplier);
         String target = get(hostname);
         if ("localhost".equalsIgnoreCase(target)) return List.of(InetAddress.getLoopbackAddress());
+        if ("ip6-localhost".equalsIgnoreCase(target) || "ip6-loopback".equalsIgnoreCase(target)) return Dns.SYSTEM.lookup("::1");
+        if (isAddressLiteral(target)) return Dns.SYSTEM.lookup(target);
         return (doh != null ? doh : Dns.SYSTEM).lookup(target);
+    }
+
+    private static boolean isAddressLiteral(String value) {
+        if (value.indexOf(':') >= 0) return true;
+        String[] parts = value.split("\\.", -1);
+        if (parts.length != 4) return false;
+        for (String part : parts) {
+            if (part.isEmpty() || part.length() > 3) return false;
+            for (int i = 0; i < part.length(); i++) if (part.charAt(i) < '0' || part.charAt(i) > '9') return false;
+            if (Integer.parseInt(part) > 255) return false;
+        }
+        return true;
     }
 
     private synchronized void initDoh(Supplier<Doh> supplier) {
