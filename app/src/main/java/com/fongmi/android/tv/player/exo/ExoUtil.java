@@ -115,7 +115,7 @@ public class ExoUtil {
         DefaultTrackSelector.Parameters.Builder builder = trackSelector.buildUponParameters();
         if (PlayerSetting.isPreferAAC()) builder.setPreferredAudioMimeType(MimeTypes.AUDIO_AAC);
         else if (PlayerSetting.isAv3a()) builder.setPreferredAudioMimeType(MimeTypes.AUDIO_AV3A);
-        builder.setPreferredTextLanguages(LangUtil.getPreferredTextLanguages());
+        builder.setPreferredTextLanguages(LangUtil.getPreferredTextLanguages(LangUtil.getLocale()));
         builder.setTunnelingEnabled(!softwareAudio && !softwareVideo && PlayerSetting.isTunnelingEnabled()
                 && !com.fongmi.android.tv.setting.AudioEffectSetting.enabled());
         if (softwareAudio) builder.setAudioOffloadPreferences(AudioOffloadPreferences.DEFAULT);

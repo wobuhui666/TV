@@ -13,6 +13,7 @@ import com.fongmi.android.tv.setting.Setting;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 public final class MediaItemFactory {
 
@@ -58,10 +59,11 @@ public final class MediaItemFactory {
     }
 
     private static int findPreferredSubtitleIndex(List<Sub> subs) {
+        Locale locale = LangUtil.getLocale();
         int bestIndex = C.INDEX_UNSET;
         int bestScore = 0;
         for (int i = 0; i < subs.size(); i++) {
-            int score = LangUtil.getPreferredTextLanguageScore(subs.get(i).getLang());
+            int score = LangUtil.getPreferredTextLanguageScore(locale, subs.get(i).getLang());
             if (score > bestScore) {
                 bestIndex = i;
                 bestScore = score;

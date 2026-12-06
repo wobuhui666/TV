@@ -12,6 +12,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.os.HandlerCompat;
 
+import com.fongmi.android.tv.setting.AppLanguage;
 import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.GlideWarmup;
 import com.fongmi.android.tv.utils.ToastFilter;
@@ -90,6 +91,7 @@ public class App extends Application implements Application.ActivityLifecycleCal
     protected void attachBaseContext(Context base) {
         super.attachBaseContext(base);
         Init.set(base);
+        AppLanguage.initialize(base);
         // Do not install Pine here — Prefers/settings may not be ready; attachBaseContext
         // is also too early for ART hooks that race later DexClassLoader on API 30+.
     }

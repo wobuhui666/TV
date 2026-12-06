@@ -1,6 +1,7 @@
 package com.fongmi.android.tv.player.mpv;
 
 import java.util.Locale;
+import java.util.StringJoiner;
 
 /** Command layout for the bundled mpv (0.38+): URL, flags, index, then per-file options. */
 final class MpvLoadFile {
@@ -29,18 +30,25 @@ final class MpvLoadFile {
     }
 
     static String[] command(String url, long startPositionMs, String mimeType) {
-        String format = manifestFormat(mimeType);
+        return command(url, startPositionMs, mimeType, "");
+    }
+
+    static String[] command(String url, long startPositionMs, String mimeType, String subtitleLanguages) {
+        StringJoiner options = new StringJoiner(",");
         // The bundled lavf probe recognizes HLS from its content. A source MIME
         // chooses the demuxer family, never overrides MP4/DASH/etc. signatures.
-        String options = format.isEmpty() ? "" : "demuxer=lavf";
+        if (!manifestFormat(mimeType).isEmpty()) options.add("demuxer=lavf");
         if (startPositionMs > 0 && !deferInitialSeek(url)) {
-            if (!options.isEmpty()) options += ",";
-            options += "start=" + String.format(Locale.US, "%.3f", startPositionMs / 1000.0);
+            options.add("start=" + String.format(Locale.US, "%.3f", startPositionMs / 1000.0));
         }
-        if (options.isEmpty()) return new String[]{"loadfile", url, "replace"};
+        if (!subtitleLanguages.isEmpty()) {
+            // mpv's %length% quoting keeps the commas inside slang's value.
+            options.add("slang=%" + subtitleLanguages.length() + "%" + subtitleLanguages);
+        }
+        if (options.length() == 0) return new String[]{"loadfile", url, "replace"};
         // File-local options expire when this item closes; an HLS hint must not
         // leak into the next MP4. Never interpolate arbitrary source MIME text.
-        return new String[]{"loadfile", url, "replace", "-1", options};
+        return new String[]{"loadfile", url, "replace", "-1", options.toString()};
     }
 
     static String manifestFormat(String mimeType) {

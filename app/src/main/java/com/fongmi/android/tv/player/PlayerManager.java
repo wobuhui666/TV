@@ -336,10 +336,10 @@ public class PlayerManager implements ParseCallback, TimeshiftPlayback.Host {
     /** Online subtitle selection must not resume a paused video or change its speed. */
     public void setSub(Sub sub, boolean preservePlaybackState) {
         if (sub == null || sub.isEmpty() || engine == null || player == null) return;
-        pendingPrimarySubtitle = null;
+        boolean exo = engine.getType() == PlayerEngine.Type.EXO;
+        pendingPrimarySubtitle = exo && sub.isForced() ? sub : null;
         pendingSecondarySubtitle = null;
-        if (preservePlaybackState && engine.getType() == PlayerEngine.Type.EXO) {
-            pendingPrimarySubtitle = sub;
+        if (preservePlaybackState && exo) {
             String selected = engine.getSecondaryTrack();
             for (Tracks.Group group : getCurrentTracks().getGroups()) {
                 if (group.getType() != C.TRACK_TYPE_TEXT) continue;

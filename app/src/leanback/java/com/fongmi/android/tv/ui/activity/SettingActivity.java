@@ -9,6 +9,7 @@ import android.text.TextUtils;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 
+import androidx.annotation.NonNull;
 import androidx.viewbinding.ViewBinding;
 
 import com.fongmi.android.tv.BuildConfig;
@@ -48,6 +49,7 @@ import com.fongmi.android.tv.source.SourceSelectionMode;
 import com.fongmi.android.tv.ui.base.BaseActivity;
 import com.fongmi.android.tv.ui.custom.JetStreamDialogDecor;
 import com.fongmi.android.tv.ui.custom.JetStreamSettingView;
+import com.fongmi.android.tv.ui.dialog.AppLanguageDialog;
 import com.fongmi.android.tv.ai.subtitle.AiSubtitleSettingsActivity;
 import com.fongmi.android.tv.ui.dialog.ConfigDialog;
 import com.fongmi.android.tv.ui.dialog.CloudflarePreferredDialog;
@@ -93,6 +95,8 @@ import java.util.function.Consumer;
 
 public class SettingActivity extends BaseActivity implements ConfigListener, SiteListener, LiveListener, DohDialog.Listener, UaListener, SpeedListener, DanmakuListener, PreloadDialog.Listener, JetStreamSettingView.Listener {
 
+    private static final String SELECTED_SECTION = "selected_section";
+
     private ActivitySettingBinding mBinding;
     private DecimalFormat format;
     private String[] caption;
@@ -127,8 +131,17 @@ public class SettingActivity extends BaseActivity implements ConfigListener, Sit
         format = new DecimalFormat("0.#");
         initArrays();
         mBinding.settingView.setListener(this);
+        if (savedInstanceState != null) {
+            mBinding.settingView.showSection(savedInstanceState.getString(SELECTED_SECTION, JetStreamSettingView.SECTION_SOURCE));
+        }
         refreshAll();
         mBinding.settingView.requestInitialFocus();
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putString(SELECTED_SECTION, mBinding.settingView.getSelectedSectionKey());
     }
 
     private void initArrays() {
@@ -236,6 +249,7 @@ public class SettingActivity extends BaseActivity implements ConfigListener, Sit
     private void refreshAppRows() {
         initArrays();
         String[] doh = getDohList();
+        setRowValue(JetStreamSettingView.KEY_APP_LANGUAGE, AppLanguageDialog.value(this));
         setRowValue(JetStreamSettingView.KEY_INCOGNITO, Setting.getSwitch(Setting.isIncognito()));
         setSourceSelectionRows();
         refreshBrowseRows();
@@ -435,6 +449,8 @@ public class SettingActivity extends BaseActivity implements ConfigListener, Sit
             case JetStreamSettingView.KEY_DANMAKU_LOGVAR_API -> onLogvarApi();
             case JetStreamSettingView.KEY_DANMAKU_AUTO -> setDanmakuAuto();
             case JetStreamSettingView.KEY_DANMAKU_SPIDER -> setDanmakuSpider();
+            case JetStreamSettingView.KEY_APP_LANGUAGE -> AppLanguageDialog.show(this,
+                    value -> setRowValue(JetStreamSettingView.KEY_APP_LANGUAGE, value));
             case JetStreamSettingView.KEY_INCOGNITO -> setIncognito();
             case JetStreamSettingView.KEY_TMDB_RECOVERY -> { TmdbNetwork.setRouteRecoveryEnabled(!TmdbNetwork.isRouteRecoveryEnabled()); refreshBrowseRows(); }
             case JetStreamSettingView.KEY_EXPERIENCE_MODE -> ExperienceModeActivity.start(this);

@@ -14,9 +14,11 @@ import com.fongmi.android.tv.player.PlaybackSpecs;
 import com.fongmi.android.tv.ai.subtitle.AiSubtitleRuntime;
 import com.fongmi.android.tv.player.media.MediaItemFactory;
 import com.fongmi.android.tv.player.media.PlaySpec;
+import com.fongmi.android.tv.player.track.LangUtil;
 import com.fongmi.android.tv.setting.PlayerSetting;
 import com.github.catvod.crawler.diagnostics.DiagnosticLog;
 
+import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 
 public class ExoPlayerEngine implements PlayerEngine {
@@ -28,6 +30,7 @@ public class ExoPlayerEngine implements PlayerEngine {
     private final ExoDecodeFallback decodeFallback;
     private ExoPlayer player;
     private PlaySpec spec;
+    private Locale subtitleLocale;
     private int decode;
     private NextMediaPreload next;
     private com.fongmi.android.tv.player.subtitle.AdvancedSubtitleController subtitles;
@@ -37,6 +40,7 @@ public class ExoPlayerEngine implements PlayerEngine {
         this.preloadCoordinator = new PreloadCoordinator();
         this.decodeFallback = new ExoDecodeFallback(decode);
         this.next = new NextMediaPreload(decode, decode, listener, subtitles, preloadCoordinator);
+        this.subtitleLocale = LangUtil.getLocale();
         this.player = next.player;
         this.provider = new ErrorMsgProvider();
         this.preCache = new PreCache(preloadCoordinator);
@@ -87,6 +91,7 @@ public class ExoPlayerEngine implements PlayerEngine {
         subtitles = new com.fongmi.android.tv.player.subtitle.AdvancedSubtitleController();
         next = new NextMediaPreload(decodeFallback.getAudioDecode(), decodeFallback.getVideoDecode(),
                 listener, subtitles, preloadCoordinator);
+        subtitleLocale = LangUtil.getLocale();
         player = next.player;
         return player;
     }
@@ -167,6 +172,12 @@ public class ExoPlayerEngine implements PlayerEngine {
 
     private void startInternal(long position) {
         preCache.stop();
+        Locale locale = LangUtil.getLocale();
+        if (!locale.equals(subtitleLocale)) {
+            subtitleLocale = locale;
+            player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
+                    .setPreferredTextLanguages(LangUtil.getPreferredTextLanguages(locale)).build());
+        }
         MediaItem item = MediaItemFactory.from(spec);
         if (next.hdr10 != null) next.hdr10.begin(item);
         subtitles.activate(item);
