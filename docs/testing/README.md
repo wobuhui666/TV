@@ -4,6 +4,7 @@
 
 | 日期 | 报告 | 主要范围与限制 |
 | --- | --- | --- |
+| 2026-12-06 | [Node.js 猫源接入代码审查](reports/2026-12-06-nodejs-code-review/README.md) | 原有 14 项 Node.js 单测通过，4 项临时断言复现缓存、更新回退、交互隔离与 URL 改写问题；应用编译内存不足，未设备验证 |
 | 2026-12-06 | [媒体库搜索站源横排](reports/2026-12-06-library-search-source-tabs/README.md) | 115 项 API 34 回归，深浅主题截图，DBBOXH3S 真机验证观影筛选、固定站源条与目录返回 |
 | 2026-12-05 | [DBBOXH3S 的 4K 播放](reports/2026-12-05-dbboxh3s-4k-playback/README.md) | H.264 4K60 和 HEVC Main 10 PQ 4K24 本地实播，比较 Exo／MPV，并核对 Rockchip 硬解能力申报 |
 | 2026-12-03 | [媒体库线路标签](reports/2026-12-03-library-version-line-tabs/README.md) | API 34 模拟器核对标签居中及遥控切线路，重跑 111 项 Android 回归通过 |

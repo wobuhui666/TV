@@ -3,10 +3,13 @@
 const http = require('http')
 const path = require('path')
 const crypto = require('crypto')
+const { AsyncLocalStorage } = require('async_hooks')
 
 const [, , indexPath, configPath, dataRoot, bridgePortText, token, runtimePath] = process.argv
 const bridgePort = Number(bridgePortText)
 const bridgeTokenHeader = 'X-CatVod-Token'
+const bridgeRequestHeader = 'X-CatVod-Request'
+const requestContext = new AsyncLocalStorage()
 let server = null
 
 process.env.CATVOD_DISABLE_AUTOSTART = '1'
@@ -43,12 +46,13 @@ http.request = function authenticatedBridgeRequest(...args) {
     const input = args[0]
     const options = args[1] && typeof args[1] === 'object' ? args[1] : {}
     if (!isBridgeRequest(input, options)) return originalHttpRequest.apply(this, args)
+    const requestId = requestContext.getStore() || ''
     if (typeof input === 'string' || input instanceof URL) {
-        const secured = { ...options, headers: { ...(options.headers || {}), [bridgeTokenHeader]: token } }
+        const secured = { ...options, headers: { ...(options.headers || {}), [bridgeTokenHeader]: token, [bridgeRequestHeader]: requestId } }
         if (args[1] && typeof args[1] === 'object') args[1] = secured
         else args.splice(1, 0, secured)
     } else {
-        args[0] = { ...input, headers: { ...(input.headers || {}), [bridgeTokenHeader]: token } }
+        args[0] = { ...input, headers: { ...(input.headers || {}), [bridgeTokenHeader]: token, [bridgeRequestHeader]: requestId } }
     }
     return originalHttpRequest.apply(this, args)
 }
@@ -100,7 +104,9 @@ function serveHealth(req, res) {
 globalThis.catDartServerPort = () => bridgePort
 globalThis.catServerFactory = handler => {
     server = http.createServer((req, res) => {
-        if (req.url.split('?', 1)[0] !== '/__catvod_health') return handler(req, res)
+        if (req.url.split('?', 1)[0] !== '/__catvod_health') {
+            return requestContext.run(req.headers['x-catvod-request'] || '', () => handler(req, res))
+        }
         return serveHealth(req, res)
     })
     const listen = server.listen.bind(server)

@@ -45,6 +45,7 @@ public final class NodeBundle {
     private static final int MAX_MD5_BYTES = 1024;
     private static final int MAX_MANIFEST_BYTES = 32 * 1024;
     private static final String PENDING = ".pending";
+    private static final String REJECTED_VERSION = "rejected.version";
     private static final String TRUSTED_KEY = "trusted-key.sha256";
     private static final String HEALTH_INDEX = "module.exports = { start() { global.catServerFactory((req, res) => { req.resume(); res.writeHead(404); res.end(); }).listen(0); } };";
     private static final String HEALTH_CONFIG = "module.exports = {};";
@@ -126,6 +127,11 @@ public final class NodeBundle {
         String configMd5Location = companion(activeSource, "index.config.js.md5");
         String manifestLocation = companion(activeSource, NodeManifest.FILE_NAME);
         String configMd5 = fetchMd5(configMd5Location, session);
+        if (version(indexMd5, configMd5).equals(Path.read(new File(sourceRoot, REJECTED_VERSION)))) {
+            session.check();
+            if (stored != null && !stored.pending) return stored;
+            throw new IOException("Node bundle version was rejected and no accepted version is available");
+        }
         String manifestText = fetchOptional(manifestLocation, MAX_MANIFEST_BYTES, session);
         String trustedKey = readTrustedKey(sourceRoot);
         if (manifestText == null && !trustedKey.isEmpty()) throw new IOException("Signed Node bundle cannot downgrade to unsigned");
@@ -548,7 +554,34 @@ public final class NodeBundle {
         Path.clear(marker);
         pending = marker.exists();
         if (pending) return;
-        if (parent != null) pruneSourceRoot(parent);
+        if (parent != null) {
+            Path.clear(new File(parent, REJECTED_VERSION));
+            pruneSourceRoot(parent);
+        }
+    }
+
+    synchronized NodeBundle reject() throws IOException {
+        File parent = root.getParentFile();
+        if (parent == null || !pending) return null;
+        synchronized (SOURCE_LOCKS.computeIfAbsent(parent.getName(), ignored -> new Object())) {
+            NodeBundle current = readStored(root);
+            if (current == null || !current.pending || !isSameVersion(current)) return null;
+            Path.writeAtomically(new File(parent, REJECTED_VERSION), version(indexMd5, configMd5).getBytes(StandardCharsets.US_ASCII));
+            File previous = new File(parent, "previous");
+            NodeBundle fallback = readStored(previous);
+            if (fallback != null && fallback.pending) fallback = null;
+            File failed = new File(parent, "failed-" + UUID.randomUUID());
+            Path.move(root, failed);
+            try {
+                if (fallback != null) Path.move(previous, root);
+            } catch (IOException error) {
+                Path.move(failed, root);
+                throw error;
+            }
+            Path.clear(failed);
+            pending = false;
+            return fallback == null ? null : readStored(root);
+        }
     }
 
     public File getRoot() {

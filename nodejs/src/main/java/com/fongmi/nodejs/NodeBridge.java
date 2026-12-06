@@ -5,7 +5,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.function.Function;
+import java.util.function.BiFunction;
 
 import fi.iki.elonen.NanoHTTPD;
 
@@ -14,10 +14,10 @@ final class NodeBridge extends NanoHTTPD {
     static final long MAX_MESSAGE_BYTES = 4L * 1024 * 1024;
     private static final String MIME_JSON = "application/json; charset=utf-8";
     private static final String HEADER_TOKEN = "x-catvod-token";
-    private final Function<String, String> handler;
+    private final BiFunction<String, String, String> handler;
     private volatile String token;
 
-    NodeBridge(Function<String, String> handler) {
+    NodeBridge(BiFunction<String, String, String> handler) {
         super("127.0.0.1", 0);
         this.handler = handler;
     }
@@ -61,7 +61,7 @@ final class NodeBridge extends NanoHTTPD {
             session.parseBody(files);
             String body = files.get("postData");
             if (isBodyTooLarge(body)) return response(Response.Status.PAYLOAD_TOO_LARGE, "{\"success\":false,\"code\":-1}");
-            return response(Response.Status.OK, handler.apply(body));
+            return response(Response.Status.OK, handler.apply(body, session.getHeaders().get("x-catvod-request")));
         } catch (Exception e) {
             return response(Response.Status.BAD_REQUEST, "{\"success\":false,\"code\":-1}");
         }

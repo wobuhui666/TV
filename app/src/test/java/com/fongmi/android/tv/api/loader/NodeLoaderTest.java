@@ -13,6 +13,7 @@ import com.github.catvod.runtime.NodeRuntimeApi;
 import org.junit.Test;
 
 import java.util.concurrent.atomic.AtomicInteger;
+import java.io.IOException;
 
 public class NodeLoaderTest {
 
@@ -46,6 +47,26 @@ public class NodeLoaderTest {
 
         Spider spider = loader.getSpider("broken", "node:/spider/broken/3", "");
         assertTrue(spider instanceof SpiderNull);
+    }
+
+    @Test
+    public void shouldRetryAfterTransientInitializationFailure() {
+        AtomicInteger attempts = new AtomicInteger();
+        FakeSpider healthy = new FakeSpider();
+        AtomicInteger destroyed = new AtomicInteger();
+        NodeLoader loader = new NodeLoader(() -> new StubClient(() -> {
+            if (attempts.incrementAndGet() > 1) return healthy;
+            return new Spider() {
+                @Override public void init(Context context, String extend) throws Exception {
+                    throw new IOException("temporary connection failure");
+                }
+                @Override public void destroy() { destroyed.incrementAndGet(); }
+            };
+        }));
+        assertTrue(loader.getSpider("demo", "node:/spider/demo/3", "") instanceof SpiderNull);
+        assertSame(healthy, loader.getSpider("demo", "node:/spider/demo/3", ""));
+        assertEquals(2, attempts.get());
+        assertEquals(1, destroyed.get());
     }
 
     @Test

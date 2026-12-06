@@ -7,6 +7,7 @@ import android.app.Activity;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Looper;
 import android.view.ViewGroup;
 import android.webkit.CookieManager;
 import android.webkit.WebChromeClient;
@@ -16,6 +17,8 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 
 import androidx.annotation.NonNull;
+import androidx.lifecycle.Lifecycle;
+import androidx.lifecycle.LifecycleOwner;
 
 import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.R;
@@ -26,6 +29,14 @@ import com.fongmi.android.tv.setting.Setting;
 import com.fongmi.android.tv.ui.base.BaseActivity;
 import com.fongmi.android.tv.utils.Notify;
 import com.github.catvod.utils.UriUtil;
+import com.github.catvod.Init;
+import com.github.catvod.utils.CallTimeout;
+
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.function.Supplier;
 
 public final class WebActivity extends BaseActivity {
 
@@ -37,7 +48,40 @@ public final class WebActivity extends BaseActivity {
     private final Runnable loginCheck = this::checkLogin;
 
     public static boolean openWeb(String json) {
-        return openWeb(App.activity(), Web.objectFrom(json));
+        CallTimeout.requireDialogsAllowed();
+        Web options = Web.objectFrom(json);
+        Supplier<Activity> owner = Init.activityOwner();
+        Activity activity = owner.get();
+        if (activity == null || options == null) return false;
+        if (Looper.myLooper() == Looper.getMainLooper()) return startInteractive(owner, activity, options);
+        CallTimeout timeout = CallTimeout.current();
+        CompletableFuture<Boolean> result = new CompletableFuture<>();
+        CallTimeout.trackCurrent(result);
+        App.post(() -> {
+            if (result.isDone()) return;
+            Runnable restore = timeout == null ? () -> {} : timeout.enter();
+            try {
+                result.complete(startInteractive(owner, activity, options));
+            } catch (RuntimeException error) {
+                result.complete(false);
+            } finally {
+                restore.run();
+            }
+        });
+        try {
+            return result.get(1, TimeUnit.SECONDS);
+        } catch (InterruptedException error) {
+            Thread.currentThread().interrupt();
+        } catch (ExecutionException | TimeoutException | java.util.concurrent.CancellationException error) {
+        }
+        result.cancel(false);
+        return false;
+    }
+
+    private static boolean startInteractive(Supplier<Activity> owner, Activity activity, Web options) {
+        CallTimeout.requireDialogsAllowed();
+        if (owner.get() != activity || activity != App.activity()) return false;
+        return start(activity, options);
     }
 
     private static boolean openWeb(Activity activity, Web options) {
@@ -61,11 +105,13 @@ public final class WebActivity extends BaseActivity {
         return userAgent.isEmpty() ? WebSettings.getDefaultUserAgent(App.get()) : userAgent;
     }
 
-    private static void start(Activity activity, Web options) {
-        if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
+    private static boolean start(Activity activity, Web options) {
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) return false;
+        if (activity instanceof LifecycleOwner owner && !owner.getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.RESUMED)) return false;
         Intent intent = new Intent(activity, WebActivity.class).putExtra(EXTRA_WEB, App.gson().toJson(options));
         activity.startActivity(intent);
         if (activity instanceof VideoActivity) activity.finish();
+        return true;
     }
 
     @Override

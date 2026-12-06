@@ -247,6 +247,7 @@ public class Path {
     }
 
     public static void move(File source, File target) throws IOException {
+        if (source.renameTo(target)) return;
         try {
             Os.rename(source.getAbsolutePath(), target.getAbsolutePath());
         } catch (ErrnoException e) {

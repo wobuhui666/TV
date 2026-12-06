@@ -146,6 +146,10 @@ jobs:
             :app:assembleMobileArm64_v8aDebug \
             --no-daemon --build-cache --max-workers=2
 
+      - name: Check embedded Node.js callback propagation
+        if: matrix.package == 'sourceprobe'
+        run: node --test nodejs/src/test/js/bootstrap.test.cjs
+
       - name: Check Python and JavaScript source API compatibility
         if: matrix.package == 'sourceprobe' && !inputs.configuration_dialog
         run: |

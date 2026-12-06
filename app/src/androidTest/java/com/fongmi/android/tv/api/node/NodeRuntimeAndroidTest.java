@@ -27,6 +27,8 @@ import com.fongmi.android.tv.test.CorePlaybackActivity;
 import com.fongmi.android.tv.ui.activity.WebActivity;
 import com.github.catvod.Init;
 import com.github.catvod.utils.Crypto;
+import com.github.catvod.utils.CallTimeout;
+import com.google.gson.JsonParser;
 
 import org.junit.After;
 import org.junit.Test;
@@ -99,6 +101,7 @@ public final class NodeRuntimeAndroidTest {
                 }
                 module.exports = {
                     start(config) {
+                        let lateCompleted = false;
                         const server = global.catServerFactory(async (req, res) => {
                             const url = (req.url || '/').split('?', 1)[0];
                             const rawBody = await readBody(req);
@@ -133,6 +136,17 @@ public final class NodeRuntimeAndroidTest {
                             }
                             if (url.endsWith('/action')) {
                                 const parsed = rawBody ? JSON.parse(rawBody) : {};
+                                if (parsed.action === 'late_auth') {
+                                    setTimeout(async () => {
+                                        await postBridge('openInternalWebview', { url: config.loginUrl });
+                                        lateCompleted = true;
+                                    }, 100);
+                                    return res.end(JSON.stringify({ msg: 'scheduled' }));
+                                }
+                                if (parsed.action === 'await_late') {
+                                    while (!lateCompleted) await new Promise(resolve => setTimeout(resolve, 20));
+                                    return res.end(JSON.stringify({ msg: 'finished' }));
+                                }
                                 if (parsed.action === 'open_auth') {
                                     await postBridge('openInternalWebview', { url: config.loginUrl });
                                     return res.end(JSON.stringify({ msg: 'ok' }));
@@ -152,6 +166,7 @@ public final class NodeRuntimeAndroidTest {
                 loginUrl
         ) + ";\n";
         String indexMd5 = Crypto.md5(indexJs);
+        AtomicReference<String> currentIndex = new AtomicReference<>(indexJs);
         String configMd5 = Crypto.md5(configJs);
         String fallbackJson = "{\"sites\":[{\"key\":\"plain\",\"name\":\"Plain\",\"type\":3,\"api\":\"csp_Plain\"}]}";
 
@@ -159,9 +174,9 @@ public final class NodeRuntimeAndroidTest {
             @Override
             public MockResponse dispatch(RecordedRequest request) {
                 String path = request.getPath();
-                if ("/bundle/index.js.md5".equals(path)) return new MockResponse().setBody(indexMd5 + "\n");
+                if ("/bundle/index.js.md5".equals(path)) return new MockResponse().setBody(Crypto.md5(currentIndex.get()) + "\n");
                 if ("/bundle/index.config.js.md5".equals(path)) return new MockResponse().setBody(configMd5 + "\n");
-                if ("/bundle/index.js".equals(path)) return new MockResponse().setBody(indexJs);
+                if ("/bundle/index.js".equals(path)) return new MockResponse().setBody(currentIndex.get());
                 if ("/bundle/index.config.js".equals(path)) return new MockResponse().setBody(configJs);
                 if ("/plain.json".equals(path)) return new MockResponse().setBody(fallbackJson);
                 if ("/web-login".equals(path)) return new MockResponse().addHeader("Content-Type", "text/html").setBody("<html><body>OK</body></html>");
@@ -197,6 +212,13 @@ public final class NodeRuntimeAndroidTest {
 
         Instrumentation.ActivityMonitor monitor = instrumentation.addMonitor(WebActivity.class.getName(), null, false);
         try {
+            CallTimeout.withoutDialogs(() -> SiteApi.action(baseset.getKey(), "open_auth"));
+            instrumentation.waitForIdleSync();
+            assertTrue("Background callbacks must not open a login page", monitor.getHits() == 0);
+            SiteApi.action(baseset.getKey(), "late_auth");
+            SiteApi.action(baseset.getKey(), "await_late");
+            instrumentation.waitForIdleSync();
+            assertTrue("Completed requests must not open a login page during another action", monitor.getHits() == 0);
             SiteApi.action(baseset.getKey(), "open_auth");
             webActivity = instrumentation.waitForMonitorWithTimeout(monitor, 10_000);
             assertNotNull("openInternalWebview must open WebActivity", webActivity);
@@ -206,6 +228,14 @@ public final class NodeRuntimeAndroidTest {
         finishOnMain(webActivity);
         webActivity = null;
         instrumentation.waitForIdleSync();
+
+        currentIndex.set("throw new Error('broken update');");
+        loadConfigOrThrow(Config.find(baseUrl + "index.js.md5", 0));
+        assertFalse("Failed updates must restore the accepted source", SiteApi.homeContent(VodConfig.get().getSite("nodejs_demo")).getList().isEmpty());
+        String diagnostics = ((com.fongmi.nodejs.NodeClient) NodeRuntime.get().client()).diagnostics();
+        assertTrue("The running bundle must be the accepted version", indexMd5.equals(JsonParser.parseString(diagnostics).getAsJsonObject().get("indexMd5").getAsString()));
+        loadConfigOrThrow(Config.find(baseUrl + "index.js.md5", 0));
+        assertFalse("Retrying a rejected update must keep the accepted source usable", SiteApi.homeContent(VodConfig.get().getSite("nodejs_demo")).getList().isEmpty());
 
         loadConfigOrThrow(Config.find(server.url("/plain.json").toString(), 0));
         assertTrue("Node child process (:nodejs) must terminate after switching to non-Node config", awaitNodeProcess(false, 10_000));

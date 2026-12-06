@@ -1,5 +1,6 @@
 package com.fongmi.nodejs;
 
+import android.app.Activity;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -10,6 +11,7 @@ import android.text.TextUtils;
 
 import androidx.annotation.Nullable;
 
+import com.github.catvod.Init;
 import com.github.catvod.crawler.SpiderDebug;
 import com.github.catvod.runtime.NodeRuntimeApi;
 import com.github.catvod.runtime.NodeRuntimeApi.Callback;
@@ -40,6 +42,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -86,6 +89,7 @@ public final class NodeClient implements NodeRuntimeApi.Client {
     private final Object profileLock = new Object();
     private final Set<Call> calls = Collections.newSetFromMap(new ConcurrentHashMap<>());
     private final Map<String, String> initializations = new LinkedHashMap<>();
+    private final Map<String, HostRequest> hostRequests = new ConcurrentHashMap<>();
     private final AtomicInteger pendingClears = new AtomicInteger();
     private volatile AtomicBoolean loadCancellation;
     private volatile long session;
@@ -177,8 +181,9 @@ public final class NodeClient implements NodeRuntimeApi.Client {
         cancelRequests();
         initializations.clear();
         loadCancellation = new AtomicBoolean();
+        NodeBundle prepared = null;
         try {
-            NodeBundle prepared = NodeBundle.prepare(context, source);
+            prepared = NodeBundle.prepare(context, source);
             checkLoadCanceled();
             if (!canReuse(prepared)) start(prepared);
             String result = NodeConfigMapper.transform(get("/config"));
@@ -186,7 +191,25 @@ public final class NodeClient implements NodeRuntimeApi.Client {
             recordSuccess(session, "/config", 0);
             return result;
         } catch (Exception | Error error) {
+            boolean canceled = isInterrupted(error) || loadCancellation != null && loadCancellation.get() || pendingClears.get() > 0;
             clearPreservingFailure(error);
+            if (!canceled && prepared != null && prepared.isPending()) {
+                try {
+                    NodeBundle fallback = prepared.reject();
+                    if (fallback != null) {
+                        loadCancellation = new AtomicBoolean();
+                        start(fallback);
+                        String result = NodeConfigMapper.transform(get("/config"));
+                        checkLoadCanceled();
+                        recordSuccess(session, "/config", 0);
+                        SpiderDebug.log("NodeRuntime", "Restored accepted bundle after failed update");
+                        return result;
+                    }
+                } catch (Exception | Error fallbackError) {
+                    if (fallbackError != error) error.addSuppressed(fallbackError);
+                    clearPreservingFailure(error);
+                }
+            }
             throw error;
         } finally {
             loadCancellation = null;
@@ -382,7 +405,15 @@ public final class NodeClient implements NodeRuntimeApi.Client {
 
     public synchronized boolean fail(LoadedConfig loaded) {
         if (loaded == null || loaded.session() != session) return false;
+        NodeBundle rejected = bundle;
         clear();
+        if (rejected != null) {
+            try {
+                rejected.reject();
+            } catch (IOException error) {
+                SpiderDebug.log(error);
+            }
+        }
         return true;
     }
 
@@ -491,13 +522,37 @@ public final class NodeClient implements NodeRuntimeApi.Client {
     }
 
     String onMessage(String text) {
+        return onMessage(text, null);
+    }
+
+    String onMessage(String text, String requestId) {
         try {
             JsonObject request = Json.parse(text).getAsJsonObject();
             String action = Json.safeString(request, "action");
+            if ("openWeb".equals(action) || "openInternalWebview".equals(action)) return onWebMessage(requestId, action, messageOptions(request, action));
             return dispatchMessage(action, messageOptions(request, action));
         } catch (Exception e) {
             SpiderDebug.log(e);
             return FAILURE_RESPONSE;
+        }
+    }
+
+    private String onWebMessage(String requestId, String action, JsonObject options) throws IOException {
+        HostRequest request = requestId == null ? null : hostRequests.get(requestId);
+        if (request == null) return FAILURE_RESPONSE;
+        checkCurrent(request.state());
+        if (request.call().isCanceled() || request.completion().isDone()) return FAILURE_RESPONSE;
+        Runnable restoreTimeout = request.timeout() == null ? () -> {} : request.timeout().enter();
+        Supplier<Activity> owner = () -> request.call().isCanceled() || request.completion().isDone()
+                || session != request.state().session() || generation != request.state().generation() ? null : request.owner().get();
+        Runnable restoreActivity = Init.enterActivity(owner);
+        try {
+            CallTimeout.requireDialogsAllowed();
+            if (Init.activity() == null) return FAILURE_RESPONSE;
+            return callback == null ? FAILURE_RESPONSE : callback.onMessage(action, options);
+        } finally {
+            restoreActivity.run();
+            restoreTimeout.run();
         }
     }
 
@@ -558,6 +613,7 @@ public final class NodeClient implements NodeRuntimeApi.Client {
         HttpUrl target = HttpUrl.parse(value);
         HttpUrl runtime = HttpUrl.parse(address);
         if (target == null || runtime == null || !"http".equals(target.scheme()) || target.port() != runtime.port()) return value;
+        if (!"127.0.0.1".equals(target.host()) && !"localhost".equalsIgnoreCase(target.host())) return value;
         return target.newBuilder().scheme(runtime.scheme()).host(runtime.host()).port(runtime.port()).build().toString();
     }
 
@@ -697,9 +753,11 @@ public final class NodeClient implements NodeRuntimeApi.Client {
         String route = NodeRoute.path(api);
         String base = state.address();
         if (TextUtils.isEmpty(base)) throw new IOException("Node runtime is not running");
-        Request request = new Request.Builder().url(base + route).post(jsonBody(body)).build();
+        String requestId = UUID.randomUUID().toString();
+        Request request = new Request.Builder().url(base + route).header("X-CatVod-Request", requestId).post(jsonBody(body)).build();
         Call call = registerCall(state, clientFor(route), request);
         CompletableFuture<Void> completion = trackCancellation ? trackPost(call) : null;
+        if (completion != null) hostRequests.put(requestId, new HostRequest(state, call, completion, CallTimeout.current(), Init.activityOwner()));
         try (Response response = call.execute()) {
             return readResponse(response, state, MAX_JSON_RESPONSE_BYTES);
         } catch (IOException error) {
@@ -708,6 +766,7 @@ public final class NodeClient implements NodeRuntimeApi.Client {
             cancelled.initCause(error);
             throw cancelled;
         } finally {
+            hostRequests.remove(requestId);
             if (completion != null) completion.complete(null);
             calls.remove(call);
         }
@@ -975,6 +1034,7 @@ public final class NodeClient implements NodeRuntimeApi.Client {
     }
 
     private void cancelRequests() {
+        hostRequests.clear();
         Throwable failure = null;
         for (Call call : calls) {
             try {
@@ -1014,6 +1074,9 @@ public final class NodeClient implements NodeRuntimeApi.Client {
     }
 
     private record RequestState(long session, long generation, String address, AtomicBoolean cancellation) {
+    }
+
+    private record HostRequest(RequestState state, Call call, CompletableFuture<Void> completion, CallTimeout timeout, Supplier<Activity> owner) {
     }
 
     private final class ResponseStream extends FilterInputStream {

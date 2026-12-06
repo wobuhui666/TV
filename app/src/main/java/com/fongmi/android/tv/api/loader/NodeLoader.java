@@ -45,7 +45,7 @@ public class NodeLoader {
                 if (spider != null) destroySpider(spider);
                 if (CallTimeout.currentDeniedDialog() || CallTimeout.currentHasDialog() || Thread.currentThread().isInterrupted()) return null;
                 SpiderDebug.log(e);
-                return new SpiderNull();
+                return null;
             }
         });
         return created != null ? created : new SpiderNull();
