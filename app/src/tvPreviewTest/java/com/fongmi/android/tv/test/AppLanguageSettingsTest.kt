@@ -12,6 +12,7 @@ import androidx.test.uiautomator.Until
 import com.fongmi.android.tv.R
 import com.fongmi.android.tv.ui.activity.SettingActivity
 import com.fongmi.android.tv.ui.custom.JetStreamSettingView
+import com.fongmi.android.tv.utils.ResUtil
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -28,22 +29,30 @@ class AppLanguageSettingsTest {
         ActivityScenario.launch(SettingActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
                 assertEquals("en", LocaleManagerCompat.getSystemLocales(activity)[0]?.language)
-                activity.findViewById<JetStreamSettingView>(R.id.settingView)
-                    .showSection(JetStreamSettingView.SECTION_APP)
+                assertEquals("App language", activity.getString(R.string.setting_app_language))
+                activity.onSettingAction(JetStreamSettingView.KEY_APP_LANGUAGE)
             }
-            find("App language")
-            capture("app-language-entry")
-            find("App language").click()
             find("简体中文")
             capture("app-language-picker")
             find("简体中文").click()
-            find("应用语言")
-            capture("app-language-simplified")
+            device.waitForIdle()
 
             scenario.recreate()
-            find("应用语言").click()
+            scenario.onActivity { activity ->
+                assertEquals("应用语言", activity.getString(R.string.setting_app_language))
+                assertEquals("应用语言", ResUtil.getString(R.string.setting_app_language))
+                activity.onSettingAction(JetStreamSettingView.KEY_APP_LANGUAGE)
+            }
+            find("跟随系统")
+            capture("app-language-simplified")
             find("跟随系统").click()
-            find("App language")
+            device.waitForIdle()
+
+            scenario.recreate()
+            scenario.onActivity { activity ->
+                assertEquals("App language", activity.getString(R.string.setting_app_language))
+                assertEquals("App language", ResUtil.getString(R.string.setting_app_language))
+            }
         }
     }
 

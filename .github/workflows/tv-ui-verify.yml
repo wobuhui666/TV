@@ -117,7 +117,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: ${{ fromJSON(inputs.library_detail_handoff && '[34]' || (inputs.airing_calendar || inputs.launcher_banner) && '[24,34]' || inputs.compact_home && inputs.library_native_probe && '[31]' || !inputs.live_lines_touch_scroll && inputs.wasm && '[24,34]' || '[34]') }}
+        api: ${{ fromJSON(inputs.library_detail_handoff && '[34]' || inputs.airing_calendar && '[24,34]' || inputs.launcher_banner && '[24]' || inputs.compact_home && inputs.library_native_probe && '[31]' || !inputs.live_lines_touch_scroll && inputs.wasm && '[24,34]' || '[34]') }}
     steps:
       - name: Validate isolated library detail handoff options
         if: inputs.library_detail_handoff
