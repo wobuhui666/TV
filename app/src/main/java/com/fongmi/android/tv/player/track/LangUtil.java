@@ -1,5 +1,8 @@
 package com.fongmi.android.tv.player.track;
 
+import com.fongmi.android.tv.App;
+import com.fongmi.android.tv.setting.AppLanguage;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -16,29 +19,30 @@ public final class LangUtil {
     private static final String TAG_HANS = "zh-Hans";
     private static final String TAG_HANT = "zh-Hant";
 
-    public static String[] getPreferredTextLanguages() {
-        Locale locale = Locale.getDefault();
+    public static Locale getLocale() {
+        App app = App.get();
+        return app == null ? Locale.getDefault() : AppLanguage.locale(app);
+    }
+
+    public static String[] getPreferredTextLanguages(Locale locale) {
         String tag = locale.toLanguageTag();
         String language = locale.getLanguage();
         if (!isChinese(locale)) return tag.equals(language) ? new String[]{language} : unique(tag, language);
-        return tag.equals(language) ? unique(getChineseScript(locale), language) : unique(tag, getChineseScript(locale), language);
+        return isTraditionalChinese(locale)
+                ? unique(TAG_HANT, tag, language, "cht", "cmn", "chs")
+                : unique(TAG_HANS, tag, language, "chs", "cmn", "cht");
     }
 
-    public static String getPreferredTextLanguageList() {
-        return String.join(",", getPreferredTextLanguages());
-    }
-
-    public static int getPreferredTextLanguageScore(String languageTag) {
-        Locale locale = Locale.getDefault();
+    public static int getPreferredTextLanguageScore(Locale locale, String languageTag) {
         String preferred = normalize(locale.toLanguageTag());
-        String language = normalize(languageTag);
+        String language = normalizeSubtitleLanguage(languageTag);
         if (language.isEmpty()) return 0;
         if (language.equals(preferred)) return SCORE_EXACT;
         if (isChinese(locale)) return getChineseScore(locale, language);
         return getLanguageScore(preferred, locale.getLanguage(), language);
     }
 
-    private static boolean isChinese(Locale locale) {
+    public static boolean isChinese(Locale locale) {
         return LANGUAGE_CHINESE.equals(locale.getLanguage());
     }
 
@@ -48,10 +52,6 @@ public final class LangUtil {
         if (SCRIPT_HANS.equalsIgnoreCase(script)) return false;
         String country = locale.getCountry();
         return "TW".equalsIgnoreCase(country) || "HK".equalsIgnoreCase(country) || "MO".equalsIgnoreCase(country);
-    }
-
-    private static String getChineseScript(Locale locale) {
-        return isTraditionalChinese(locale) ? TAG_HANT : TAG_HANS;
     }
 
     private static int getChineseScore(Locale locale, String language) {
@@ -73,6 +73,18 @@ public final class LangUtil {
 
     private static String normalize(String language) {
         return language == null ? "" : language.trim().replace('_', '-').toLowerCase(Locale.ROOT);
+    }
+
+    private static String normalizeSubtitleLanguage(String languageTag) {
+        String tag = normalize(languageTag);
+        int separator = tag.indexOf('-');
+        String primary = separator < 0 ? tag : tag.substring(0, separator);
+        return switch (primary) {
+            case "chs" -> "zh-hans";
+            case "cht" -> "zh-hant";
+            case "chi", "zho", "cmn" -> separator < 0 ? "zh" : "zh" + tag.substring(separator);
+            default -> tag;
+        };
     }
 
     private static String[] unique(String... languages) {

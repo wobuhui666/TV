@@ -40,6 +40,7 @@ import com.fongmi.android.tv.player.audio.AudioSpectrumSource;
 import com.fongmi.android.tv.player.engine.PlayerEngine;
 import com.fongmi.android.tv.player.media.MediaItemFactory;
 import com.fongmi.android.tv.player.media.PlaySpec;
+import com.fongmi.android.tv.player.track.LangUtil;
 import com.fongmi.android.tv.setting.PlayerSetting;
 import com.fongmi.android.tv.utils.MpvLogCollector;
 import com.fongmi.android.tv.utils.Notify;
@@ -112,6 +113,7 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
     private @Nullable PlaybackException playerError;
     private @Nullable MediaItem mediaItem;
     private @Nullable PlaySpec spec;
+    private Locale subtitleLocale;
     private @Nullable Object videoOutput;
     private @Nullable SurfaceHolder surfaceHolder;
     private @Nullable SurfaceHolder.Callback surfaceCallback;
@@ -913,7 +915,10 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
                 ? mediaItem.localConfiguration.mimeType : null;
         String manifestFormat = MpvLoadFile.manifestFormat(mimeType);
         if (!manifestFormat.isEmpty()) MpvLogCollector.log("MpvPlayer", "来源声明 " + manifestFormat + "，由内容探测实际格式");
-        command(MpvLoadFile.command(url, startPositionMs, mimeType));
+        subtitleLocale = LangUtil.getLocale();
+        String subtitleLanguages = LangUtil.isChinese(subtitleLocale)
+                ? String.join(",", LangUtil.getPreferredTextLanguages(subtitleLocale)) : "";
+        command(MpvLoadFile.command(url, startPositionMs, mimeType, subtitleLanguages));
         command("set", "pause", playWhenReady ? "no" : "yes");
     }
 
@@ -1444,11 +1449,29 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
 
     private void addInitialSubtitles() {
         if (spec == null || spec.getSubs() == null) return;
-        for (int i = 0; i < spec.getSubs().size(); i++) {
-            Sub sub = spec.getSubs().get(i);
+        List<Sub> subs = spec.getSubs();
+        int selected = LangUtil.isChinese(subtitleLocale) ? preferredSubtitleIndex(subs) : 0;
+        for (int i = 0; i < subs.size(); i++) {
+            Sub sub = subs.get(i);
             if (sub == null || sub.isEmpty()) continue;
-            command("sub-add", sub.getUrl(), i == 0 ? "select" : "auto", sub.getName(), sub.getLang());
+            command("sub-add", sub.getUrl(), i == selected ? "select" : "auto", sub.getName(), sub.getLang());
         }
+    }
+
+    private int preferredSubtitleIndex(List<Sub> subs) {
+        int score = LangUtil.getPreferredTextLanguageScore(subtitleLocale, propString("current-tracks/sub/lang", ""));
+        int selected = score == 0 ? 0 : C.INDEX_UNSET;
+        for (int i = 0; i < subs.size(); i++) {
+            Sub sub = subs.get(i);
+            if (sub == null || sub.isEmpty()) continue;
+            if (sub.isForced()) return i;
+            int candidate = LangUtil.getPreferredTextLanguageScore(subtitleLocale, sub.getLang());
+            if (candidate > score) {
+                score = candidate;
+                selected = i;
+            }
+        }
+        return selected;
     }
 
     private void observeProperties() {

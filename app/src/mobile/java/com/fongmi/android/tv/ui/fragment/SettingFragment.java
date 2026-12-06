@@ -36,8 +36,9 @@ import com.fongmi.android.tv.setting.SourceSelectionSetting;
 import com.fongmi.android.tv.source.SourceSelectionMode;
 import com.fongmi.android.tv.ui.activity.HomeActivity;
 import com.fongmi.android.tv.ui.base.BaseFragment;
-import com.fongmi.android.tv.ui.dialog.ConfigDialog;
+import com.fongmi.android.tv.ui.dialog.AppLanguageDialog;
 import com.fongmi.android.tv.ui.dialog.CloudflarePreferredDialog;
+import com.fongmi.android.tv.ui.dialog.ConfigDialog;
 import com.fongmi.android.tv.ui.dialog.HistoryDialog;
 import com.fongmi.android.tv.ui.dialog.LiveDialog;
 import com.fongmi.android.tv.ui.dialog.RestoreDialog;
@@ -113,6 +114,7 @@ public class SettingFragment extends BaseFragment implements ConfigListener, Sit
     }
 
     private void setOtherText() {
+        mBinding.appLanguageText.setText(AppLanguageDialog.value(requireContext()));
         mBinding.themeColorText.setText(getThemeText());
         mBinding.dohText.setText(getDohList()[getDohIndex()]);
         mBinding.echText.setText(Setting.getSwitch(EchSettings.isEnabled()));
@@ -168,6 +170,7 @@ public class SettingFragment extends BaseFragment implements ConfigListener, Sit
         mBinding.sourceCrossSite.setOnClickListener(this::setSourceCrossSite);
         mBinding.sourceClear.setOnClickListener(this::clearSourceLearning);
         mBinding.vodHistory.setOnClickListener(this::onVodHistory);
+        mBinding.appLanguage.setOnClickListener(view -> AppLanguageDialog.show(requireActivity(), mBinding.appLanguageText::setText));
         mBinding.themeColor.setOnClickListener(this::onThemeColor);
         mBinding.liveHistory.setOnClickListener(this::onLiveHistory);
         mBinding.wallDefault.setOnClickListener(this::setWallDefault);

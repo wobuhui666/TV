@@ -104,7 +104,8 @@ class JetStreamSettingView @JvmOverloads constructor(
     )
 
     private var listener: Listener? = null
-    private var selectedSectionKey by mutableStateOf(SECTION_SOURCE)
+    var selectedSectionKey by mutableStateOf(SECTION_SOURCE)
+        private set
     private var focusedSectionKey by mutableStateOf<String?>(null)
     private var focusedRowKey by mutableStateOf<String?>(null)
     private var initialFocusRequest by mutableIntStateOf(0)
@@ -601,6 +602,7 @@ class JetStreamSettingView @JvmOverloads constructor(
                 key = SECTION_APP,
                 label = context.getString(R.string.setting_section_app),
                 rows = listOf(
+                    RowSpec(KEY_APP_LANGUAGE, context.getString(R.string.setting_app_language)),
                     RowSpec(KEY_INCOGNITO, context.getString(R.string.setting_incognito), toggle = true),
                     RowSpec(KEY_SOURCE_CLEAR, context.getString(R.string.setting_source_clear)),
                     RowSpec(KEY_DETAIL_FILTER, context.getString(R.string.setting_detail_filter)),
@@ -722,6 +724,7 @@ class JetStreamSettingView @JvmOverloads constructor(
         const val KEY_ECH_INFO = "ech_info"
         const val KEY_CF_PREFERRED = "cf_preferred"
         const val KEY_THEME_MODE = "theme_mode"
+        const val KEY_APP_LANGUAGE = "app_language"
         const val KEY_THEME_DARK = "theme_dark"
         const val KEY_THEME_LIGHT = "theme_light"
         const val KEY_THEME_SYSTEM = "theme_system"

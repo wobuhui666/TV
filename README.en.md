@@ -112,6 +112,7 @@ Choose a theme, open a source, and browse or search for a title. The TV settings
 
 | Entry point | What it controls |
 | --- | --- |
+| TV Settings → Application → App language / Mobile Setting → App language | Follow the system by default, or choose Simplified Chinese, Traditional Chinese, or English. In a Chinese interface, Exo and MPV prioritize subtitles tagged as Chinese when selecting tracks automatically. You can also choose a track in the player. |
 | TV Settings → Home and discovery | Usage mode, home layout, Douban bridge URL/key, personal shelf, history-card actions, hero rotation, search relevance, and poster source selection/priority. |
 | Settings → Playback | Engine, speed, scale, temporary seek acceleration, background playback, live speech subtitles, and community intro/credit skipping. |
 | Player → Subtitle tracks → Advanced subtitles | Secondary subtitles, ASS styles, offsets, and font import. |

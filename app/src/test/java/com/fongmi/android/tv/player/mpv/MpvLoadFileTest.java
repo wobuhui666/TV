@@ -5,6 +5,13 @@ import java.util.Locale;
 import static org.junit.Assert.*;
 
 public class MpvLoadFileTest {
+    @Test public void shouldKeepTheChineseLanguageListInOneFileLocalOption() {
+        String url = "/cache/show.mkv";
+        assertArrayEquals(new String[]{"loadfile", url, "replace", "-1", "start=8.125,slang=%16%zh-Hans,zh-CN,zh"},
+                MpvLoadFile.command(url, 8_125, null, "zh-Hans,zh-CN,zh"));
+        assertArrayEquals(new String[]{"loadfile", url, "replace"}, MpvLoadFile.command(url, 0, null, ""));
+    }
+
     @Test public void declaredNetworkHlsCombinesContentProbeWithNativeResume() {
         String url = "https://media.test/show.m3u8?token=fixture";
         assertArrayEquals(new String[]{"loadfile", url, "replace", "-1", "demuxer=lavf,start=8.125"},
