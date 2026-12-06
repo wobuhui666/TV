@@ -12,11 +12,12 @@ internal class CalendarBrowserDialogs(private val activity: Activity,
     private val accounts: (CalendarProvider) -> Unit, private val changed: (Boolean) -> Unit) {
     private fun text(id: Int) = activity.getString(id)
     private fun choices(title: Int, labels: List<String>, selected: Int, pick: (Int) -> Unit) {
-        val builder = MaterialAlertDialogBuilder(activity).setTitle(title).setNegativeButton(R.string.dialog_negative, null)
-        val dialog = JetStreamDialogDecor.setSingleChoiceItems(builder, labels.toTypedArray(), selected) { choice, index ->
-            choice.dismiss()
-            pick(index)
-        }.show()
+        val dialog = MaterialAlertDialogBuilder(activity).setTitle(title)
+            .setNegativeButton(R.string.dialog_negative, null)
+            .setSingleChoiceItems(labels.toTypedArray(), selected) { choice, index ->
+                choice.dismiss()
+                pick(index)
+            }.show()
         JetStreamDialogDecor.tintButtons(dialog)
     }
 

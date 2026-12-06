@@ -205,21 +205,21 @@ class AiringCalendarActivity : BaseActivity(), AiringCalendarView.Listener {
     override fun onAction(action: String, key: String) {
         when (action) {
             "provider" -> {
-                val builder = MaterialAlertDialogBuilder(this).setTitle(R.string.calendar_provider)
-                    .setNegativeButton(R.string.dialog_negative, null)
                 val labels = arrayOf(getString(R.string.calendar_aggregate), "TMDB", "Trakt", "Bangumi")
-                val dialog = JetStreamDialogDecor.setSingleChoiceItems(builder, labels, selection.ordinal) { choice, index ->
-                    choice.dismiss()
-                    val next = CalendarSelection.entries[index]
-                    if (next != selection) {
-                        accountDialogs.cancel()
-                        selection = next
-                        provider = next.provider ?: CalendarProvider.TMDB
-                        CalendarPreferences.selection = next
-                        createRepository()
-                        load()
-                    }
-                }.show()
+                val dialog = MaterialAlertDialogBuilder(this).setTitle(R.string.calendar_provider)
+                    .setNegativeButton(R.string.dialog_negative, null)
+                    .setSingleChoiceItems(labels, selection.ordinal) { choice, index ->
+                        choice.dismiss()
+                        val next = CalendarSelection.entries[index]
+                        if (next != selection) {
+                            accountDialogs.cancel()
+                            selection = next
+                            provider = next.provider ?: CalendarProvider.TMDB
+                            CalendarPreferences.selection = next
+                            createRepository()
+                            load()
+                        }
+                    }.show()
                 JetStreamDialogDecor.tintButtons(dialog)
             }
             "account" -> if (selection.provider == CalendarProvider.TRAKT || selection.provider == CalendarProvider.BANGUMI) accountDialogs.show(provider) else browserDialogs.settings()
