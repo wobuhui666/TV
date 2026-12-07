@@ -27,3 +27,17 @@ API 34 模拟器通过首页和媒体库 104 项回归、目录和来源弹窗 1
 ## TMDB 在线接口
 
 基于整合提交 `41e5b02ceb`，在本地主机使用应用的 `search/multi` 路径和中文语言参数访问 TMDB。2026-12-06 查询《庆余年》第一页得到 4 条剧集。《Dune》第一页有 8 条电影和 4 条剧集，第二页有 3 条电影，两页也包含人物条目。结果记录覆盖在线响应的媒体类型和分页。电视端呈现、焦点和目录操作由上述界面回归和真机测试覆盖。
+
+## 初始焦点与进入位置
+
+本轮基于 `db9f08f32b22a162c41b07b169fd86508b900fda` 的未提交改动，使用 JDK 21、SDK 37.0、固定 Media3 `342f659` 构建。在 X20（Android 10／API 29，ARM64）运行独立包 `com.fongmi.android.tv.searchfocus.preview`，使用离线 TMDB、片源和图片夹具。[源码摘要、APK 摘要和用例结果](initial-focus-results.json)
+
+最终 8 项界面回归全部通过：片源先返回时保持初始定位待完成，TMDB 返回后聚焦首张海报并对齐顶部；空结果和错误响应均能聚焦已有片源卡片。用户先浏览补充区时，迟到作品保留原焦点和纵向位置。首排按上、站源切换、目录与账号操作、返回恢复和深浅主题也通过。首次回归为 7／8，发现首张作品虽已聚焦，顶部仍从 16 px 滚到 −221 px；停止首次焦点恢复时的自动滚动并重新对齐后，复测为 8／8。
+
+| 片源已返回，TMDB 等待中 | TMDB 返回后的初始焦点 |
+| --- | --- |
+| ![等待 TMDB 的片源结果](screenshots/library-search-before-catalog-focus-x20.png) | ![首张 TMDB 海报聚焦并对齐顶部](screenshots/library-search-initial-catalog-focus-x20.png) |
+
+执行的 Gradle 任务为 `:app:testLeanbackArm64_v8aPreviewUnitTest`、`:app:assembleLeanbackArm64_v8aPreview` 和 `:app:assembleLeanbackArm64_v8aPreviewAndroidTest`，使用 `-PtvPreview`；独立包构建另加 `-PtvApplicationId=com.fongmi.android.tv.searchfocus`。本机约 2 GB 内存，采用单进程 Kotlin 编译、单 worker、SDK minor API init 脚本并分开构建。应用与测试 APK 构建成功，安装前校验文件摘要。已有 Preview 签名不同，因此保留原包及数据，用独立包验证。
+
+搜索相关 41 项 JVM 单测通过；全量 1,484 项中 1,483 项通过，`UpdateDownloaderTest.localFinalizationFailureDoesNotRetryAnotherSourceEvenWithoutHash` 失败，未抛出预期的 `IOException`。本轮界面覆盖仅限 X20 API 29 的离线夹具，未重跑 API 24／34、lint 或在线片源性能测试。

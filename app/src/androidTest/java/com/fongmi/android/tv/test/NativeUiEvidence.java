@@ -9,6 +9,8 @@ import android.os.SystemClock;
 
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import com.fongmi.android.tv.BuildConfig;
+
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -19,13 +21,18 @@ import static org.junit.Assert.*;
 public final class NativeUiEvidence {
     private NativeUiEvidence() {}
 
+    private static boolean isValidationPackage(String applicationId) {
+        return applicationId.equals("com.fongmi.android.tv.sourceprobe")
+                || applicationId.equals(BuildConfig.APPLICATION_ID) && applicationId.endsWith(".preview");
+    }
+
     /** Clear a suite's previous screenshots through the app's own scoped-storage context. */
     public static void clear() {
         if (!"true".equals(InstrumentationRegistry.getArguments().getString("native_ui_evidence"))) return;
         Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
         String applicationId = instrumentation.getTargetContext().getPackageName();
         assertTrue("Evidence cleanup is restricted to isolated validation packages",
-                applicationId.equals("com.fongmi.android.tv.preview") || applicationId.equals("com.fongmi.android.tv.sourceprobe"));
+                isValidationPackage(applicationId));
         File external = instrumentation.getTargetContext().getExternalFilesDir(null);
         File directory = instrumentation.getTargetContext().getExternalFilesDir("native-usability-evidence");
         assertNotNull("Validation external files directory", external);
@@ -61,7 +68,7 @@ public final class NativeUiEvidence {
         Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
         String applicationId = instrumentation.getTargetContext().getPackageName();
         assertTrue("Screenshots are restricted to isolated validation packages",
-                applicationId.equals("com.fongmi.android.tv.preview") || applicationId.equals("com.fongmi.android.tv.sourceprobe"));
+                isValidationPackage(applicationId));
         assertTrue("Use a fixed evidence filename", name.matches("[a-z0-9-]{1,64}"));
         assertNotSame("Capture after returning from UI operations", Looper.getMainLooper(), Looper.myLooper());
         instrumentation.waitForIdleSync();

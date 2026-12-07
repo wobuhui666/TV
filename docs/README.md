@@ -36,6 +36,7 @@
 | 媒体库播放按钮居中 | [前后截图与 Android 验证](testing/reports/2026-12-03-library-play-button-centering/README.md) |
 | 2026-11-30 整合发布 | [三源日历、媒体库选版、播放音浪与正式包验证](testing/reports/2026-11-30-calendar-library-spectrum-release/README.md) |
 | 2026-11-29 统一发布 | [未合并分支、本地改动与合并后验证](testing/reports/2026-11-29-unified-release/README.md) |
+| 影探点播源 | [jsdmirror 发布、Range 修复与 X20 实播](testing/reports/2026-12-06-yingtan-x20/README.md) |
 | WEX 自建源迁移与 X20 实测 | [19 个源、Wex 入口与 CDN 迁移、自建 JAR 改后缀及 X20 验证](testing/reports/2026-11-28-wex-x20/README.md) |
 | TV 播放器倍速工具栏 | [GHA 构建、1,373 项单测、六种布局与主题组合及截图](testing/reports/2026-11-28-playback-speed/README.md) |
 | R8 混淆对照 | [ARM64 release、MPV JNI 与 X20 自动弹幕停顿对照](testing/reports/2026-11-28-r8-comparison/README.md) |
@@ -56,7 +57,7 @@
 | aiwex 配置弹窗回归 | [页面保留修复、真实源双入口验收与回归](testing/reports/2026-11-19-aiwex-config-dialog/README.md) |
 | 播放器、字幕与预加载 | [内核同步说明](player-core-sync.md) |
 | Exo／MPV 控制栏音浪 | [行为与支持范围](player-core-sync.md#control-bar-spectrum) · [开关、深浅主题渲染、Exo FFT 与 MPV 频段验证](testing/reports/2026-11-29-mpv-spectrum/README.md) |
-| 媒体库搜索与界面 | [站源横排、深浅主题和真机验证](testing/reports/2026-12-06-library-search-source-tabs/README.md) · [后台关联与卡片回收](testing/reports/2026-11-14-library-search/README.md) |
+| 媒体库搜索与界面 | [站源横排、初始焦点、深浅主题和真机验证](testing/reports/2026-12-06-library-search-source-tabs/README.md) · [后台关联与卡片回收](testing/reports/2026-11-14-library-search/README.md) |
 | 首页精选与模式预览 | [真实首页、24 项回归与覆盖限制](testing/reports/2026-11-16-home-modes/README.md) |
 | 媒体库与全屏播放器打磨 | [真实片源、画面与遥控器验证](testing/reports/2026-11-15-library-polish/README.md) |
 | 媒体库详情对齐与原生稳定性 | [详情/TLS 阶段的有限回归与历史失败](testing/reports/2026-11-16-library-alignment-stability/README.md) |

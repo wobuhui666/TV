@@ -682,7 +682,7 @@ jobs:
                        'com.fongmi.android.tv.ui.TmdbConnectionSettingsIntegrationTest': 1,
                        'com.fongmi.android.tv.db.LibraryMigrationAndroidTest': 3,
                        'com.fongmi.android.tv.test.ConscryptLifecycleAndroidTest': 2},
-              'library': {'com.fongmi.android.tv.ui.activity.LibraryExperienceAndroidTest': 67,
+              'library': {'com.fongmi.android.tv.ui.activity.LibraryExperienceAndroidTest': 69,
                           'com.fongmi.android.tv.ui.activity.LibraryResourcesControllerAndroidTest': 3,
                           'com.fongmi.android.tv.source.SourceReliabilityStoreAndroidTest': 2},
           }
