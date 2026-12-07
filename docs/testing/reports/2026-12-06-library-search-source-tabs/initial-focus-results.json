@@ -1,0 +1,124 @@
+{
+  "date": "2026-12-06",
+  "baseCommit": "db9f08f32b22a162c41b07b169fd86508b900fda",
+  "workingTreeChanges": true,
+  "environment": {
+    "device": "X20",
+    "androidApi": 29,
+    "abi": "arm64-v8a",
+    "jdk": "21",
+    "compileSdk": "37.0",
+    "applicationId": "com.fongmi.android.tv.searchfocus.preview",
+    "content": "Offline TMDB/source/artwork fixtures"
+  },
+  "sourceSha256": {
+    "app/src/leanback/java/com/fongmi/android/tv/ui/activity/LibrarySearchActivity.java": "d29d78773e7a6142996bba15437cbafc34f1446c33a6921203a8933910b0d4ee",
+    "app/src/tvPreviewTest/java/com/fongmi/android/tv/ui/activity/LibraryExperienceAndroidTest.java": "6ad63963ec43f524216a99d4daab25accdfdcac460103bfd427fd40ac7f8c017",
+    "app/src/androidTest/java/com/fongmi/android/tv/test/NativeUiEvidence.java": "f5ec955a506d5ea87c8f3e519b67579a255f07b0499f5783b0e8b803e3b0ac45"
+  },
+  "android": {
+    "tests": 8,
+    "failures": 0,
+    "cases": [
+      {
+        "class": "com.fongmi.android.tv.ui.activity.LibraryExperienceAndroidTest",
+        "test": "searchKeepsTheTitleOutOfRemoteFocus",
+        "code": 0
+      },
+      {
+        "class": "com.fongmi.android.tv.ui.activity.LibraryExperienceAndroidTest",
+        "test": "sourceFolderSearchUsesClassicArtworkAndRestoresItsPosterAfterBack",
+        "code": 0
+      },
+      {
+        "class": "com.fongmi.android.tv.ui.activity.LibraryExperienceAndroidTest",
+        "test": "folderOnlyResultsFocusThePosterWhenMetadataFails",
+        "code": 0
+      },
+      {
+        "class": "com.fongmi.android.tv.ui.activity.LibraryExperienceAndroidTest",
+        "test": "unifiedSearchShowsOneWorkWithTwoResourcesAndASourceSupplement",
+        "code": 0
+      },
+      {
+        "class": "com.fongmi.android.tv.ui.activity.LibraryExperienceAndroidTest",
+        "test": "browsingSourceGroupsKeepsTheFocusedPosterWhenCatalogArrivesAboveIt",
+        "code": 0
+      },
+      {
+        "class": "com.fongmi.android.tv.ui.activity.LibraryExperienceAndroidTest",
+        "test": "sourceResultsWaitForTheFirstCatalogPosterBeforeFinishingInitialFocus",
+        "code": 0
+      },
+      {
+        "class": "com.fongmi.android.tv.ui.activity.LibraryExperienceAndroidTest",
+        "test": "emptyCatalogFocusesTheExistingSourcePoster",
+        "code": 0
+      },
+      {
+        "class": "com.fongmi.android.tv.ui.activity.LibraryExperienceAndroidTest",
+        "test": "tmdbFailurePreservesSourceResults",
+        "code": 0
+      }
+    ]
+  },
+  "unit": {
+    "tests": 1484,
+    "failures": 1,
+    "errors": 0,
+    "skipped": 0,
+    "failedTests": [
+      "com.fongmi.android.tv.update.UpdateDownloaderTest#localFinalizationFailureDoesNotRetryAnotherSourceEvenWithoutHash"
+    ],
+    "searchSuites": [
+      {
+        "name": "com.fongmi.android.tv.model.BoundedSearchBatchTest",
+        "tests": "8",
+        "failures": "0",
+        "errors": "0"
+      },
+      {
+        "name": "com.fongmi.android.tv.utils.SearchResultFilterTest",
+        "tests": "8",
+        "failures": "0",
+        "errors": "0"
+      },
+      {
+        "name": "com.fongmi.android.tv.source.LibrarySearchIndexTest",
+        "tests": "18",
+        "failures": "0",
+        "errors": "0"
+      },
+      {
+        "name": "com.fongmi.android.tv.model.DiscoverSourceSearchTest",
+        "tests": "7",
+        "failures": "0",
+        "errors": "0"
+      }
+    ]
+  },
+  "apks": [
+    {
+      "applicationId": "com.fongmi.android.tv.searchfocus.preview",
+      "bytes": 119688498,
+      "sha256": "f11475782497f9b2974982c304d73d8c8d2b807cdb29c3e2334b30b3e7a2d699"
+    },
+    {
+      "applicationId": "com.fongmi.android.tv.searchfocus.preview.test",
+      "bytes": 2575622,
+      "sha256": "2bc7660359833bce98bf1f030d124bcf5d3738375863487c544fc89de2f5e390"
+    }
+  ],
+  "firstAndroidRun": {
+    "tests": 8,
+    "failures": 1,
+    "failedTest": "sourceResultsWaitForTheFirstCatalogPosterBeforeFinishingInitialFocus",
+    "expectedFirstWorkTopPx": 16,
+    "actualFirstWorkTopPx": -221
+  },
+  "limits": [
+    "Current UI run covers X20 API 29 only",
+    "Offline content; no live TMDB/source timing validation",
+    "No current API 24/34 or lint run"
+  ]
+}

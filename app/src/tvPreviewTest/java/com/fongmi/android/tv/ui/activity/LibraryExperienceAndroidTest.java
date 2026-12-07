@@ -30,6 +30,7 @@ import androidx.test.uiautomator.UiObject2;
 import androidx.test.uiautomator.Until;
 
 import com.fongmi.android.tv.App;
+import com.fongmi.android.tv.BuildConfig;
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.api.TmdbLibraryApi;
 import com.fongmi.android.tv.api.config.VodConfig;
@@ -118,7 +119,7 @@ public final class LibraryExperienceAndroidTest {
     private final Map<String, byte[]> artwork = new HashMap<>();
     private OkHttpClient original, originalTmdb, fixture;
     private Object originalSites, originalHome, originalConfig;
-    private boolean series, anime, noSources, tmdbFails, holdDetails, holdSearch, summaryTypesMissing;
+    private boolean series, anime, noSources, tmdbFails, holdDetails, holdSearch, emptySearch, summaryTypesMissing;
     private boolean directPrefetch, fallbackLogo, reorderedEpisodes, generatedEpisodes, absoluteEpisodes, holdLink;
     private boolean multipleSeasons, holdSecondSeason, multipleLines, longSeason, mixedQualities;
     private int versionCount;
@@ -128,7 +129,8 @@ public final class LibraryExperienceAndroidTest {
     private String failedDetailSite = "", failedPlaybackSite = "", heldDetailSite = "", heldDetailId = "";
 
     @Before public void setup() throws Exception {
-        assertEquals("Only an isolated preview application", "com.fongmi.android.tv.preview", instrumentation.getTargetContext().getPackageName());
+        assertTrue("Only an isolated preview application", BuildConfig.APPLICATION_ID.endsWith(".preview"));
+        assertEquals("The configured preview is the test target", BuildConfig.APPLICATION_ID, instrumentation.getTargetContext().getPackageName());
         File external = instrumentation.getTargetContext().getExternalFilesDir(null);
         assertNotNull("Target external files directory is available", external);
         File root = new File(external, "library-fixtures");
@@ -208,7 +210,6 @@ public final class LibraryExperienceAndroidTest {
                             && "2".equals(url.queryParameter("pg")) && folderSecondPageAttempts.getAndIncrement() == 0) throw new IOException("Fixture page retry");
                     body = sourceResponse(url).getBytes(java.nio.charset.StandardCharsets.UTF_8);
                 } else {
-                    if (tmdbFails) throw new IOException("Offline TMDB failure");
                     if (holdSecondSeason && url.encodedPath().endsWith("/season/2")) {
                         seasonEntered.countDown();
                         try { if (!releaseSeason.await(45, TimeUnit.SECONDS)) throw new IOException("Held season timed out"); }
@@ -219,6 +220,7 @@ public final class LibraryExperienceAndroidTest {
                         try { if (!releaseSearch.await(45, TimeUnit.SECONDS)) throw new IOException("Held TMDB search timed out"); }
                         catch (InterruptedException error) { Thread.currentThread().interrupt(); throw new IOException(error); }
                     }
+                    if (tmdbFails) throw new IOException("Offline TMDB failure");
                     body = metadataResponse(url).getBytes(java.nio.charset.StandardCharsets.UTF_8);
                 }
                 return new Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(200).message("Offline library fixture").body(ResponseBody.create(body, MediaType.get(contentType))).build();
@@ -626,12 +628,55 @@ public final class LibraryExperienceAndroidTest {
         assertEquals(0, plays.get());
     }
 
-    @Test public void tmdbFailurePreservesSourceResults() {
-        tmdbFails = true;
+    @Test public void sourceResultsWaitForTheFirstCatalogPosterBeforeFinishingInitialFocus() throws Exception {
+        holdSearch = true;
         LibrarySearchActivity search = (LibrarySearchActivity) instrumentation.startActivitySync(new Intent(instrumentation.getTargetContext(), LibrarySearchActivity.class)
                 .putExtra("keyword", "野兽之心").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); activities.add(search);
+        assertTrue("TMDB search is in flight", searchEntered.await(10, TimeUnit.SECONDS));
+        RecyclerView results = search.findViewById(R.id.results);
+        LibrarySearchAdapter adapter = (LibrarySearchAdapter) results.getAdapter();
+        await("Source posters render while TMDB is pending", () -> adapter.firstSourcePosition() >= 0
+                && !results.hasPendingAdapterUpdates() && !(boolean) field(search, "renderPending") && search.hasWindowFocus());
+        instrumentation.waitForIdleSync();
+        assertTrue("Early source results leave initial focus pending", (boolean) field(search, "initialFocus"));
+        NativeUiEvidence.capture("library-search-before-catalog-focus");
+
+        releaseSearch.countDown();
+        await("The first TMDB poster receives initial focus", () -> searchComplete(search) && adapter.keyAt(0).startsWith("work:")
+                && !results.hasPendingAdapterUpdates() && !results.isLayoutRequested() && results.getScrollState() == RecyclerView.SCROLL_STATE_IDLE
+                && results.findViewHolderForAdapterPosition(0) != null && search.getCurrentFocus() == results.findViewHolderForAdapterPosition(0).itemView);
+        main(() -> {
+            assertEquals("Catalog arrival keeps the viewport at the top", 0, ((GridLayoutManager) results.getLayoutManager()).findFirstVisibleItemPosition());
+            assertEquals("The first work starts at the list's top padding", results.getPaddingTop(), results.findViewHolderForAdapterPosition(0).itemView.getTop());
+        });
+        NativeUiEvidence.capture("library-search-initial-catalog-focus");
+    }
+
+    @Test public void emptyCatalogFocusesTheExistingSourcePoster() throws Exception {
+        emptySearch = holdSearch = true;
+        LibrarySearchActivity search = (LibrarySearchActivity) instrumentation.startActivitySync(new Intent(instrumentation.getTargetContext(), LibrarySearchActivity.class)
+                .putExtra("keyword", "野兽之心").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); activities.add(search);
+        assertTrue("TMDB search is in flight", searchEntered.await(10, TimeUnit.SECONDS));
+        LibrarySearchAdapter adapter = (LibrarySearchAdapter) ((RecyclerView) search.findViewById(R.id.results)).getAdapter();
+        await("Sources finish rendering before the empty catalog response", () -> adapter.firstSourcePosition() >= 0
+                && !(boolean) field(search, "sourceLoading") && !(boolean) field(search, "renderPending"));
+        releaseSearch.countDown();
+        awaitInitialSourceFocus(search);
+        assertEquals(0, plays.get());
+    }
+
+    @Test public void tmdbFailurePreservesSourceResults() throws Exception {
+        tmdbFails = holdSearch = true;
+        LibrarySearchActivity search = (LibrarySearchActivity) instrumentation.startActivitySync(new Intent(instrumentation.getTargetContext(), LibrarySearchActivity.class)
+                .putExtra("keyword", "野兽之心").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); activities.add(search);
+        assertTrue("TMDB search is in flight", searchEntered.await(10, TimeUnit.SECONDS));
+        LibrarySearchAdapter adapter = (LibrarySearchAdapter) ((RecyclerView) search.findViewById(R.id.results)).getAdapter();
+        await("Sources finish rendering before the catalog failure", () -> adapter.firstSourcePosition() >= 0
+                && !(boolean) field(search, "sourceLoading") && !(boolean) field(search, "renderPending"));
+        releaseSearch.countDown();
         await("Source response despite metadata failure", () -> searchComplete(search) && (boolean) field(search, "tmdbError"));
         assertFalse(((com.fongmi.android.tv.source.LibrarySearchIndex.Snapshot) field(search, "snapshot")).supplements().isEmpty());
+        awaitInitialSourceFocus(search);
         assertEquals(0, plays.get());
     }
 
@@ -729,10 +774,9 @@ public final class LibraryExperienceAndroidTest {
             LibrarySearchAdapter adapter = (LibrarySearchAdapter) results.getAdapter();
             await("Both source groups render before metadata", () -> adapter.sourceSections().size() == 2 && adapter.getItemCount() == 54);
             assertEquals(List.of("影视源一", "影视源二"), adapter.sourceSections().stream().map(LibrarySearchAdapter.Row::getHeading).toList());
-            await("The first source poster takes initial focus before scrolling", () -> {
-                RecyclerView.ViewHolder holder = results.findViewHolderForAdapterPosition(adapter.firstSourcePosition());
-                return holder != null && holder.itemView == search.getCurrentFocus();
-            });
+            await("The first source poster is available for browsing before metadata", () -> results.findViewHolderForAdapterPosition(adapter.firstSourcePosition()) != null);
+            main(() -> assertTrue(results.findViewHolderForAdapterPosition(adapter.firstSourcePosition()).itemView.requestFocus()));
+            instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_RIGHT);
 
             LibrarySearchIndex.Snapshot before = (LibrarySearchIndex.Snapshot) field(search, "snapshot");
             Vod entry = before.supplements().stream().filter(vod -> vod.getSiteKey().equals("fixture-b") && vod.getId().equals("supplement-8")).findFirst().orElseThrow();
@@ -1803,6 +1847,14 @@ public final class LibraryExperienceAndroidTest {
         return !(boolean) field(search, "sourceLoading") && !(boolean) field(search, "tmdbLoading")
                 && !(boolean) field(search, "matching") && !(boolean) field(search, "renderPending");
     }
+    private void awaitInitialSourceFocus(LibrarySearchActivity search) {
+        RecyclerView results = search.findViewById(R.id.results);
+        LibrarySearchAdapter adapter = (LibrarySearchAdapter) results.getAdapter();
+        await("The source poster receives focus after TMDB finishes without works", () -> searchComplete(search)
+                && results.findViewHolderForAdapterPosition(adapter.firstSourcePosition()) != null
+                && results.findViewHolderForAdapterPosition(adapter.firstSourcePosition()).itemView == search.getCurrentFocus()
+                && !(boolean) field(search, "initialFocus"));
+    }
     private void chooseResource(LibraryDetailActivity detail, String site) {
         chooseResourceFocus(detail, site);
         instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
@@ -2108,6 +2160,7 @@ public final class LibraryExperienceAndroidTest {
     }
 
     private String metadataResponse(okhttp3.HttpUrl url) {
+        if (emptySearch && url.encodedPath().contains("/search/multi")) return "{\"page\":1,\"total_pages\":1,\"results\":[]}";
         if (url.encodedPath().endsWith("/images")) return "{\"logos\":[{\"iso_639_1\":\"ja\",\"file_path\":\"/anime-logo.png\"}]}";
         if (url.encodedPath().contains("/search/tv")) return "{\"page\":1,\"total_pages\":1,\"results\":[{\"id\":101,\"media_type\":\"tv\",\"name\":\"锦金钗\",\"first_air_date\":\"2026-10-01\",\"poster_path\":\"/series-backdrop.jpg\"}]}";
         if (url.encodedPath().contains("/search/")) return "{\"page\":1,\"total_pages\":1,\"results\":[{\"id\":102,\"media_type\":\"movie\",\"title\":\"野兽之心\",\"release_date\":\"2026-09-19\",\"poster_path\":\"/movie-backdrop.jpg\"}]}";

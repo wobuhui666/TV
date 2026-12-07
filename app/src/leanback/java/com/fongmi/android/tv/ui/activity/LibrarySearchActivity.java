@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.graphics.Rect;
 import android.os.Bundle;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewTreeObserver;
 import android.widget.TextView;
@@ -81,6 +82,7 @@ public final class LibrarySearchActivity extends BaseActivity {
         siteViewModel = new ViewModelProvider(this).get(SiteViewModel.class);
         siteViewModel.getAction().observe(this, result -> { if (result != null) Notify.show(result.getMsg()); });
         adapter = new LibrarySearchAdapter(cardWidth(), getResources().getDimensionPixelSize(R.dimen.library_search_source_bar_height), item -> {
+            cancelRequestedFocus();
             if (item.isAction()) siteViewModel.action(item.getSiteKey(), item.getAction());
             else LibraryNavigation.open(this, item, null);
         });
@@ -245,7 +247,7 @@ public final class LibrarySearchActivity extends BaseActivity {
     }
 
     private void renderResults(boolean preserve) {
-        LibrarySearchAdapter.Results rows = preserve ? adapter.retainFocused(prepared, binding.results, siteOrder) : prepared;
+        LibrarySearchAdapter.Results rows = preserve && !initialFocus ? adapter.retainFocused(prepared, binding.results, siteOrder) : prepared;
         if (!selectedSite.isEmpty() && rows.getGroups().stream().noneMatch(group -> group.getKey().equals(selectedSite))) {
             selectedSite = "";
             lastSourceCard = null;
@@ -254,8 +256,9 @@ public final class LibrarySearchActivity extends BaseActivity {
         int ticket = generation;
         String site = selectedSite;
         renderPending = true;
-        adapter.submitRows(rows.rows(site), binding.results, preserve && !alignSource, () -> {
+        adapter.submitRows(rows.rows(site), binding.results, preserve && !initialFocus && !alignSource, () -> {
             if (isInactive() || ticket != generation) return;
+            if (initialFocus) grid.scrollToPositionWithOffset(0, 0);
             int anchor = adapter.sourceBarPosition();
             int offset = Math.max(0, (int) binding.sourceBar.getTranslationY() - binding.results.getPaddingTop());
             sourceBar.show(rows.getGroups(), site, anchor);
@@ -323,12 +326,22 @@ public final class LibrarySearchActivity extends BaseActivity {
         if (!initialFocus) return;
         int position = adapter.firstCardPosition();
         if (position < 0) return;
-        RecyclerView.ViewHolder first = binding.results.findViewHolderForAdapterPosition(position);
-        if (first != null && first.itemView.requestFocus()) initialFocus = false;
+        // Early source results must not finish initial focus before TMDB is rendered.
+        if (adapter.isSource(position) && (tmdbLoading || renderPending)) return;
+        if (requestPosterFocus(position)) {
+            initialFocus = false;
+            binding.results.stopScroll();
+        }
+        grid.scrollToPositionWithOffset(0, 0);
     }
 
     private void cancelRequestedFocus() {
         initialFocus = false;
+    }
+
+    @Override public boolean dispatchTouchEvent(MotionEvent event) {
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN) cancelRequestedFocus();
+        return super.dispatchTouchEvent(event);
     }
 
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
@@ -455,6 +468,8 @@ public final class LibrarySearchActivity extends BaseActivity {
             setStatusText(binding.emptyMessage, getString(empty));
         }
         binding.retrySearch.setVisibility(!hasResults && !pending && (tmdbError || sourceError) ? View.VISIBLE : View.GONE);
+        // Empty/error responses can finish without another RecyclerView layout.
+        requestInitialFocus();
     }
 
     private int searchProgress() {
