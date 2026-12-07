@@ -4,7 +4,8 @@
 
 | 日期 | 报告 | 主要范围与限制 |
 | --- | --- | --- |
-| 2026-12-06 | [媒体库搜索站源横排](reports/2026-12-06-library-search-source-tabs/README.md) | 115 项 API 34 回归，深浅主题截图，DBBOXH3S 真机验证观影筛选、固定站源条与目录返回 |
+| 2026-12-06 | [影探与 X20 实播](reports/2026-12-06-yingtan-x20/README.md) | jsdmirror 加载、代理 Range 回归、实际视频和跳转、坚果云配置回读 |
+| 2026-12-06 | [媒体库搜索站源横排](reports/2026-12-06-library-search-source-tabs/README.md) | X20 初始焦点与进入位置 8 项通过、搜索单测 41 项通过；全量单测另有 1 项更新下载失败。此前 115 项 API 34 回归及 DBBOXH3S 筛选、固定站源条与返回验证见报告 |
 | 2026-12-05 | [DBBOXH3S 的 4K 播放](reports/2026-12-05-dbboxh3s-4k-playback/README.md) | H.264 4K60 和 HEVC Main 10 PQ 4K24 本地实播，比较 Exo／MPV，并核对 Rockchip 硬解能力申报 |
 | 2026-12-03 | [媒体库线路标签](reports/2026-12-03-library-version-line-tabs/README.md) | API 34 模拟器核对标签居中及遥控切线路，重跑 111 项 Android 回归通过 |
 | 2026-12-03 | [媒体库播放按钮居中](reports/2026-12-03-library-play-button-centering/README.md) | API 34 测量播放图标与文字的垂直偏移，111 项 Android 回归和 1,464 项单测通过 |
