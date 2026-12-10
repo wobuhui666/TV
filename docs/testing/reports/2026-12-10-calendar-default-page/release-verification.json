@@ -1,0 +1,59 @@
+{
+  "recordedAt": "2026-12-10T16:17:33.769849+00:00",
+  "sourceCommit": "731be71e4c1d8123f992f7ccdb29cf855d349b77",
+  "tag": "build-48587680089-1",
+  "url": "https://github.com/wobuhui666/TV/releases/tag/build-48587680089-1",
+  "versionCode": 220081775,
+  "versionName": "5.8.7+20261210.160255",
+  "previousVersionCode": 219819725,
+  "previousVersionName": "5.8.7+20261207.151525",
+  "apkCount": 4,
+  "otaManifestCount": 2,
+  "allChecksPassed": true,
+  "assets": [
+    {
+      "file": "leanback-arm64_v8a.apk",
+      "packageName": "com.fongmi.android.tv",
+      "abi": "arm64-v8a",
+      "size": 106948750,
+      "sha256": "d47612a683ba31024409308e442d50a77ef0859ebc699c3d876719a378c339dc",
+      "minSdk": 24,
+      "signatureV2": true,
+      "certificateSha256": "d02c97644246b64be6d3971c7a6604f95b06232d7c33a4333f9b00660a8f7d28",
+      "calendarDefaultModePresent": true
+    },
+    {
+      "file": "leanback-armeabi_v7a.apk",
+      "packageName": "com.fongmi.android.tv",
+      "abi": "armeabi-v7a",
+      "size": 103266866,
+      "sha256": "a0e33ae86d31ed1372296b249fd1dba05f59e6617dbd02c3cf0b36238ee820d6",
+      "minSdk": 24,
+      "signatureV2": true,
+      "certificateSha256": "d02c97644246b64be6d3971c7a6604f95b06232d7c33a4333f9b00660a8f7d28",
+      "calendarDefaultModePresent": true
+    },
+    {
+      "file": "leanback-arm64_v8a-coexist.apk",
+      "packageName": "com.wobuhui666.android.tv",
+      "abi": "arm64-v8a",
+      "size": 106948806,
+      "sha256": "90c8ebfb90d19225e404a96c951a3654a494be2f0ade1529925f5cf77ed96984",
+      "minSdk": 24,
+      "signatureV2": true,
+      "certificateSha256": "d02c97644246b64be6d3971c7a6604f95b06232d7c33a4333f9b00660a8f7d28",
+      "calendarDefaultModePresent": true
+    },
+    {
+      "file": "leanback-armeabi_v7a-coexist.apk",
+      "packageName": "com.wobuhui666.android.tv",
+      "abi": "armeabi-v7a",
+      "size": 103266970,
+      "sha256": "e35eeeed11593ed32b2d46a8754f2ea7ea5ca45e294c3af3dd017240f2a7f085",
+      "minSdk": 24,
+      "signatureV2": true,
+      "certificateSha256": "d02c97644246b64be6d3971c7a6604f95b06232d7c33a4333f9b00660a8f7d28",
+      "calendarDefaultModePresent": true
+    }
+  ]
+}
