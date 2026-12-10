@@ -57,6 +57,7 @@
     <string name="calendar_reconnect">Reconnect account</string>
     <string name="calendar_aggregate">All sources</string>
     <string name="calendar_settings">Settings</string>
+    <string name="calendar_default_mode">Default page</string>
     <string name="calendar_filters">Filter &amp; sort</string>
     <string name="calendar_save_targets">Save follows to</string>
     <string name="calendar_local">Local</string>

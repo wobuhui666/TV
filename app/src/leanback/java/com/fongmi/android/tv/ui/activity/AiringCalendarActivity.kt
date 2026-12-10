@@ -105,7 +105,8 @@ class AiringCalendarActivity : BaseActivity(), AiringCalendarView.Listener {
     override fun initView(savedInstanceState: Bundle?) {
         selection = CalendarSelection.fromId(savedInstanceState?.getString("provider") ?: CalendarPreferences.selection.id)
         provider = selection.provider ?: CalendarProvider.TMDB
-        mode = savedInstanceState?.getString("mode")?.takeIf { it == "following" } ?: "public"
+        mode = savedInstanceState?.getString("mode")?.takeIf { it == "public" || it == "following" }
+            ?: CalendarPreferences.defaultMode
         selectedDate = parseDate(savedInstanceState?.getString("date")) ?: today
         weekStart = AiringCalendarRepository.weekStart(selectedDate)
         binding.calendarRoot.setListener(this)
