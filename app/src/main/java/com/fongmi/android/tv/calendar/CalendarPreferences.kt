@@ -12,6 +12,9 @@ object CalendarPreferences {
     var selection: CalendarSelection
         get() = CalendarSelection.fromId(prefs.getString("selection", null) ?: CalendarAccountStore.savedProviderId())
         set(value) { prefs.edit().putString("selection", value.id).apply() }
+    var defaultMode: String
+        get() = prefs.getString("default_mode", "public")?.takeIf { it == "following" } ?: "public"
+        set(value) { prefs.edit().putString("default_mode", value.takeIf { it == "following" } ?: "public").apply() }
     var targets: Set<CalendarFollowTarget>
         get() = prefs.getStringSet("targets", setOf("LOCAL")).orEmpty().mapNotNull { raw ->
             CalendarFollowTarget.entries.firstOrNull { it.name == raw }

@@ -4,6 +4,7 @@
 
 | 日期 | 报告 | 主要范围与限制 |
 | --- | --- | --- |
+| 2026-12-10 | [日历默认页面](reports/2026-12-10-calendar-default-page/README.md) | Issue #148；133 项 JVM 回归、TV Debug 构建通过；日历资源零 lint 问题，完整源码 lint 及设备验证未完成 |
 | 2026-12-06 | [影探与 X20 实播](reports/2026-12-06-yingtan-x20/README.md) | jsdmirror 加载、代理 Range 回归、实际视频和跳转、坚果云配置回读 |
 | 2026-12-06 | [媒体库搜索站源横排](reports/2026-12-06-library-search-source-tabs/README.md) | X20 初始焦点与进入位置 8 项通过、搜索单测 41 项通过；全量单测另有 1 项更新下载失败。此前 115 项 API 34 回归及 DBBOXH3S 筛选、固定站源条与返回验证见报告 |
 | 2026-12-05 | [DBBOXH3S 的 4K 播放](reports/2026-12-05-dbboxh3s-4k-playback/README.md) | H.264 4K60 和 HEVC Main 10 PQ 4K24 本地实播，比较 Exo／MPV，并核对 Rockchip 硬解能力申报 |

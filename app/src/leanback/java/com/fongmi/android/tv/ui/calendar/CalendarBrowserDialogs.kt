@@ -22,17 +22,26 @@ internal class CalendarBrowserDialogs(private val activity: Activity,
     }
 
     fun settings() {
-        val labels = listOf(text(R.string.calendar_save_targets), text(R.string.calendar_bangumi_connection),
+        val labels = listOf(text(R.string.calendar_default_mode) + ": " +
+            text(if (CalendarPreferences.defaultMode == "following") R.string.calendar_following else R.string.calendar_public),
+            text(R.string.calendar_save_targets), text(R.string.calendar_bangumi_connection),
             text(R.string.calendar_bangumi_images) + ": " + text(if (CalendarPreferences.imageAcceleration) R.string.calendar_on else R.string.calendar_off),
             "Trakt · ${text(R.string.calendar_account)}", "Bangumi · ${text(R.string.calendar_account)}")
         JetStreamDialogDecor.tintButtons(MaterialAlertDialogBuilder(activity).setTitle(R.string.calendar_settings)
             .setItems(labels.toTypedArray()) { _, index -> when (index) {
-                0 -> targets()
-                1 -> connection()
-                2 -> { CalendarPreferences.imageAcceleration = !CalendarPreferences.imageAcceleration; changed(false) }
-                3 -> accounts(CalendarProvider.TRAKT)
-                4 -> accounts(CalendarProvider.BANGUMI)
+                0 -> defaultMode()
+                1 -> targets()
+                2 -> connection()
+                3 -> { CalendarPreferences.imageAcceleration = !CalendarPreferences.imageAcceleration; changed(false) }
+                4 -> accounts(CalendarProvider.TRAKT)
+                5 -> accounts(CalendarProvider.BANGUMI)
             } }.setNegativeButton(R.string.dialog_negative, null).show())
+    }
+
+    private fun defaultMode() = choices(R.string.calendar_default_mode,
+        listOf(text(R.string.calendar_public), text(R.string.calendar_following)),
+        if (CalendarPreferences.defaultMode == "following") 1 else 0) { index ->
+        CalendarPreferences.defaultMode = if (index == 1) "following" else "public"
     }
 
     private fun targets() {
