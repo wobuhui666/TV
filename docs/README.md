@@ -31,6 +31,7 @@
 
 | 主题 | 从这里开始 |
 | --- | --- |
+| CCTV4K Exo 黑屏修复 | [X20 画质优先真 4K 出画、分片解码与覆盖限制](testing/reports/2026-12-10-cctv4k-exo/README.md) |
 | 日历默认页面 | [Issue #148 的 X20 截图、回归与四包发布校验](testing/reports/2026-12-10-calendar-default-page/README.md) |
 | DBBOXH3S 的 4K 播放 | [Exo、MPV 实播及 Rockchip 解码能力](testing/reports/2026-12-05-dbboxh3s-4k-playback/README.md) |
 | 媒体库线路标签 | [选中与焦点截图、遥控器验证](testing/reports/2026-12-03-library-version-line-tabs/README.md) |

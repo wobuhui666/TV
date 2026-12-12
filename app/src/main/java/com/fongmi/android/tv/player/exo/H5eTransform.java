@@ -52,6 +52,25 @@ public final class H5eTransform {
         return result;
     }
 
+    interface VideoPayloadProcessor {
+        byte[] process(int pid, byte[] payload) throws IOException;
+    }
+
+    /** Shared TS/PES repacking for session-based transforms; original bytes stay immutable. */
+    static byte[] transformVideoPayloads(byte[] segment, int maxBytes, VideoPayloadProcessor processor) throws IOException {
+        if (segment.length > maxBytes) throw new IOException("Video segment exceeds size limit");
+        byte[] result = segment;
+        for (Pes pes : readPesPackets(segment)) {
+            byte[] payload = pes.payload(segment);
+            if (payload == null) throw new IOException("Incomplete video PES payload");
+            byte[] converted = processor.process(pes.pid, payload);
+            if (converted == payload) continue;
+            if (result == segment) result = segment.clone();
+            pes.write(segment, result, converted);
+        }
+        return result;
+    }
+
     private static List<Pes> readPesPackets(byte[] data) {
         List<Pes> packets = new ArrayList<>();
         if (data.length == 0 || data.length % TS_PACKET_SIZE != 0) return packets;
@@ -102,7 +121,7 @@ public final class H5eTransform {
                 && data[nal.start + 2] == 1 && data[nal.start + 3] == 9;
     }
 
-    private static Nal nextNal(byte[] data, int from) {
+    static Nal nextNal(byte[] data, int from) {
         int prefix = findStartCode(data, from);
         while (prefix >= 0) {
             int start = prefix + (data[prefix + 2] == 1 ? 3 : 4);
@@ -196,7 +215,7 @@ public final class H5eTransform {
         for (int i = 0; i < 4; i++) data[offset + i] = (byte) (value >>> (8 * i));
     }
 
-    private static final class Nal {
+    static final class Nal {
         final int start;
         final int end;
 

@@ -219,3 +219,4 @@
   public androidx.appcompat.app.AlertDialog$Builder setNegativeButton(int, android.content.DialogInterface$OnClickListener);
   public androidx.appcompat.app.AlertDialog create();
 }
+-keep class androidx.media3.exoplayer.hls.CmgNativeRuntime { *; }

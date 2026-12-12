@@ -118,7 +118,8 @@ public class MediaSourceFactory implements MediaSource.Factory {
         // Every item owns an immutable header snapshot. Preparing the next item must not
         // change the cookies/authorization used by current playback or its retries.
         DataSource.Factory upstream = createUpstreamDataSourceFactory(ExoUtil.extractHeaders(mediaItem), callFactory);
-        DefaultMediaSourceFactory factory = new DefaultMediaSourceFactory(getCacheDataSource(upstream), subtitles == null ? getExtractorsFactory() : subtitles.extractors(getExtractorsFactory(), mediaItem));
+        CmgSession cmg = CmgSession.create(mediaItem.localConfiguration == null ? null : mediaItem.localConfiguration.uri);
+        DefaultMediaSourceFactory factory = new DefaultMediaSourceFactory(getCacheDataSource(upstream, cmg), subtitles == null ? getExtractorsFactory() : subtitles.extractors(getExtractorsFactory(), mediaItem));
         if (subtitles != null) factory.setSubtitleParserFactory(subtitles.parserFactory());
         if (subtitles == null) return factory.createMediaSource(mediaItem);
         java.util.List<MediaItem.SubtitleConfiguration> normal = new java.util.ArrayList<>();
@@ -164,9 +165,13 @@ public class MediaSourceFactory implements MediaSource.Factory {
     }
 
     private DataSource.Factory getCacheDataSource(DataSource.Factory upstreamFactory) {
+        return getCacheDataSource(upstreamFactory, null);
+    }
+
+    private DataSource.Factory getCacheDataSource(DataSource.Factory upstreamFactory, CmgSession cmg) {
         // Cached resources retain their original bytes and offsets. Transform after cache
         // reads as well as network reads, then expose offsets in the decoded TS segment.
-        return new H5eDataSource.Factory(new CacheDataSource.Factory().setCache(getCache()).setUpstreamDataSourceFactory(upstreamFactory).setCacheWriteDataSinkFactory(null).setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR));
+        return new H5eDataSource.Factory(new CacheDataSource.Factory().setCache(getCache()).setUpstreamDataSourceFactory(upstreamFactory).setCacheWriteDataSinkFactory(null).setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR), cmg);
     }
 
     private HttpDataSource.Factory getHttpDataSourceFactory() {

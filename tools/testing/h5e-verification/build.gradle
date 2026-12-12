@@ -7,8 +7,16 @@ def syncAdapterSources = tasks.register('syncAdapterSources', Sync) {
     from(rootProject.file('app/src/main/java')) {
         include 'com/fongmi/android/tv/player/exo/H5eTransform.java'
         include 'com/fongmi/android/tv/player/exo/H5eDataSource.java'
+        include 'com/fongmi/android/tv/player/exo/CmgSession.kt'
+        include 'androidx/media3/exoplayer/hls/CmgNativeRuntime.java'
     }
     into(adapterSources)
+}
+
+def syncCmgNative = tasks.register('syncCmgNative', Sync) {
+    dependsOn ':app:prepareCmgNative'
+    from project(':app').layout.buildDirectory.dir('generated/cmg-jni')
+    into layout.buildDirectory.dir('generated/cmg-jni')
 }
 
 android {
@@ -20,6 +28,8 @@ android {
     }
     sourceSets {
         main.java.srcDirs = [adapterSources.get().asFile]
+        main.kotlin.srcDirs = [adapterSources.get().asFile]
+        main.jniLibs.srcDir layout.buildDirectory.dir('generated/cmg-jni')
         androidTest.assets.srcDirs += [layout.buildDirectory.dir('generated/h5e-fixtures').get().asFile]
     }
     compileOptions {
@@ -29,7 +39,7 @@ android {
     }
 }
 
-tasks.named('preBuild').configure { dependsOn syncAdapterSources }
+tasks.named('preBuild').configure { dependsOn syncAdapterSources, syncCmgNative }
 
 dependencies {
     implementation libs.annotation
