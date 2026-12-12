@@ -27,24 +27,36 @@ final class H5eDataSource implements DataSource {
     static final class Factory implements DataSource.Factory {
 
         private final DataSource.Factory upstream;
+        private final CmgSession cmg;
 
         Factory(DataSource.Factory upstream) {
+            this(upstream, null);
+        }
+
+        Factory(DataSource.Factory upstream, @Nullable CmgSession cmg) {
             this.upstream = upstream;
+            this.cmg = cmg;
         }
 
         @NonNull
         @Override
         public DataSource createDataSource() {
-            return new H5eDataSource(upstream.createDataSource());
+            return new H5eDataSource(upstream.createDataSource(), cmg);
         }
     }
 
     private final DataSource upstream;
+    private final CmgSession cmg;
     private final Object lock = new Object();
     private Session session;
 
     H5eDataSource(DataSource upstream) {
+        this(upstream, null);
+    }
+
+    H5eDataSource(DataSource upstream, @Nullable CmgSession cmg) {
         this.upstream = upstream;
+        this.cmg = cmg;
     }
 
     static boolean handles(Uri uri) {
@@ -61,7 +73,9 @@ final class H5eDataSource implements DataSource {
 
     @Override
     public long open(@NonNull DataSpec dataSpec) throws IOException {
-        Session current = new Session(handles(dataSpec.uri));
+        boolean nativeTransform = cmg != null && cmg.handles(dataSpec.uri);
+        Session current = new Session(nativeTransform || handles(dataSpec.uri),
+                nativeTransform ? CmgSession.MAX_SEGMENT_BYTES : MAX_SEGMENT_BYTES);
         synchronized (lock) {
             if (session != null) throw new IllegalStateException("Data source is already open");
             session = current;
@@ -76,7 +90,10 @@ final class H5eDataSource implements DataSource {
             DataSpec fullSegment = dataSpec.buildUpon().setPosition(0).setLength(C.LENGTH_UNSET).build();
             long length = upstream.open(fullSegment);
             checkCanceled(current);
-            byte[] data = H5eTransform.transform(readSegment(current, length));
+            byte[] original = readSegment(current, length);
+            byte[] data = nativeTransform
+                    ? cmg.transform(original, upstream.getResponseHeaders(), () -> checkCanceled(current))
+                    : H5eTransform.transform(original);
             checkCanceled(current);
             if (dataSpec.position > data.length) {
                 throw new DataSourceException(PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE);
@@ -111,15 +128,15 @@ final class H5eDataSource implements DataSource {
     }
 
     private byte[] readSegment(Session current, long length) throws IOException {
-        if (length > MAX_SEGMENT_BYTES) throw new IOException("H5E segment exceeds size limit");
+        if (length > current.maxSegmentBytes) throw new IOException("Video segment exceeds size limit");
         ByteArrayOutputStream output = new ByteArrayOutputStream(32 * 1024);
         byte[] buffer = new byte[32 * 1024];
         while (true) {
             checkCanceled(current);
             int count = upstream.read(buffer, 0, buffer.length);
             if (count == C.RESULT_END_OF_INPUT) break;
-            if (count > MAX_SEGMENT_BYTES - output.size()) {
-                throw new IOException("H5E segment exceeds size limit");
+            if (count > current.maxSegmentBytes - output.size()) {
+                throw new IOException("Video segment exceeds size limit");
             }
             if (count > 0) output.write(buffer, 0, count);
         }
@@ -200,6 +217,7 @@ final class H5eDataSource implements DataSource {
     private static final class Session {
 
         private final boolean transform;
+        private final int maxSegmentBytes;
         private final Object closeLock = new Object();
         private volatile boolean closed;
         private Thread loadingThread;
@@ -207,8 +225,9 @@ final class H5eDataSource implements DataSource {
         private int position;
         private int remaining;
 
-        private Session(boolean transform) {
+        private Session(boolean transform, int maxSegmentBytes) {
             this.transform = transform;
+            this.maxSegmentBytes = maxSegmentBytes;
         }
     }
 }

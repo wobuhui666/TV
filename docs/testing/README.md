@@ -4,6 +4,7 @@
 
 | 日期 | 报告 | 主要范围与限制 |
 | --- | --- | --- |
+| 2026-12-10 | [CCTV4K Exo 黑屏修复](reports/2026-12-10-cctv4k-exo/README.md) | X20 Exo 画质优先实际出画 3840×2160；CMG 分片 125 帧零错误，41 项测试通过 |
 | 2026-12-10 | [日历默认页面](reports/2026-12-10-calendar-default-page/README.md) | Issue #148；133 项回归、X20 临时包五项场景、四个正式 APK 与 OTA 校验通过；完整源码 lint 未完成 |
 | 2026-12-06 | [影探与 X20 实播](reports/2026-12-06-yingtan-x20/README.md) | jsdmirror 加载、代理 Range 回归、实际视频和跳转、坚果云配置回读 |
 | 2026-12-06 | [媒体库搜索站源横排](reports/2026-12-06-library-search-source-tabs/README.md) | X20 初始焦点与进入位置 8 项通过、搜索单测 41 项通过；全量单测另有 1 项更新下载失败。此前 115 项 API 34 回归及 DBBOXH3S 筛选、固定站源条与返回验证见报告 |
