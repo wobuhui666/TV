@@ -1,0 +1,69 @@
+{
+  "recordedAt": "2026-12-12T05:27:29.857109+00:00",
+  "sourceCommit": "c6306b3c16d606671dc0e7a59e1d0e42b9f08aab",
+  "pr": 150,
+  "runId": 48934761880,
+  "tag": "build-48934761880-1",
+  "url": "https://github.com/wobuhui666/TV/releases/tag/build-48934761880-1",
+  "versionCode": 220215462,
+  "versionName": "5.8.7+20261212.051102",
+  "previousVersionCode": 220081775,
+  "previousTag": "build-48587680089-1",
+  "apkCount": 4,
+  "otaManifestCount": 2,
+  "allChecksPassed": true,
+  "assets": [
+    {
+      "file": "leanback-arm64_v8a.apk",
+      "packageName": "com.fongmi.android.tv",
+      "abi": "arm64-v8a",
+      "size": 107178095,
+      "sha256": "36c158a8d7eb65e378c097dc5d806286566960fa1f626dce591ead624ed82b60",
+      "minSdk": 24,
+      "signatureV2": true,
+      "certificateSha256": "d02c97644246b64be6d3971c7a6604f95b06232d7c33a4333f9b00660a8f7d28",
+      "cmgNativeSha256": "ff66ad0f783887d6741a423e2abbb039f33f0f2c9fb48789f3f49956802c82e8",
+      "cmgClassesPresent": true,
+      "debugCmgActivityAbsent": true
+    },
+    {
+      "file": "leanback-armeabi_v7a.apk",
+      "packageName": "com.fongmi.android.tv",
+      "abi": "armeabi-v7a",
+      "size": 103498661,
+      "sha256": "82f41f32eeeece4e59c9c18c59ccf2ac8a5633a94ef5cce17cf8e1e7b84e600d",
+      "minSdk": 24,
+      "signatureV2": true,
+      "certificateSha256": "d02c97644246b64be6d3971c7a6604f95b06232d7c33a4333f9b00660a8f7d28",
+      "cmgNativeSha256": "294398c93964cfd2e6b835764e4bb6fa2282a620f80649013e6cd5c3b021e101",
+      "cmgClassesPresent": true,
+      "debugCmgActivityAbsent": true
+    },
+    {
+      "file": "leanback-arm64_v8a-coexist.apk",
+      "packageName": "com.wobuhui666.android.tv",
+      "abi": "arm64-v8a",
+      "size": 107178135,
+      "sha256": "b3897c0d49348525f6cb626196e02c0b319d035faeed7493b70da70d1ac3fd37",
+      "minSdk": 24,
+      "signatureV2": true,
+      "certificateSha256": "d02c97644246b64be6d3971c7a6604f95b06232d7c33a4333f9b00660a8f7d28",
+      "cmgNativeSha256": "ff66ad0f783887d6741a423e2abbb039f33f0f2c9fb48789f3f49956802c82e8",
+      "cmgClassesPresent": true,
+      "debugCmgActivityAbsent": true
+    },
+    {
+      "file": "leanback-armeabi_v7a-coexist.apk",
+      "packageName": "com.wobuhui666.android.tv",
+      "abi": "armeabi-v7a",
+      "size": 103498585,
+      "sha256": "471457d063db615ecfad512e89c0b233babc54f6b3e2c2ebae896b8712f1b2b5",
+      "minSdk": 24,
+      "signatureV2": true,
+      "certificateSha256": "d02c97644246b64be6d3971c7a6604f95b06232d7c33a4333f9b00660a8f7d28",
+      "cmgNativeSha256": "294398c93964cfd2e6b835764e4bb6fa2282a620f80649013e6cd5c3b021e101",
+      "cmgClassesPresent": true,
+      "debugCmgActivityAbsent": true
+    }
+  ]
+}

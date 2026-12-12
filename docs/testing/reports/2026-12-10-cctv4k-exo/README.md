@@ -100,6 +100,23 @@ MEDIA3_SOURCE_DIR=/data/TV/.media3 ./gradlew \
 
 结果为 `BUILD SUCCESSFUL`。
 
+## 正式发布
+
+已通过 [PR #150](https://github.com/wobuhui666/TV/pull/150) 合并到正式分支。
+发布源码为 `c6306b3c16d606671dc0e7a59e1d0e42b9f08aab`；
+[构建 #48934761880](https://github.com/wobuhui666/TV/actions/runs/48934761880) 成功。
+
+[5.8.7+20261212.051102](https://github.com/wobuhui666/TV/releases/tag/build-48934761880-1)
+已发布为 Latest，版本码为 `220215462`。包含 ARM64 / ARMv7 的标准版及共存版，
+以及 `leanback.json`、`leanback-coexist.json` 两份 OTA 清单。
+
+下载全部发布资产后核对：四个 APK 的 ZIP、包名、最低 API 24、版本、ABI、v2 签名、
+文件大小和 SHA-256 均通过；签名与上一正式版一致。每包 CMG 库哈希与 provenance
+一致，JNI 与会话类存在，调试播放活动和私有配置／广播分片未打包。
+两份 OTA 清单与实际 APK 的版本、URL、大小和 SHA-256 一致。
+详见 [发布校验数据](release-verification.json)。正式签名包未另行安装到 X20；
+设备出画结论来自上述应用源码一致的独立 Debug 包。
+
 ## 覆盖边界
 
 先前宿主的 App 路径取得普通 1080p，电视端最高档位则遇到 CDN DNS / 403 问题。
