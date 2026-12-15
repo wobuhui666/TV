@@ -108,10 +108,10 @@ public class MpvPlayerEngine implements PlayerEngine {
     @Override public String getSecondaryTrack() { return player.getSecondaryTrack(); }
 
     @Override
-    public void start(PlaySpec spec, long startPositionMs) {
+    public void start(PlaySpec spec, long startPositionMs, boolean playWhenReady) {
         this.spec = spec;
         this.recoverAttempts = 0;
-        player.start(spec, startPositionMs, decode);
+        player.start(spec, startPositionMs, decode, playWhenReady);
     }
 
     @Override
@@ -157,7 +157,7 @@ public class MpvPlayerEngine implements PlayerEngine {
         long positionMs = Math.max(0, player.getCurrentPosition());
         recoverAttempts++;
         MpvLogCollector.logError("MpvPlayerEngine", "触发MPV恢复重试: position=" + positionMs + "ms");
-        player.start(spec, positionMs, decode);
+        player.start(spec, positionMs, decode, player.getPlayWhenReady());
         return ErrorAction.RECOVERED;
     }
 }

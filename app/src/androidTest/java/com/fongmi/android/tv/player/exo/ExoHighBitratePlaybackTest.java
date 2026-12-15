@@ -61,11 +61,14 @@ public final class ExoHighBitratePlaybackTest {
     private CorePlaybackActivity activity;
     private final JSONArray cases = new JSONArray();
     private File fixtureRoot;
+    private long windowMs = 10_000;
 
     @Test(timeout = 1_500_000)
     public void measureSameMediaAcrossPipelineSurfaceCodecAndDanmakuModes() throws Exception {
         boolean regressionOnly = Boolean.parseBoolean(InstrumentationRegistry.getArguments()
                 .getString("playback_regression_only", "false"));
+        String profile = InstrumentationRegistry.getArguments().getString("playback_profile",
+                regressionOnly ? "regression" : "comparison");
         fixtureRoot = new File(instrumentation.getTargetContext().getFilesDir(), "core-fixtures");
         JSONObject manifest = new JSONObject(Files.readString(new File(fixtureRoot, "manifest.json").toPath()));
         assertEquals(4, manifest.getJSONArray("files").length());
@@ -75,9 +78,9 @@ public final class ExoHighBitratePlaybackTest {
         Map<String, ?> saved = Prefers.getPrefers().getAll();
         JSONObject report = new JSONObject();
         report.put("sdk", Build.VERSION.SDK_INT).put("model", Build.MODEL).put("hardware", Build.HARDWARE)
-                .put("profile", regressionOnly ? "regression" : "comparison")
+                .put("profile", profile)
                 .put("fixtureManifest", manifest).put("cases", cases)
-                .put("scope", "API emulator; platform codecs and SwiftShader; no MT5873 hardware or audible output")
+                .put("scope", "Local fixtures on the reported device. Decoder counts do not measure display presentation or audible output.")
                 .put("reference", "DefaultRenderersFactory and default source using the same pinned Media3; not another installed app");
         try {
             main(() -> {
@@ -87,6 +90,32 @@ public final class ExoHighBitratePlaybackTest {
                 Prefers.put("ai_subtitle_enabled", false); Prefers.put("audio_effect_preset", 0);
                 activity.view.setDanmakuEnabled(false);
             });
+            if (profile.equals("benchmark") || profile.equals("live")) {
+                windowMs = Long.parseLong(InstrumentationRegistry.getArguments().getString("playback_window_ms", "60000"));
+                assertTrue(windowMs >= 10_000 && windowMs <= 300_000);
+                if (profile.equals("live")) {
+                    report.remove("fixtureManifest");
+                    report.put("scope", "Private HLS input. Decoder counts do not measure display presentation.");
+                    runCase("live", "production", false, false, "none", 0);
+                } else {
+                    report.remove("fixtureManifest");
+                    for (String file : new String[]{"h264-1080p-bench.mp4", "hevc-2160p-bench.mp4"}) {
+                        runCase("quality-d14/" + file, "production", false, false, "none", 0);
+                    }
+                }
+                for (int i = 0; i < cases.length(); i++) {
+                    JSONObject result = cases.getJSONObject(i);
+                    assertEquals(result.toString(), "measured", result.getString("status"));
+                    assertTrue(result.toString(), result.getLong("firstFrameMs") >= 0);
+                    assertTrue(result.toString(), result.getInt("decoderRenderedBuffers") > 20);
+                    // A live playlist can move its timeline origin while playback advances.
+                    if (!profile.equals("live")) {
+                        assertTrue(result.toString(), result.getLong("positionAdvanceMs") > 500);
+                    }
+                }
+                report.put("controlsPassed", true);
+                return;
+            }
             if (regressionOnly) {
                 runCase("baseline1080p.mp4", "reference", false, false, "none", 0);
                 for (String file : new String[]{"baseline1080p.mp4", "high1080p.mp4", "high2160p.mp4"}) {
@@ -123,6 +152,12 @@ public final class ExoHighBitratePlaybackTest {
                     assertTrue("1080p control clock must advance: " + result, result.getLong("positionAdvanceMs") > 500);
                     referenceControls++;
                 }
+                if (result.getString("pipeline").equals("production")
+                        && !result.getString("file").equals("high2160p.mp4")) {
+                    assertEquals(result.toString(), "measured", result.getString("status"));
+                    assertTrue(result.toString(), result.getInt("decoderRenderedBuffers") > 20);
+                    assertTrue(result.toString(), result.getLong("positionAdvanceMs") > 500);
+                }
             }
             assertEquals(regressionOnly ? 1 : 2, referenceControls);
             assertTrue("Native ASS case must actually select a text track",
@@ -151,6 +186,11 @@ public final class ExoHighBitratePlaybackTest {
     }
 
     private void runCase(String file, String mode, boolean texture, boolean nativeAss, String danmaku, int repeat) throws Exception {
+        boolean live = file.equals("live");
+        String url = live ? Files.readString(new File(fixtureRoot.getParentFile(), "cmg-preview-uri.txt").toPath()).trim()
+                : CoreFixtureServer.baseUrl() + file;
+        if (live) assertTrue("Expected HTTPS HLS", url.startsWith("https://"));
+        Map<String, String> headers = live ? Map.of() : Map.of("X-Core-Media", new File(file).getName());
         Metrics metrics = new Metrics();
         ExoPlayer[] player = new ExoPlayer[1];
         PlayerEngine[] engine = new PlayerEngine[1];
@@ -183,19 +223,20 @@ public final class ExoHighBitratePlaybackTest {
                     player[0].addListener(metrics);
                     activity.view.setPlayer(player[0]);
                 }
-                player[0].setVolume(1f); // Exercise normal AudioTrack writes; emulator host still uses -noaudio.
+                player[0].setVolume(1f); // Exercise normal AudioTrack writes.
                 player[0].addAnalyticsListener(metrics);
                 player[0].setVideoFrameMetadataListener((pts, release, format, codecFormat) -> metrics.frame());
+                metrics.startMs = SystemClock.elapsedRealtime();
                 if (engine[0] != null) engine[0].start(PlaySpec.from("stutter-" + file,
-                        CoreFixtureServer.baseUrl() + file, Map.of("X-Core-Media", file), MediaMetadata.EMPTY), 0);
+                        url, headers, MediaMetadata.EMPTY), live ? C.TIME_UNSET : 0);
                 else { player[0].setMediaItem(MediaItem.fromUri(CoreFixtureServer.baseUrl() + file)); player[0].prepare(); player[0].play(); }
                 if (nativeAss) player[0].setTrackSelectionParameters(player[0].getTrackSelectionParameters()
                         .buildUpon().setPreferredTextLanguage("en").build());
             });
-            long deadline = SystemClock.elapsedRealtime() + 20_000;
+            long deadline = SystemClock.elapsedRealtime() + (live ? 90_000 : 20_000);
             while (SystemClock.elapsedRealtime() < deadline && metrics.error == null) {
                 boolean[] state = new boolean[1];
-                main(() -> state[0] = player[0].getPlaybackState() == Player.STATE_READY && metrics.frames.get() > 0);
+                main(() -> state[0] = player[0].getPlaybackState() == Player.STATE_READY && metrics.firstFrameMs >= 0);
                 if (state[0]) { ready = true; break; }
                 SystemClock.sleep(100);
             }
@@ -228,7 +269,7 @@ public final class ExoHighBitratePlaybackTest {
             main(() -> position[0] = player[0].getCurrentPosition());
             int[] initialCounters = new int[3];
             main(() -> {
-                metrics.resetWindow();
+                metrics.resetWindow(player[0].getPlaybackState() == Player.STATE_BUFFERING);
                 DecoderCounters counters = player[0].getVideoDecoderCounters();
                 if (counters != null) {
                     counters.ensureUpdated();
@@ -241,7 +282,7 @@ public final class ExoHighBitratePlaybackTest {
             UiFrames ui = new UiFrames();
             main(ui::start);
             long window = SystemClock.elapsedRealtime();
-            while (SystemClock.elapsedRealtime() - window < 10_000 && metrics.error == null) {
+            while (ready && SystemClock.elapsedRealtime() - window < windowMs && metrics.error == null) {
                 main(() -> {
                     buffers[0] = Math.min(buffers[0], player[0].getTotalBufferedDuration());
                     buffers[1] = player[0].getCurrentPosition();
@@ -255,7 +296,11 @@ public final class ExoHighBitratePlaybackTest {
                 });
                 SystemClock.sleep(250);
             }
-            main(() -> { ui.stop(); position[1] = player[0].getCurrentPosition(); });
+            main(() -> {
+                ui.stop();
+                metrics.finishBuffering();
+                position[1] = player[0].getCurrentPosition();
+            });
             JSONObject result = new JSONObject().put("file", file).put("pipeline", mode).put("surface", texture ? "texture" : "surface")
                     .put("nativeAss", nativeAss).put("danmaku", danmaku).put("repeat", repeat).put("ready", ready)
                     .put("status", metrics.error != null ? "decode_error" : ready ? "measured" : "not_ready")
@@ -263,6 +308,7 @@ public final class ExoHighBitratePlaybackTest {
                     .put("minActiveDanmaku", activeCount == null ? 0 : activeRange[0])
                     .put("maxActiveDanmaku", activeRange[1])
                     .put("preparationMs", preparationMs).put("wallWindowMs", SystemClock.elapsedRealtime() - window)
+                    .put("firstFrameMs", metrics.firstFrameMs).put("bufferingMs", metrics.bufferingMs)
                     .put("positionAdvanceMs", position[1] - position[0])
                     .put("minMediaBufferedMs", buffers[0] == Long.MAX_VALUE ? JSONObject.NULL : buffers[0])
                     .put("submittedFrames", metrics.frames.get()).put("maxFrameSubmitGapMs", metrics.maxGapNs.get() / 1_000_000d)
@@ -360,6 +406,7 @@ public final class ExoHighBitratePlaybackTest {
         int width, height, dropped, buffering, underruns;
         float fps;
         long maxAudioFeedGapMs;
+        long startMs, firstFrameMs = -1, bufferingStartMs, bufferingMs;
         final AtomicInteger frames = new AtomicInteger();
         final AtomicLong lastFrameNs = new AtomicLong(), maxGapNs = new AtomicLong();
         void frame() {
@@ -367,9 +414,29 @@ public final class ExoHighBitratePlaybackTest {
             if (last > 0) maxGapNs.accumulateAndGet(now - last, Math::max);
             frames.incrementAndGet();
         }
-        void resetWindow() { frames.set(0); lastFrameNs.set(0); maxGapNs.set(0); dropped = buffering = underruns = 0; maxAudioFeedGapMs = 0; }
+        void resetWindow(boolean bufferingNow) {
+            frames.set(0); lastFrameNs.set(0); maxGapNs.set(0);
+            dropped = buffering = underruns = 0;
+            maxAudioFeedGapMs = bufferingMs = bufferingStartMs = 0;
+            if (bufferingNow) {
+                buffering = 1;
+                bufferingStartMs = SystemClock.elapsedRealtime();
+            }
+        }
+        void finishBuffering() {
+            if (bufferingStartMs > 0) bufferingMs += SystemClock.elapsedRealtime() - bufferingStartMs;
+            bufferingStartMs = 0;
+        }
+        @Override public void onRenderedFirstFrame(EventTime time, Object output, long renderTimeMs) {
+            if (firstFrameMs < 0) firstFrameMs = renderTimeMs - startMs;
+        }
         @Override public void onPlayerError(PlaybackException failure) { error = failure; }
-        @Override public void onPlaybackStateChanged(int state) { if (state == Player.STATE_BUFFERING) buffering++; }
+        @Override public void onPlaybackStateChanged(int state) {
+            if (state == Player.STATE_BUFFERING) {
+                buffering++;
+                bufferingStartMs = SystemClock.elapsedRealtime();
+            } else finishBuffering();
+        }
         @Override public void onVideoDecoderInitialized(EventTime time, String name, long when, long duration) { videoDecoder = name; }
         @Override public void onAudioDecoderInitialized(EventTime time, String name, long when, long duration) { audioDecoder = name; }
         @Override public void onVideoInputFormatChanged(EventTime time, Format format, DecoderReuseEvaluation reuse) {

@@ -23,6 +23,8 @@ import com.fongmi.android.tv.api.config.VodConfig;
 import com.fongmi.android.tv.bean.Site;
 import com.fongmi.android.tv.bean.Vod;
 import com.fongmi.android.tv.setting.BrowseExperienceSettings;
+import com.fongmi.android.tv.setting.ExperienceMode;
+import com.fongmi.android.tv.setting.ExperienceSettings;
 import com.fongmi.android.tv.setting.Setting;
 import com.fongmi.android.tv.setting.SourceSelectionSetting;
 import com.fongmi.android.tv.source.SourceSelectionMode;
@@ -55,7 +57,7 @@ import static org.junit.Assert.*;
 /** Real search screen, loopback sources and filter dialog; every changed preference is restored. */
 @RunWith(AndroidJUnit4.class)
 public final class SearchRelevanceIntegrationTest {
-    private static final String[] PREFERENCES = {"browse_search_filter", "keyword", "source_selection_mode"};
+    private static final String[] PREFERENCES = {"browse_search_filter", "keyword", "source_selection_mode", "tv_experience_mode_v1"};
     private final Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
     private final Map<String, Object> preferences = new HashMap<>();
     private Fixture server;
@@ -78,6 +80,7 @@ public final class SearchRelevanceIntegrationTest {
             savedSites = field(VodConfig.get(), "sites");
             prepared = true;
             setField(VodConfig.get(), "sites", new ArrayList<>(List.of(site("a"), site("b"))));
+            ExperienceSettings.putMode(ExperienceMode.CLASSIC);
             BrowseExperienceSettings.putSearchFilterMode(0);
             SourceSelectionSetting.putMode(SourceSelectionMode.LEGACY);
             Setting.putKeyword("[]");
@@ -105,6 +108,32 @@ public final class SearchRelevanceIntegrationTest {
                 assertTrue("Restore the exact search settings and keyword history", editor.commit());
             });
         }
+    }
+
+    @Test(timeout = 60_000) public void groupingMergesLateSourcesAndRebuildsOnlyMatchingCardsOnFilterChange() throws Exception {
+        main(() -> SourceSelectionSetting.putMode(SourceSelectionMode.GROUP_ONLY));
+        activity = (CollectActivity) instrumentation.startActivitySync(new Intent(instrumentation.getTargetContext(), CollectActivity.class)
+                .putExtra("keyword", "庆余年").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        await(() -> activity.hasWindowFocus() && groupedCards(3), "each title has both HTTP sources");
+        chooseMode(2);
+        await(() -> groupedCards(1), "strict filter keeps both sources for the exact title");
+        chooseMode(0);
+        await(() -> groupedCards(3), "restoring the filter does not duplicate sources");
+        assertEquals(2, server.searchRequests.get());
+        assertNull(server.failure.get());
+    }
+
+    @Test public void posterTitlesReuseParsedHtmlUntilTheSourceNameChanges() {
+        Vod item = new Vod();
+        item.setName(" <b>One &amp; Two</b> ");
+        String title = item.getName();
+        assertEquals("One & Two", title);
+        assertSame(title, item.getName());
+        assertEquals(" <b>One &amp; Two</b> ", App.gson().toJsonTree(item).getAsJsonObject().get("vod_name").getAsString());
+        item.setName(" <i>Three</i> ");
+        assertEquals("Three", item.getName());
+        item.setName(null);
+        assertEquals("", item.getName());
     }
 
     @Test(timeout = 60_000) public void changingFiltersUsesCachedHttpResultsAndKeepsReturnFocus() throws Exception {
@@ -242,7 +271,7 @@ public final class SearchRelevanceIntegrationTest {
     }
 
     /** Inspect the actual ListRow adapter consumed by the displayed poster presenters. */
-    private List<String> displayedTitles() {
+    private List<Vod> displayedCards() {
         Object controller = field(activity, "results");
         Object pages = field(controller, "mPageAdapter");
         if (pages == null) return List.of();
@@ -250,13 +279,23 @@ public final class SearchRelevanceIntegrationTest {
         if (fragment == null) return List.of();
         ArrayObjectAdapter rows = (ArrayObjectAdapter) field(fragment, "mAdapter");
         if (rows == null) return List.of();
-        List<String> titles = new ArrayList<>();
+        List<Vod> cards = new ArrayList<>();
         for (int row = 0; row < rows.size(); row++) if (rows.get(row) instanceof ListRow list) {
             for (int item = 0; item < list.getAdapter().size(); item++) if (list.getAdapter().get(item) instanceof Vod vod) {
-                titles.add(Trans.t2s(false, vod.getName()).replace('馀', '余'));
+                cards.add(vod);
             }
         }
-        return titles;
+        return cards;
+    }
+
+    private List<String> displayedTitles() {
+        return displayedCards().stream().map(vod -> Trans.t2s(false, vod.getName()).replace('馀', '余')).toList();
+    }
+
+    private boolean groupedCards(int count) {
+        List<Vod> cards = displayedCards();
+        return cards.size() == count && cards.stream().allMatch(vod -> vod.getSourceCount() == 2 &&
+                !vod.getSiteKey().equals(vod.getSourceCandidates().get(0).getSiteKey()));
     }
 
     private Site site(String name) {

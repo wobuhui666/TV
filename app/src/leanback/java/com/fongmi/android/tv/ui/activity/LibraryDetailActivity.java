@@ -621,8 +621,9 @@ public final class LibraryDetailActivity extends BaseActivity implements Library
             onSelected(loaded.getSource(), single.flag(), single.episode());
             return;
         }
-        versionsSource = loaded.getSource(); versions = loaded; versionLine = loaded.getInitialLine();
-        versionsStatus = versionLine == null ? getString(R.string.library_versions_empty) : "";
+        versions = loaded; versionLine = loaded.getInitialLine();
+        versionsStatus = loaded.getRequestedFileMissing() ? getString(R.string.error_episode_not_found)
+                : versionLine == null ? getString(R.string.library_versions_empty) : "";
         if (focusInside) focusAfterRender(versionEntryKey());
         else publishUi();
     }

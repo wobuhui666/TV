@@ -52,8 +52,7 @@ public class CollectFragment extends BaseFragment implements CustomScroller.Call
     private String mKeyword;
     private boolean mViewReady;
     private Result mLastResult;
-    private final SourceAggregator mAggregator = new SourceAggregator();
-    private final List<Vod> mAggregated = new ArrayList<>();
+    private final SourceAggregator.Session mAggregator = new SourceAggregator.Session();
     private final List<Vod> mPending = new ArrayList<>();
 
     public static CollectFragment newInstance(String keyword, Collect collect) {
@@ -107,8 +106,8 @@ public class CollectFragment extends BaseFragment implements CustomScroller.Call
 
     private void restoreItems() {
         if (mAdapter.size() == 0) {
-            if (isAllPage() && SourceSelectionSetting.getMode() != SourceSelectionMode.LEGACY && !mAggregated.isEmpty()) {
-                appendVideo(new ArrayList<>(mAggregated));
+            if (isAllPage() && SourceSelectionSetting.getMode() != SourceSelectionMode.LEGACY && !mAggregator.items().isEmpty()) {
+                appendVideo(mAggregator.items());
             } else {
                 addVideo(mCollect);
             }
@@ -161,25 +160,15 @@ public class CollectFragment extends BaseFragment implements CustomScroller.Call
     }
 
     private void addGroupedVideo(List<Vod> items) {
-        int previousSize = mAggregated.size();
-        int[] previousSourceCounts = new int[previousSize];
-        for (int i = 0; i < previousSize; i++) previousSourceCounts[i] = mAggregated.get(i).getSourceCount();
-        mAggregator.mergeInto(mAggregated, items);
-        notifySourceSummaryChanges(previousSourceCounts);
-        appendVideo(new ArrayList<>(mAggregated.subList(previousSize, mAggregated.size())));
-    }
-
-    private void notifySourceSummaryChanges(int[] previousSourceCounts) {
-        if (mAdapter == null) return;
+        List<Vod> grouped = mAggregator.items();
+        int previousSize = grouped.size();
         int column = getColumn();
-        if (column <= 0) return;
-        int count = Math.min(previousSourceCounts.length, mAggregated.size());
-        for (int i = 0; i < count; i++) {
-            if (previousSourceCounts[i] == mAggregated.get(i).getSourceCount()) continue;
+        for (int i : mAggregator.append(items)) {
             int rowIndex = i / column;
             if (rowIndex >= mAdapter.size() || !(mAdapter.get(rowIndex) instanceof ListRow row)) continue;
             row.getAdapter().notifyItemRangeChanged(i % column, 1, VodPresenter.PAYLOAD_SOURCE_SUMMARY);
         }
+        appendVideo(grouped.subList(previousSize, grouped.size()));
     }
 
     private void appendVideo(List<Vod> items) {

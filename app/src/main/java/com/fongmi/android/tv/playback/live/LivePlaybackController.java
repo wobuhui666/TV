@@ -1,7 +1,5 @@
 package com.fongmi.android.tv.playback.live;
 
-import android.text.TextUtils;
-
 import androidx.annotation.Nullable;
 import androidx.media3.common.C;
 
@@ -94,16 +92,18 @@ public class LivePlaybackController {
             if (result.hasMsg()) host.resetPlaybackForError(result.getMsg());
             return;
         }
-        if (!request.matches(state.getChannel())) return;
+        if (!request.matches(state.getChannel())) {
+            state.clearPendingRequest();
+            return;
+        }
         String realUrl = result.getRealUrl();
-        if (TextUtils.isEmpty(realUrl)) {
+        if (realUrl == null || realUrl.isEmpty()) {
             state.clearPendingRequest();
             playbackError(result.getMsg());
             return;
         }
         long position = result.hasPosition() ? result.getPosition() : request.getPosition();
         state.setResult(result);
-        state.clearPendingRequest();
         host.startPlayback(result, position, request.getChannel());
     }
 
@@ -132,11 +132,15 @@ public class LivePlaybackController {
     }
 
     public void prevLine() {
-        switchLine(false, true);
+        switchLine(-1, true, true);
     }
 
     public void nextLine(boolean show) {
-        switchLine(true, show);
+        switchLine(1, show, true);
+    }
+
+    void fallbackLine() {
+        switchLine(1, true, false);
     }
 
     @Nullable
@@ -159,12 +163,22 @@ public class LivePlaybackController {
         return true;
     }
 
-    private void switchLine(boolean next, boolean show) {
+    private void switchLine(int step, boolean show, boolean wrap) {
         Channel channel = state.getChannel();
-        if (channel == null || channel.isOnly()) return;
-        channel.switchLine(next);
-        host.renderLineSelection(channel, show);
-        refresh();
+        LiveLineSelection selection = getLineSelection();
+        if (selection == null) return;
+        int size = channel.getUrls().size();
+        int index = selection.getSelectedIndex();
+        for (int offset = 1; offset < size; offset++) {
+            index += step;
+            if (!wrap && index >= size) return;
+            index = Math.floorMod(index, size);
+            if (!selection.contains(index)) continue;
+            channel.setIndex(index);
+            host.renderLineSelection(channel, show);
+            refresh();
+            return;
+        }
     }
 
     private void requestCatchup(EpgData data, long startPositionMs) {

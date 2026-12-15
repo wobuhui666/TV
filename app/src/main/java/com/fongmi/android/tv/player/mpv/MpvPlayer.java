@@ -178,8 +178,8 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
         initialize();
     }
 
-    void start(PlaySpec spec, long startPositionMs, int decode) {
-        runOnApplicationThread(() -> startInternal(spec, startPositionMs, decode));
+    void start(PlaySpec spec, long startPositionMs, int decode, boolean playWhenReady) {
+        runOnApplicationThread(() -> startInternal(spec, startPositionMs, decode, playWhenReady));
     }
 
     boolean addSubtitle(Sub sub) {
@@ -336,7 +336,7 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
 
     @Override
     protected ListenableFuture<?> handlePrepare() {
-        if (spec != null && playbackState == Player.STATE_IDLE) startInternal(spec, positionMs, decode);
+        if (spec != null && playbackState == Player.STATE_IDLE) startInternal(spec, positionMs, decode, playWhenReady);
         return Futures.immediateVoidFuture();
     }
 
@@ -796,7 +796,7 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
                 .build();
     }
 
-    private void startInternal(PlaySpec spec, long startPositionMs, int decode) {
+    private void startInternal(PlaySpec spec, long startPositionMs, int decode, boolean playWhenReady) {
         resetSuspendedVideoTrack();
         beginVideoOutputPlayback();
         this.spec = spec;
@@ -813,7 +813,7 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
         this.fileLoaded = false;
         this.renderedFirstFrame = false;
         this.newlyRenderedFirstFrame = false;
-        this.playWhenReady = true;
+        this.playWhenReady = playWhenReady;
         this.loading = true;
         this.playerError = null;
         this.playbackState = Player.STATE_BUFFERING;

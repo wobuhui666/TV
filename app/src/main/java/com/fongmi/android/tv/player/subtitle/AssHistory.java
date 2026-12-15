@@ -2,6 +2,7 @@ package com.fongmi.android.tv.player.subtitle;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -43,8 +44,17 @@ final class AssHistory {
     synchronized List<Packet> since(String id, long sequence) {
         ArrayDeque<Packet> all = tracks.get(id);
         if (all == null || all.isEmpty() || all.getLast().sequence() < sequence) return List.of();
+        if (all.getFirst().sequence() >= sequence) return List.copyOf(all);
+        // The renderer normally needs just the newest packets. Do not walk up to 32k
+        // already-rendered events while holding the extractor's lock.
         ArrayList<Packet> result = new ArrayList<>();
-        for (Packet packet : all) if (packet.sequence() >= sequence) result.add(packet);
+        var packets = all.descendingIterator();
+        while (packets.hasNext()) {
+            Packet packet = packets.next();
+            if (packet.sequence() < sequence) break;
+            result.add(packet);
+        }
+        Collections.reverse(result);
         return List.copyOf(result);
     }
 }

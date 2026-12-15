@@ -19,7 +19,7 @@ class LiveFallbackPolicy {
     void playbackError() {
         Channel channel = state.getChannel();
         if (!LiveSetting.isChange() || channel == null || channel.isLast()) return;
-        controller.nextLine(true);
+        controller.fallbackLine();
     }
 
     void playbackEnded() {

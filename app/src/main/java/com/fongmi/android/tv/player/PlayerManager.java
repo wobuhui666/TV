@@ -52,7 +52,8 @@ import java.util.Map;
 
 public class PlayerManager implements ParseCallback, TimeshiftPlayback.Host {
 
-    private final Runnable runnable;
+    private final Runnable playTimeout = this::onPlayTimeout;
+    private final Runnable audioRecheck = this::recheckAudio;
     private final Callback callback;
     private final CacheLease cacheLease;
     private final TimeshiftPlayback timeshift;
@@ -65,6 +66,10 @@ public class PlayerManager implements ParseCallback, TimeshiftPlayback.Host {
 
     private DanmakuConfig danmakuConfig;
     private long pendingStartPositionMs;
+    private long activeStartPositionMs;
+    // The source timeout survives READY and cancellation of an individual prepare.
+    private long sourceTimeoutMs = Constant.TIMEOUT_PLAY;
+    private long prepareTimeoutMs = C.TIME_UNSET;
     private boolean danmakuEnabled;
     private boolean initTrack;
     private boolean forcePlatformEngine;
@@ -78,7 +83,6 @@ public class PlayerManager implements ParseCallback, TimeshiftPlayback.Host {
 
     public PlayerManager(Callback callback) {
         this.callback = callback;
-        this.runnable = this::onPlayTimeout;
         this.decode = PlayerEngine.HARD;
         this.cacheLease = CacheManager.playbackLease();
         try {
@@ -89,6 +93,7 @@ public class PlayerManager implements ParseCallback, TimeshiftPlayback.Host {
         }
         this.player = engine.getPlayer();
         this.pendingStartPositionMs = C.TIME_UNSET;
+        this.activeStartPositionMs = C.TIME_UNSET;
         this.danmakuConfig = DanmakuSetting.getConfig();
         this.danmakuEnabled = DanmakuSetting.isShow();
         this.timeshift = new TimeshiftPlayback(this);
@@ -102,7 +107,7 @@ public class PlayerManager implements ParseCallback, TimeshiftPlayback.Host {
     public void release() {
         timeshift.clear();
         stopParse();
-        App.removeCallbacks(runnable);
+        cancelPendingRecovery();
         if (player != null) player.removeListener(listener);
         try {
             if (engine != null) engine.release();
@@ -482,12 +487,13 @@ public class PlayerManager implements ParseCallback, TimeshiftPlayback.Host {
     public void stop() {
         pendingTimeshiftRebuild = false;
         timeshift.clear();
-        App.removeCallbacks(runnable);
+        cancelPendingRecovery();
         engine.stop();
         stopParse();
     }
 
     public void clearMediaItems() {
+        cancelPendingRecovery();
         timeshift.clear();
         player.clearMediaItems();
     }
@@ -529,17 +535,53 @@ public class PlayerManager implements ParseCallback, TimeshiftPlayback.Host {
     }
 
     public void reset() {
-        App.removeCallbacks(runnable);
+        cancelPlayTimeout();
         retry = 0;
     }
 
     public void clear() {
+        cancelPendingRecovery();
         pendingPrimarySubtitle = null;
         pendingSecondarySubtitle = null;
         pendingTimeshiftRebuild = false;
         timeshift.clear();
         spec = null;
         forcePlatformEngine = false;
+        softwareEngineFallback = false;
+        audioRecoveryAttempts = 0;
+        audioRecoveryKey = null;
+        activeStartPositionMs = C.TIME_UNSET;
+    }
+
+    private void armPlayTimeout() {
+        prepareTimeoutMs = sourceTimeoutMs;
+        updatePlayTimeout(player.getPlayWhenReady());
+    }
+
+    private void updatePlayTimeout(boolean playWhenReady) {
+        if (prepareTimeoutMs == C.TIME_UNSET) return;
+        if (playWhenReady) App.post(playTimeout, prepareTimeoutMs);
+        else App.removeCallbacks(playTimeout);
+    }
+
+    private void cancelPlayTimeout() {
+        prepareTimeoutMs = C.TIME_UNSET;
+        App.removeCallbacks(playTimeout);
+    }
+
+    private void cancelPendingRecovery() {
+        cancelPlayTimeout();
+        App.removeCallbacks(audioRecheck);
+    }
+
+    private long resumePositionForRestart(boolean forceResume) {
+        if (timeshift.isReplaying()) return getPosition();
+        if (player != null && player.isCurrentMediaItemLive()) return C.TIME_UNSET;
+        if (forceResume || !isLive()) {
+            long pos = getPosition();
+            return pos > 0 ? pos : (activeStartPositionMs != C.TIME_UNSET ? activeStartPositionMs : pos);
+        }
+        return activeStartPositionMs;
     }
 
     public void resetTrack() {
@@ -560,7 +602,7 @@ public class PlayerManager implements ParseCallback, TimeshiftPlayback.Host {
         MpvLogCollector.log("PlayerManager", "切换解码模式: " + (decode == PlayerEngine.HARD ? "硬解" : "软解") + ", rebuild=" + rebuild);
         callback.onDecodeChanged();
         if (!rebuild) return;
-        long position = isLive() && !timeshift.isReplaying() ? C.TIME_UNSET : getPosition();
+        long position = resumePositionForRestart(false);
         restartCurrent(position, true);
     }
 
@@ -623,7 +665,11 @@ public class PlayerManager implements ParseCallback, TimeshiftPlayback.Host {
         player.setTrackSelectionParameters(builder.build());
         Track.delete(getKey());
         Notify.show(R.string.error_audio_track_reselect);
-        App.post(() -> recoverUnrenderedAudio(player.getCurrentTracks()), 800);
+        App.post(audioRecheck, 800);
+    }
+
+    private void recheckAudio() {
+        if (player != null && spec != null) recoverUnrenderedAudio(player.getCurrentTracks());
     }
 
     private void switchToSoftwareEngine() {
@@ -664,6 +710,8 @@ public class PlayerManager implements ParseCallback, TimeshiftPlayback.Host {
     }
 
     private void onPlayTimeout() {
+        if (prepareTimeoutMs == C.TIME_UNSET || player == null || !player.getPlayWhenReady()) return;
+        prepareTimeoutMs = C.TIME_UNSET;
         if (retryWithSoftwareEngine()) return;
         stop();
         callback.onError(ResUtil.getString(R.string.error_play_timeout));
@@ -679,9 +727,12 @@ public class PlayerManager implements ParseCallback, TimeshiftPlayback.Host {
         boolean exo = engine.getType() == PlayerEngine.Type.EXO;
         if (!AudioTrackRecovery.shouldRetryOnTimeout(exo, MpvPlayerEngine.isAvailable(), softwareEngineFallback)) return false;
         MpvLogCollector.log("PlayerManager", "Exo 播放超时, 改用 MPV 引擎重试: " + getKey());
+        long position = resumePositionForRestart(false);
+        if (position != C.TIME_UNSET) position = Math.max(0, position);
         softwareEngineFallback = true;
         Notify.show(R.string.error_play_timeout_mpv);
-        restartCurrent(Math.max(0, getPosition()), false);
+        reset();
+        restartCurrent(position, false);
         return true;
     }
 
@@ -728,11 +779,8 @@ public class PlayerManager implements ParseCallback, TimeshiftPlayback.Host {
         androidx.media3.common.PlaybackParameters parameters = player.getPlaybackParameters();
         boolean playing = player.getPlayWhenReady();
         if (rebuild) setPlayer(engine.rebuild());
-        startCurrent(positionMs);
-        // Both engines start a new item playing. Restore after start, including a paused
-        // Syncplay session or an audio/subtitle settings change made while paused.
+        setMediaItem(positionMs, playing);
         restorePlaybackParameters(parameters);
-        player.setPlayWhenReady(playing);
     }
 
     private void restorePlaybackParameters(androidx.media3.common.PlaybackParameters parameters) {
@@ -775,12 +823,14 @@ public class PlayerManager implements ParseCallback, TimeshiftPlayback.Host {
         softwareEngineFallback = false;
         audioRecoveryAttempts = 0;
         audioRecoveryKey = null;
+        activeStartPositionMs = C.TIME_UNSET;
         retry = 0;
         pendingDecodeFallbackReset = true;
         this.spec = spec;
+        sourceTimeoutMs = timeout;
         pendingTimeshiftRebuild = false;
         timeshift.start(spec);
-        setMediaItem(timeout, timeshift.isActive() ? C.TIME_UNSET : startPositionMs);
+        setMediaItem(timeshift.isActive() ? C.TIME_UNSET : startPositionMs, true);
         if (timeshift.isActive() && startPositionMs != C.TIME_UNSET) timeshift.seekTo(startPositionMs);
     }
 
@@ -789,10 +839,16 @@ public class PlayerManager implements ParseCallback, TimeshiftPlayback.Host {
     }
 
     public void parse(String key, Result result, boolean useParse, MediaMetadata metadata, long startPositionMs) {
+        cancelPendingRecovery();
         pendingPrimarySubtitle = null;
         pendingSecondarySubtitle = null;
         stopParse();
         forcePlatformEngine = false;
+        softwareEngineFallback = false;
+        audioRecoveryAttempts = 0;
+        audioRecoveryKey = null;
+        activeStartPositionMs = C.TIME_UNSET;
+        sourceTimeoutMs = Constant.TIMEOUT_PLAY;
         pendingStartPositionMs = startPositionMs;
         retry = 0;
         pendingDecodeFallbackReset = true;
@@ -808,7 +864,8 @@ public class PlayerManager implements ParseCallback, TimeshiftPlayback.Host {
         pendingStartPositionMs = C.TIME_UNSET;
     }
 
-    private void setMediaItem(long timeout, long startPositionMs) {
+    private void setMediaItem(long startPositionMs, boolean playWhenReady) {
+        cancelPendingRecovery();
         if (spec == null || spec.getUrl() == null) return;
         if (MediaUrlGuard.shouldReject(spec.getUrl(), spec.getFormat())) {
             rejectMediaItem(spec);
@@ -823,15 +880,16 @@ public class PlayerManager implements ParseCallback, TimeshiftPlayback.Host {
                 restorePlaybackParameters(parameters);
             }
         }
-        engine.start(spec, startPositionMs);
+        if (startPositionMs != C.TIME_UNSET) activeStartPositionMs = startPositionMs;
+        engine.start(spec, startPositionMs, playWhenReady);
         setDanmakus(spec.getDanmakus());
-        App.post(runnable, timeout);
+        armPlayTimeout();
         callback.onPrepare();
         initTrack = false;
     }
 
     private void rejectMediaItem(PlaySpec spec) {
-        App.removeCallbacks(runnable);
+        cancelPlayTimeout();
         engine.stop();
         stopParse();
         MpvLogCollector.logError("PlayerManager", "拒绝非视频播放地址: key=" + spec.getKey() + ", format=" + spec.getFormat() + ", url=" + spec.getUrl());
@@ -839,12 +897,8 @@ public class PlayerManager implements ParseCallback, TimeshiftPlayback.Host {
     }
 
     private void startCurrent() {
-        startCurrent(getPosition());
-    }
-
-    private void startCurrent(long startPositionMs) {
-        if (timeshift.isActive()) timeshift.seekTo(startPositionMs);
-        else setMediaItem(Constant.TIMEOUT_PLAY, startPositionMs);
+        if (timeshift.isActive()) timeshift.seekTo(getPosition());
+        else setMediaItem(getPosition(), true);
     }
 
     @Override
@@ -859,25 +913,24 @@ public class PlayerManager implements ParseCallback, TimeshiftPlayback.Host {
         MediaItemFactory.from(replacement);
         // Resolving another position is still the same logical stream. In particular a
         // decoder fallback must keep its retry budget until playback reaches READY.
-        App.removeCallbacks(runnable);
+        cancelPlayTimeout();
         clearPreload();
         spec = replacement;
         boolean rebuild = pendingTimeshiftRebuild;
         pendingTimeshiftRebuild = false;
         try {
             if (rebuild) setPlayer(engine.rebuild());
-            setMediaItem(Constant.TIMEOUT_PLAY, C.TIME_UNSET);
+            setMediaItem(C.TIME_UNSET, playing);
         } catch (RuntimeException failure) {
             spec = previous;
             try {
-                setMediaItem(Constant.TIMEOUT_PLAY, position);
+                setMediaItem(position, playing);
             } catch (RuntimeException recoveryFailure) {
                 failure.addSuppressed(recoveryFailure);
             }
             throw failure;
         } finally {
             restorePlaybackParameters(parameters);
-            player.setPlayWhenReady(playing);
         }
     }
 
@@ -928,7 +981,7 @@ public class PlayerManager implements ParseCallback, TimeshiftPlayback.Host {
         if (spec != null) spec.setHeaders(headers);
         if (spec != null) spec.setUrl(url);
         if (spec != null) timeshift.start(spec);
-        setMediaItem(Constant.TIMEOUT_PLAY, timeshift.isActive() ? C.TIME_UNSET : pendingStartPositionMs);
+        setMediaItem(timeshift.isActive() ? C.TIME_UNSET : pendingStartPositionMs, true);
         if (timeshift.isActive() && pendingStartPositionMs != C.TIME_UNSET) timeshift.seekTo(pendingStartPositionMs);
         pendingStartPositionMs = C.TIME_UNSET;
     }
@@ -969,10 +1022,18 @@ public class PlayerManager implements ParseCallback, TimeshiftPlayback.Host {
     private final Player.Listener listener = new Player.Listener() {
 
         @Override
+        public void onPlayWhenReadyChanged(boolean playWhenReady, int reason) {
+            // A paused prepare can outlast the timeout. Resume with the source's own
+            // timeout only while that prepare is still pending.
+            updatePlayTimeout(playWhenReady);
+        }
+
+        @Override
         public void onPlaybackStateChanged(int state) {
             DiagnosticLog.record("playback", "state=" + state + " engine=" + (engine == null ? "none" : engine.getType()));
-            if (state == Player.STATE_READY || state == Player.STATE_ENDED) App.removeCallbacks(runnable);
+            if (state == Player.STATE_READY || state == Player.STATE_ENDED) cancelPlayTimeout();
             if (state == Player.STATE_READY) {
+                activeStartPositionMs = C.TIME_UNSET;
                 if (timeshift.isActive()) retry = 0;
                 timeshift.onReady();
             }
@@ -1013,18 +1074,22 @@ public class PlayerManager implements ParseCallback, TimeshiftPlayback.Host {
             DiagnosticLog.record("playback", e);
             if (spec == null) return;
             PlayerEngine.ErrorAction action = engine.handleError(e);
-            if (action != PlayerEngine.ErrorAction.RECOVERED) App.removeCallbacks(runnable);
+            if (action != PlayerEngine.ErrorAction.RECOVERED) cancelPendingRecovery();
             switch (action) {
                 case DECODE -> handleDecodeError(e);
                 case DECODE_TRACK, RETRY_VIDEO_TRIAL -> {
                     Notify.show(R.string.error_decode_track_fallback);
-                    boolean resumePosition = action == PlayerEngine.ErrorAction.RETRY_VIDEO_TRIAL || !isLive() || timeshift.isReplaying();
-                    long position = resumePosition ? getPosition() : C.TIME_UNSET;
+                    long position = resumePositionForRestart(action == PlayerEngine.ErrorAction.RETRY_VIDEO_TRIAL);
                     restartCurrent(position, true);
                 }
                 case TUNNEL -> handleTunnelError(e);
                 case PLATFORM -> handlePlatformDecoderFallback(e);
-                case RECOVERED -> setDanmakus(spec.getDanmakus());
+                case RECOVERED -> {
+                    setDanmakus(spec.getDanmakus());
+                    if (prepareTimeoutMs == C.TIME_UNSET && player != null && player.getPlaybackState() != Player.STATE_READY) {
+                        armPlayTimeout();
+                    }
+                }
                 case FATAL -> callback.onError(engine.getErrorMessage(e));
             }
         }

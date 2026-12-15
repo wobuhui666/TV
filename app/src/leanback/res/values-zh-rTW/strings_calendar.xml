@@ -57,6 +57,7 @@
     <string name="calendar_reconnect">重新連接</string>
     <string name="calendar_aggregate">聚合</string>
     <string name="calendar_settings">設定</string>
+    <string name="calendar_default_mode">預設頁面</string>
     <string name="calendar_filters">篩選排序</string>
     <string name="calendar_save_targets">追劇儲存到</string>
     <string name="calendar_local">本機</string>

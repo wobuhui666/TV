@@ -18,20 +18,30 @@ import com.fongmi.android.tv.player.track.LangUtil;
 import com.fongmi.android.tv.setting.PlayerSetting;
 import com.github.catvod.crawler.diagnostics.DiagnosticLog;
 
+import java.util.HashSet;
 import java.util.Locale;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
 public class ExoPlayerEngine implements PlayerEngine {
+
+    static final int MAX_FORMAT_RETRIES = 2;
+    static final int MAX_CONSECUTIVE_BEHIND_LIVE_WINDOW = 5;
+    static final long BEHIND_LIVE_WINDOW_RESET_MS = 30_000L;
 
     private final ErrorMsgProvider provider;
     private final Player.Listener listener;
     private final PreCache preCache;
     private final PreloadCoordinator preloadCoordinator;
     private final ExoDecodeFallback decodeFallback;
+    private final Set<String> attemptedFormats = new HashSet<>();
     private ExoPlayer player;
     private PlaySpec spec;
     private Locale subtitleLocale;
     private int decode;
+    private int formatRetries;
+    private int behindLiveWindowRetries;
+    private long lastBehindLiveWindowMs;
     private NextMediaPreload next;
     private com.fongmi.android.tv.player.subtitle.AdvancedSubtitleController subtitles;
 
@@ -109,10 +119,11 @@ public class ExoPlayerEngine implements PlayerEngine {
     }
 
     @Override
-    public void start(PlaySpec spec, long startPositionMs) {
+    public void start(PlaySpec spec, long startPositionMs, boolean playWhenReady) {
         this.spec = spec;
+        resetRecoveryState(spec == null ? null : spec.getFormat());
         AiSubtitleRuntime.get().startSession(player);
-        startInternal(startPositionMs);
+        startInternal(startPositionMs, playWhenReady);
     }
 
     @Override
@@ -120,8 +131,17 @@ public class ExoPlayerEngine implements PlayerEngine {
         AiSubtitleRuntime.get().stopSession();
         preCache.stop();
         if (next.hdr10 != null) next.hdr10.begin(null);
+        resetRecoveryState(null);
         subtitles.clear();
         player.stop();
+    }
+
+    private void resetRecoveryState(String initialFormat) {
+        attemptedFormats.clear();
+        if (initialFormat != null && !initialFormat.isEmpty()) attemptedFormats.add(initialFormat);
+        formatRetries = 0;
+        behindLiveWindowRetries = 0;
+        lastBehindLiveWindowMs = 0L;
     }
 
     @Override
@@ -131,7 +151,7 @@ public class ExoPlayerEngine implements PlayerEngine {
 
     @Override
     public boolean isVod() {
-        return player.getDuration() > TimeUnit.MINUTES.toMillis(1) && !player.isCurrentMediaItemLive();
+        return player.getDuration() >= TimeUnit.MINUTES.toMillis(1) && !player.isCurrentMediaItemLive();
     }
 
     @Override
@@ -141,15 +161,36 @@ public class ExoPlayerEngine implements PlayerEngine {
 
     @Override
     public ErrorAction handleError(PlaybackException e) {
-        if (ExoTunnelFallback.shouldFallback(PlayerSetting.isTunnelingEnabled(), e.errorCode)) {
+        if (ExoTunnelFallback.shouldFallback(ExoUtil.isTunnelingActive(decodeFallback.getAudioDecode(), decodeFallback.getVideoDecode()), e.errorCode)) {
             return ErrorAction.TUNNEL;
         }
         return switch (e.errorCode) {
             case PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW -> seekToDefaultPosition();
-            case PlaybackException.ERROR_CODE_DECODER_INIT_FAILED, PlaybackException.ERROR_CODE_DECODER_QUERY_FAILED, PlaybackException.ERROR_CODE_DECODING_FAILED -> retryDecoder(e);
+            case PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
+                    PlaybackException.ERROR_CODE_DECODER_QUERY_FAILED,
+                    PlaybackException.ERROR_CODE_DECODING_FAILED,
+                    PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES,
+                    PlaybackException.ERROR_CODE_DECODING_RESOURCES_RECLAIMED -> retryDecoder(e);
+            case PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED,
+                    PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED,
+                    PlaybackException.ERROR_CODE_AUDIO_TRACK_OFFLOAD_INIT_FAILED,
+                    PlaybackException.ERROR_CODE_AUDIO_TRACK_OFFLOAD_WRITE_FAILED -> retryAudioTrackFallback(e);
             case PlaybackException.ERROR_CODE_UNSPECIFIED, PlaybackException.ERROR_CODE_IO_UNSPECIFIED, PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED, PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED, PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED, PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED -> retryFormat(e.errorCode);
             default -> ErrorAction.FATAL;
         };
+    }
+
+    private ErrorAction retryAudioTrackFallback(PlaybackException error) {
+        ErrorAction action = audioTrackFallbackAction(decode, ExoUtil.effectiveAudioDecode(decodeFallback.getAudioDecode()), decodeFallback);
+        if (action == ErrorAction.DECODE_TRACK) {
+            DiagnosticLog.record("playback", "audioTrackFallback code=" + error.errorCode);
+        }
+        return action;
+    }
+
+    static ErrorAction audioTrackFallbackAction(int requestedDecode, int effectiveAudioDecode, ExoDecodeFallback fallback) {
+        if (requestedDecode != HARD || effectiveAudioDecode == SOFT) return ErrorAction.FATAL;
+        return fallback.tryFallback(C.TRACK_TYPE_AUDIO) ? ErrorAction.DECODE_TRACK : ErrorAction.FATAL;
     }
 
     private ErrorAction retryDecoder(PlaybackException error) {
@@ -164,13 +205,17 @@ public class ExoPlayerEngine implements PlayerEngine {
         }
         if (type != C.TRACK_TYPE_AUDIO && type != C.TRACK_TYPE_VIDEO) return ErrorAction.DECODE;
         boolean trial = type == C.TRACK_TYPE_VIDEO && next.hdr10 != null && next.hdr10.recordError(rendererError);
+        int effective = type == C.TRACK_TYPE_AUDIO
+                ? ExoUtil.effectiveAudioDecode(decodeFallback.getAudioDecode())
+                : ExoUtil.effectiveVideoDecode(decodeFallback.getVideoDecode());
+        if (effective == SOFT) return ErrorAction.FATAL;
         if (!decodeFallback.tryFallback(type)) return ErrorAction.FATAL;
         DiagnosticLog.record("playback", "decoderFallback track="
                 + (type == C.TRACK_TYPE_AUDIO ? "audio" : "video"));
         return trial ? ErrorAction.RETRY_VIDEO_TRIAL : ErrorAction.DECODE_TRACK;
     }
 
-    private void startInternal(long position) {
+    private void startInternal(long position, boolean playWhenReady) {
         preCache.stop();
         Locale locale = LangUtil.getLocale();
         if (!locale.equals(subtitleLocale)) {
@@ -188,7 +233,7 @@ public class ExoPlayerEngine implements PlayerEngine {
         else player.setMediaItem(item, position);
         preCache.start(player, item);
         player.prepare();
-        player.play();
+        player.setPlayWhenReady(playWhenReady);
     }
 
     @Override public boolean preload(PlaySpec spec, long position) {
@@ -204,17 +249,45 @@ public class ExoPlayerEngine implements PlayerEngine {
     @Override public void setSubtitleStyle() { subtitles.refreshStyle(); }
 
     private ErrorAction seekToDefaultPosition() {
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (!allowBehindLiveWindowRecovery(now)) return ErrorAction.FATAL;
         player.seekToDefaultPosition();
         player.prepare();
         return ErrorAction.RECOVERED;
     }
 
+    boolean allowBehindLiveWindowRecovery(long nowMs) {
+        if (lastBehindLiveWindowMs == 0L || nowMs - lastBehindLiveWindowMs > BEHIND_LIVE_WINDOW_RESET_MS) {
+            behindLiveWindowRetries = 0;
+        }
+        lastBehindLiveWindowMs = nowMs;
+        return ++behindLiveWindowRetries <= MAX_CONSECUTIVE_BEHIND_LIVE_WINDOW;
+    }
+
     private ErrorAction retryFormat(int errorCode) {
-        String format = ExoUtil.getMimeType(errorCode);
+        String format = nextRetryFormat(errorCode);
+        if (format == null) return ErrorAction.FATAL;
         spec.setFormat(format);
         // An extension-less HLS URL may first be opened as progressive media.  Reusing that
         // attempt's synthetic/end position pins a live playlist at its trailing edge forever.
-        startInternal(MimeTypes.APPLICATION_M3U8.equals(format) ? C.TIME_UNSET : player.getCurrentPosition());
+        startInternal(MimeTypes.APPLICATION_M3U8.equals(format) ? C.TIME_UNSET : player.getCurrentPosition(),
+                player.getPlayWhenReady());
         return ErrorAction.RECOVERED;
+    }
+
+    String nextRetryFormat(int errorCode) {
+        return nextRetryFormat(errorCode, attemptedFormats, formatRetries) ? consumeRetryFormat(errorCode) : null;
+    }
+
+    private String consumeRetryFormat(int errorCode) {
+        String format = ExoUtil.getMimeType(errorCode);
+        if (format == null || formatRetries >= MAX_FORMAT_RETRIES || !attemptedFormats.add(format)) return null;
+        formatRetries++;
+        return format;
+    }
+
+    static boolean nextRetryFormat(int errorCode, Set<String> attempted, int retryCount) {
+        String format = ExoUtil.getMimeType(errorCode);
+        return format != null && retryCount < MAX_FORMAT_RETRIES && !attempted.contains(format);
     }
 }

@@ -7,7 +7,10 @@ import androidx.media3.common.DrmInitData
 import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
 import androidx.media3.exoplayer.RendererCapabilities
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -29,11 +32,22 @@ class Hdr10DecodeCompatibilityTest {
         val drm = DrmInitData(DrmInitData.SchemeData(C.WIDEVINE_UUID, MimeTypes.VIDEO_MP4, byteArrayOf(1)))
         for (format in listOf(
             pq.buildUpon().setDrmInitData(drm).build(),
+            pq.copyWithCryptoType(C.CRYPTO_TYPE_FRAMEWORK),
             pq.buildUpon().setSampleMimeType(MimeTypes.VIDEO_H264).setCodecs("avc1.640034").build(),
             pq.buildUpon().setColorInfo(null).build(),
             pq.buildUpon().setFrameRate(Format.NO_VALUE.toFloat()).build(),
             pq.buildUpon().setWidth(Format.NO_VALUE).build(),
         )) assertFalse(Hdr10DecodeCompatibility.allowsMain10Fallback(format, main10, false))
+    }
+
+    @Test fun shouldDistinguishCroppedHdrTrialsAndKeepUncroppedCacheKeys() {
+        val visible = pq.buildUpon().setWidth(1920).setHeight(1080).build()
+        val uncropped = visible.buildUpon().setDecodedWidth(1920).setDecodedHeight(1080).build()
+        val cropped = visible.buildUpon().setDecodedWidth(3840).setDecodedHeight(2160).build()
+        val signature = Hdr10DecodeCompatibility.formatSignature(visible)
+        assertNotNull(signature)
+        assertEquals(signature, Hdr10DecodeCompatibility.formatSignature(uncropped))
+        assertNotEquals(signature, Hdr10DecodeCompatibility.formatSignature(cropped))
     }
 
     @Test fun shouldRequireCapabilityMismatchOnThePlatformHardwareRenderer() {

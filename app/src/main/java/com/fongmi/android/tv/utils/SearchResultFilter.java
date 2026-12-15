@@ -36,8 +36,7 @@ public final class SearchResultFilter {
     }
 
     public static Predicate<Vod> matcher(String keyword, int mode) {
-        if (mode != 1 && mode != 2) return item -> MediaMatcher.queryMatches(keyword, item);
-        SearchRelevance.Query query = SearchRelevance.Query.of(keyword);
-        return item -> SearchRelevance.evaluate(item, query).matchesMode(mode);
+        if (mode != 1 && mode != 2) return MediaMatcher.matcher(keyword);
+        return SearchRelevance.matcher(keyword, mode);
     }
 }

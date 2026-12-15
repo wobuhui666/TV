@@ -52,6 +52,102 @@ public final class H5eTransform {
         return result;
     }
 
+    interface VideoPayloadProcessor {
+        byte[] process(int pid, byte[] payload) throws IOException;
+    }
+
+    /**
+     * Returns true when the leading MPEG-TS packets contain a complete single-program PAT and PMT
+     * advertising HEVC (0x24) video and no H.264/AVC (0x1b/0x1f/0x20) streams.
+     */
+    static boolean isPureHevcPrefix(byte[] data, int length) {
+        int packets = length / TS_PACKET_SIZE;
+        if (packets < 2) return false;
+        int limit = packets * TS_PACKET_SIZE;
+        int pmtPid = -1;
+        for (int offset = 0; offset < limit; offset += TS_PACKET_SIZE) {
+            if (data[offset] != 0x47) return false;
+        }
+        for (int offset = 0; offset < limit; offset += TS_PACKET_SIZE) {
+            int flags = data[offset + 1] & 0xff;
+            int control = (data[offset + 3] >>> 4) & 3;
+            if ((flags & 0x80) != 0 || (data[offset + 3] & 0xc0) != 0 || (control & 1) == 0) continue;
+            int pid = ((flags & 0x1f) << 8) | (data[offset + 2] & 0xff);
+            if (pid != 0 || (flags & 0x40) == 0) continue;
+            int start = payloadStart(data, offset, control);
+            if (start < 0 || start >= offset + TS_PACKET_SIZE) return false;
+            int sec = start + 1 + (data[start] & 0xff);
+            int end = offset + TS_PACKET_SIZE;
+            if (sec + 8 > end || (data[sec] & 0xff) != 0x00) continue;
+            int sectionLen = ((data[sec + 1] & 0x0f) << 8) | (data[sec + 2] & 0xff);
+            int secEnd = sec + 3 + sectionLen;
+            if (sectionLen < 9 || secEnd > end) return false;
+            int programCount = 0;
+            for (int p = sec + 8; p + 4 <= secEnd - 4; p += 4) {
+                int programNumber = ((data[p] & 0xff) << 8) | (data[p + 1] & 0xff);
+                if (programNumber == 0) continue;
+                pmtPid = ((data[p + 2] & 0x1f) << 8) | (data[p + 3] & 0xff);
+                programCount++;
+            }
+            if (programCount != 1) return false;
+            break;
+        }
+        if (pmtPid <= 0) return false;
+        for (int offset = 0; offset < limit; offset += TS_PACKET_SIZE) {
+            int flags = data[offset + 1] & 0xff;
+            int control = (data[offset + 3] >>> 4) & 3;
+            if ((flags & 0x80) != 0 || (data[offset + 3] & 0xc0) != 0 || (control & 1) == 0) continue;
+            int pid = ((flags & 0x1f) << 8) | (data[offset + 2] & 0xff);
+            if (pid != pmtPid || (flags & 0x40) == 0) continue;
+            int start = payloadStart(data, offset, control);
+            if (start < 0 || start >= offset + TS_PACKET_SIZE) return false;
+            int sec = start + 1 + (data[start] & 0xff);
+            int end = offset + TS_PACKET_SIZE;
+            if (sec + 12 > end || (data[sec] & 0xff) != 0x02) continue;
+            int sectionLen = ((data[sec + 1] & 0x0f) << 8) | (data[sec + 2] & 0xff);
+            int secEnd = sec + 3 + sectionLen;
+            if (sectionLen < 13 || secEnd > end) return false;
+            int programInfoLen = ((data[sec + 10] & 0x0f) << 8) | (data[sec + 11] & 0xff);
+            int p = sec + 12 + programInfoLen;
+            int loopEnd = secEnd - 4;
+            if (p > loopEnd) return false;
+            boolean hasHevc = false;
+            boolean hasAvc = false;
+            while (p + 5 <= loopEnd) {
+                int streamType = data[p] & 0xff;
+                int esInfoLen = ((data[p + 3] & 0x0f) << 8) | (data[p + 4] & 0xff);
+                p += 5 + esInfoLen;
+                if (p > loopEnd) return false;
+                if (streamType == 0x24) hasHevc = true;
+                else if (streamType == 0x1b || streamType == 0x1f || streamType == 0x20) hasAvc = true;
+            }
+            return p == loopEnd && hasHevc && !hasAvc;
+        }
+        return false;
+    }
+
+    private static int payloadStart(byte[] data, int offset, int control) {
+        int start = offset + 4;
+        if ((control & 2) != 0) start += 1 + (data[start] & 0xff);
+        return start <= offset + TS_PACKET_SIZE ? start : -1;
+    }
+
+    /** Shared TS/PES repacking for session-based transforms; original bytes stay immutable. */
+    static byte[] transformVideoPayloads(byte[] segment, int maxBytes, VideoPayloadProcessor processor) throws IOException {
+        if (segment.length > maxBytes) throw new IOException("Video segment exceeds size limit");
+        if (isPureHevcPrefix(segment, Math.min(segment.length, 16 * TS_PACKET_SIZE))) return segment;
+        byte[] result = segment;
+        for (Pes pes : readPesPackets(segment)) {
+            byte[] payload = pes.payload(segment);
+            if (payload == null) throw new IOException("Incomplete video PES payload");
+            byte[] converted = processor.process(pes.pid, payload);
+            if (converted == payload) continue;
+            if (result == segment) result = segment.clone();
+            pes.write(segment, result, converted);
+        }
+        return result;
+    }
+
     private static List<Pes> readPesPackets(byte[] data) {
         List<Pes> packets = new ArrayList<>();
         if (data.length == 0 || data.length % TS_PACKET_SIZE != 0) return packets;
@@ -102,7 +198,7 @@ public final class H5eTransform {
                 && data[nal.start + 2] == 1 && data[nal.start + 3] == 9;
     }
 
-    private static Nal nextNal(byte[] data, int from) {
+    static Nal nextNal(byte[] data, int from) {
         int prefix = findStartCode(data, from);
         while (prefix >= 0) {
             int start = prefix + (data[prefix + 2] == 1 ? 3 : 4);
@@ -196,7 +292,7 @@ public final class H5eTransform {
         for (int i = 0; i < 4; i++) data[offset + i] = (byte) (value >>> (8 * i));
     }
 
-    private static final class Nal {
+    static final class Nal {
         final int start;
         final int end;
 
