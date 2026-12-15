@@ -22,7 +22,21 @@ internal class LibraryFolderBrowser(private val changed: Listener) {
 
     private data class Key(val site: String, val id: String, val filters: Map<String, String>)
     private data class Level(val key: Key, val title: String, val parentFocus: String)
-    private data class Page(val entries: Map<String, Vod>, val number: Int, val more: Boolean)
+    internal class Page(previous: Map<String, Vod>, incoming: Map<String, Vod>, val number: Int, pageCount: Int) {
+        val entries = LinkedHashMap(previous)
+        private val firstAdded = incoming.keys.firstOrNull { it !in previous }
+        val more = if (pageCount == 0) firstAdded != null else number < pageCount
+
+        init {
+            for ((key, item) in incoming) entries.putIfAbsent(key, item)
+        }
+
+        fun focusAfterLoad(): String = when {
+            firstAdded != null -> firstAdded
+            more -> "folderMore"
+            else -> entries.keys.firstOrNull() ?: "folderBack"
+        }
+    }
 
     private val path = ArrayList<Level>()
     private val cache = LinkedHashMap<Key, Page>(16, 0.75f, true)
@@ -130,7 +144,7 @@ internal class LibraryFolderBrowser(private val changed: Listener) {
             for (item in result.list.filterNotNull()) {
                 if (item.id.isBlank() && !item.isAction) continue
                 item.site = site
-                entries.putIfAbsent("folderItem:" + LibraryIdentity.sourceKey(item), item)
+                entries.putIfAbsent(LibraryIdentity.folderItemKey(item), item)
             }
             entries to result.pageCount
         }, Constant.TIMEOUT_VOD, true)
@@ -140,12 +154,10 @@ internal class LibraryFolderBrowser(private val changed: Listener) {
                 if (ticket != request || !currentSite(site)) return@post
                 pending = null
                 loading = false
-                val merged = LinkedHashMap(page?.entries.orEmpty())
-                val firstAdded = entries.keys.firstOrNull { it !in merged }
-                for ((key, item) in entries) merged.putIfAbsent(key, item)
-                cache[level.key] = Page(merged, next, firstAdded != null && (pageCount == 0 || next < pageCount))
+                val loaded = Page(page?.entries.orEmpty(), entries, next, pageCount)
+                cache[level.key] = loaded
                 if (cache.size > 24) cache.remove(cache.keys.first())
-                changed.onChanged(firstAdded ?: merged.keys.firstOrNull() ?: "folderBack")
+                changed.onChanged(loaded.focusAfterLoad())
             }
         }, {
             App.post {

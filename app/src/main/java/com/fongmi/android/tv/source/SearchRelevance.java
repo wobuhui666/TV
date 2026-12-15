@@ -9,6 +9,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -47,6 +48,11 @@ public final class SearchRelevance {
     public static Match evaluate(Vod result, Query query) {
         if (result == null) return none();
         return evaluate(result.getName(), result.getYear(), query);
+    }
+
+    public static Predicate<Vod> matcher(String keyword, int mode) {
+        PreparedQuery query = prepareQuery(Query.of(keyword));
+        return item -> item != null && evaluatePrepared(prepareResult(item.getName(), item.getYear()), query).matchesMode(mode);
     }
 
     /** String overload keeps matching testable without Android and never searches synopsis/actor text. */

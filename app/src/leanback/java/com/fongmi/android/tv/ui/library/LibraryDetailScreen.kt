@@ -919,6 +919,7 @@ private fun VersionSection(versions: LibraryDetailVersions, registry: DetailFocu
                 }
             }
         } else {
+            if (versions.status.isNotEmpty()) Text(versions.status, style = MaterialTheme.typography.bodyMedium)
             LazyRow(state = files, modifier = Modifier.fillMaxWidth().focusGroup(),
                 contentPadding = PaddingValues(8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 items(versions.files, key = { it.key }, contentType = { "versionFile" }) { file ->

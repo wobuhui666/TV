@@ -151,15 +151,28 @@ public final class ExoDecodeSelectionAndroidTest {
     }
 
     @Test
-    public void audioSoftwarePreferenceAloneDoesNotAlterHardSelectorVideoOrAudioMapping() throws Exception {
+    public void audioSoftwarePreferenceSelectsFfmpegAudioAndKeepsHardwareVideo() throws Exception {
         onMain(() -> {
             PlayerSetting.putAudioPrefer(true);
             assertFalse(PlayerSetting.isVideoPrefer());
             TrackSelectorResult result = select(PlayerEngine.HARD, audioAndVideo(), new TrackGroupArray(AUDIO, VIDEO));
-            assertSelected(result, 0, AUDIO);
+            assertSelected(result, 1, AUDIO);
             assertSelected(result, 2, VIDEO);
-            assertNull(result.selections[1]);
+            assertNull(result.selections[0]);
             assertNull(result.selections[3]);
+        });
+    }
+
+    @Test
+    public void videoSoftwarePreferenceSelectsFfmpegVideoAndKeepsHardwareAudio() throws Exception {
+        onMain(() -> {
+            assertFalse(PlayerSetting.isAudioPrefer());
+            PlayerSetting.putVideoPrefer(true);
+            TrackSelectorResult result = select(PlayerEngine.HARD, audioAndVideo(), new TrackGroupArray(AUDIO, VIDEO));
+            assertSelected(result, 0, AUDIO);
+            assertSelected(result, 3, VIDEO);
+            assertNull(result.selections[1]);
+            assertNull(result.selections[2]);
         });
     }
 
@@ -261,6 +274,42 @@ public final class ExoDecodeSelectionAndroidTest {
     }
 
     @Test
+    public void audioTrackErrorsFallBackOnlyAudioTrackAndStayBounded() throws Exception {
+        onMain(() -> {
+            PlayerSetting.putTunnel(false);
+            PlayerSetting.putAudioPrefer(false);
+            ExoPlayerEngine engine = new ExoPlayerEngine(PlayerEngine.HARD, new Player.Listener() {});
+            try {
+                ExoPlaybackException initError = rendererError(AUDIO.getFormat(0), C.INDEX_UNSET,
+                        PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED);
+                ExoPlaybackException writeError = rendererError(null, C.INDEX_UNSET,
+                        PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED);
+                ExoPlaybackException offloadError = rendererError(AUDIO.getFormat(0), C.INDEX_UNSET,
+                        PlaybackException.ERROR_CODE_AUDIO_TRACK_OFFLOAD_INIT_FAILED);
+
+                assertEquals(PlayerEngine.ErrorAction.DECODE_TRACK, engine.handleError(initError));
+                engine.rebuild();
+                assertEquals(PlayerEngine.ErrorAction.FATAL, engine.handleError(writeError));
+                // Video hardware fallback must remain completely independent of audio recovery.
+                assertEquals(PlayerEngine.ErrorAction.DECODE_TRACK,
+                        engine.handleError(decoderError(VIDEO.getFormat(0), C.INDEX_UNSET)));
+
+                assertTrue(engine.resetDecodeFallback());
+                engine.rebuild();
+                PlayerSetting.putAudioPrefer(true);
+                assertEquals(PlayerEngine.ErrorAction.FATAL, engine.handleError(offloadError));
+
+                PlayerSetting.putAudioPrefer(false);
+                engine.setDecode(PlayerEngine.SOFT);
+                engine.rebuild();
+                assertEquals(PlayerEngine.ErrorAction.FATAL, engine.handleError(initError));
+            } finally {
+                engine.release();
+            }
+        });
+    }
+
+    @Test
     public void managerKeepsAudioRecoveryAcrossRebuildsAndClearsItForStartAndParse() throws Exception {
         onMain(() -> {
             int savedEngine = PlayerSetting.getEngine();
@@ -292,7 +341,9 @@ public final class ExoDecodeSelectionAndroidTest {
                 assertEquals(PlayerEngine.HARD, (int) field(manager, "decode"));
 
                 // Stop the parser before its queued WebView work runs, then deliver its result.
+                fieldSet(manager, "softwareEngineFallback", true);
                 manager.parse("third", Result.empty(), false, MediaMetadata.EMPTY);
+                assertFalse((boolean) field(manager, "softwareEngineFallback"));
                 ((ParseJob) field(manager, "parseJob")).stop();
                 manager.onParseSuccess(Map.of(), "file:///decoder-recovery-third.mp4", "");
                 assertEquals(PlayerEngine.ErrorAction.DECODE_TRACK, engine.handleError(error));
@@ -304,6 +355,38 @@ public final class ExoDecodeSelectionAndroidTest {
         });
     }
 
+    @Test
+    public void preCacheRenderersFactoryDoesNotInvalidateAiSubtitlePipeline() throws Exception {
+        onMain(() -> {
+            boolean savedAi = com.fongmi.android.tv.ai.subtitle.AiSubtitleSettings.isEnabled();
+            com.fongmi.android.tv.ai.subtitle.AiSubtitleSettings.setEnabled(true);
+            try {
+                com.fongmi.android.tv.ai.subtitle.AiSubtitleRuntime runtime =
+                        com.fongmi.android.tv.ai.subtitle.AiSubtitleRuntime.get();
+                runtime.createPcmSink();
+                long before = (long) field(runtime, "latestPipelineId");
+                androidx.media3.exoplayer.RenderersFactory preCacheFactory = ExoUtil.buildRenderersFactory();
+                androidx.media3.exoplayer.Renderer[] renderers = preCacheFactory.createRenderers(
+                        new android.os.Handler(android.os.Looper.getMainLooper()),
+                        new androidx.media3.exoplayer.video.VideoRendererEventListener() {},
+                        new androidx.media3.exoplayer.audio.AudioRendererEventListener() {},
+                        cueGroup -> {},
+                        metadata -> {});
+                for (androidx.media3.exoplayer.Renderer renderer : renderers) renderer.release();
+                long after = (long) field(runtime, "latestPipelineId");
+                assertEquals("PreCache capability probe must not advance AiSubtitleRuntime pipeline", before, after);
+            } finally {
+                com.fongmi.android.tv.ai.subtitle.AiSubtitleSettings.setEnabled(savedAi);
+            }
+        });
+    }
+
+    private static void fieldSet(Object target, String name, Object value) throws ReflectiveOperationException {
+        Field field = target.getClass().getDeclaredField(name);
+        field.setAccessible(true);
+        field.set(target, value);
+    }
+
     @SuppressWarnings("unchecked")
     private static <T> T field(Object target, String name) throws ReflectiveOperationException {
         Field field = target.getClass().getDeclaredField(name);
@@ -312,9 +395,12 @@ public final class ExoDecodeSelectionAndroidTest {
     }
 
     private static ExoPlaybackException decoderError(Format format, int rendererIndex) {
+        return rendererError(format, rendererIndex, PlaybackException.ERROR_CODE_DECODER_INIT_FAILED);
+    }
+
+    private static ExoPlaybackException rendererError(Format format, int rendererIndex, int errorCode) {
         return ExoPlaybackException.createForRenderer(new IllegalStateException("test decoder failure"),
-                "test", rendererIndex, format, C.FORMAT_HANDLED, null, false,
-                PlaybackException.ERROR_CODE_DECODER_INIT_FAILED);
+                "test", rendererIndex, format, C.FORMAT_HANDLED, null, false, errorCode);
     }
 
     private static RendererCapabilities[] video(int platformSupport, int ffmpegSupport) {

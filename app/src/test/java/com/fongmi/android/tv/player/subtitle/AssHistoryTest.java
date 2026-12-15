@@ -25,6 +25,25 @@ public class AssHistoryTest {
         assertEquals("secondary", history.since("2", 0).get(0).text());
         assertFalse(history.contains("3"));
     }
+    @Test public void incrementalReadKeepsExtractionOrderAcrossTrackGapsAndEviction() {
+        AssHistory history = new AssHistory(1024, 5);
+        history.add("1", 200, "first");
+        history.add("2", 200, "other");
+        history.add("1", 300, "long dialogue");
+        history.add("2", 300, "other again");
+        history.add("1", 100, "earlier after seek");
+        var pending = history.since("1", 1);
+        assertEquals(2, pending.size());
+        assertEquals("long dialogue", pending.get(0).text());
+        assertEquals("earlier after seek", pending.get(1).text());
+        assertEquals(pending, history.since("1", 2));
+        assertEquals(1, history.since("1", 4).size());
+        assertTrue(history.since("1", 5).isEmpty());
+        history.add("1", 400, "new event");
+        assertEquals(2, pending.size());
+        assertEquals(3, history.since("1", 0).size());
+        assertEquals("new event", history.since("1", 5).get(0).text());
+    }
     @Test public void evictsOldPacketsWithoutLosingTheReaderCursor() {
         AssHistory history = new AssHistory(1024, 2);
         history.add("1", 0, "old");

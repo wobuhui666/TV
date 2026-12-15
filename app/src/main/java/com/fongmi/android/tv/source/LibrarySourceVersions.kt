@@ -11,6 +11,7 @@ class LibrarySourceVersions private constructor(
     val lines: List<Line>,
     val initialLine: Line?,
     val fileCount: Int,
+    val requestedFileMissing: Boolean,
     private val previous: History?
 ) {
     class File(val key: String, val episode: Episode, val title: String, val subtitle: String)
@@ -47,9 +48,12 @@ class LibrarySourceVersions private constructor(
         }
 
         @JvmStatic
-        fun create(source: Vod, target: EpisodeTarget?, history: History?): LibrarySourceVersions {
+        @JvmOverloads
+        fun create(source: Vod, target: EpisodeTarget?, history: History?, playId: String = ""): LibrarySourceVersions {
             val sourceKey = LibraryIdentity.sourceKey(source)
             val previous = history?.takeIf { it.siteKey == source.siteKey && it.vodId == source.id }
+            val requested = SmartSourceSelector.selectExplicitEpisode(source, playId, previous?.vodFlag.orEmpty())
+                ?.takeIf { it.episode().url.isNotBlank() }
             val season = if (target == null) null else SmartSourceSelector.implicitEpisodeSeason(source)
             val lines = source.flags.mapIndexedNotNull { lineIndex, flag ->
                 val files = flag.episodes.mapIndexedNotNull { fileIndex, episode ->
@@ -60,17 +64,20 @@ class LibrarySourceVersions private constructor(
                     }
                 }
                 if (files.isEmpty()) null else {
-                    val initial = files.firstOrNull { previous != null && it.episode.url == previous.episodeUrl }
+                    val requestedFile = if (requested != null && flag === requested.flag())
+                        files.firstOrNull { it.episode === requested.episode() } else null
+                    val initial = requestedFile ?: files.firstOrNull { previous != null && it.episode.url == previous.episodeUrl }
                         ?: files.firstOrNull { target?.matches(it.episode, season) == true }
                         ?: files.first()
                     Line("versionLine:$sourceKey:$lineIndex", flag, files, initial)
                 }
             }
             val savedLines = lines.filter { line -> previous != null && line.files.any { it.episode.url == previous.episodeUrl } }
-            val initial = savedLines.firstOrNull { it.flag.flag == previous?.vodFlag } ?: savedLines.firstOrNull()
+            val initial = lines.firstOrNull { it.flag === requested?.flag() }
+                ?: savedLines.firstOrNull { it.flag.flag == previous?.vodFlag } ?: savedLines.firstOrNull()
                 ?: lines.firstOrNull { line -> line.files.any { target?.matches(it.episode, season) == true } }
                 ?: lines.firstOrNull()
-            return LibrarySourceVersions(source, lines, initial, lines.sumOf { it.files.size }, previous)
+            return LibrarySourceVersions(source, lines, initial, lines.sumOf { it.files.size }, playId.isNotEmpty() && requested == null, previous)
         }
     }
 }

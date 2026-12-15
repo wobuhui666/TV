@@ -1,8 +1,26 @@
 name: Build isolated TV validation APKs
+run-name: ${{ inputs.validation_task != 'full' && format('Validate {0} on {1}', inputs.validation_task, github.ref_name) || 'Build isolated TV validation APKs' }}
 
 on:
+  workflow_call:
+    inputs:
+      validation_task:
+        type: string
+        required: true
+      expected_sha:
+        type: string
+        required: true
   workflow_dispatch:
     inputs:
+      validation_task:
+        description: Run one ARM64 debug task or use the full workflow options below
+        type: choice
+        default: full
+        options: [full, test, lint, tv, mobile]
+      expected_sha:
+        description: Optional commit guard for a single task
+        type: string
+        default: ''
       spectrum:
         description: Build the isolated spectrum package for Exo and MPV device regression
         type: boolean
@@ -37,33 +55,40 @@ permissions:
   contents: read
 
 concurrency:
-  group: validation-${{ github.ref }}
+  group: validation-${{ github.ref }}-${{ inputs.validation_task }}
   cancel-in-progress: false
 
 jobs:
   playback-performance:
-    if: inputs.playback_performance
+    if: inputs.validation_task == 'full' && inputs.playback_performance
     uses: ./.github/workflows/exo-playback-performance.yml
     with:
       regression_only: ${{ inputs.playback_regression_only }}
   build:
-    if: ${{ !inputs.playback_performance }}
+    if: inputs.validation_task != 'full' || !inputs.playback_performance
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        package: ${{ fromJSON(inputs.spectrum && '["spectrum"]' || inputs.configuration_dialog && '["sourceprobe"]' || '["sourceprobe","preview"]') }}
+        package: ${{ fromJSON(inputs.validation_task != 'full' && '["agent"]' || inputs.spectrum && '["spectrum"]' || inputs.configuration_dialog && '["sourceprobe"]' || '["sourceprobe","preview"]') }}
     env:
+      VALIDATION_TASK: ${{ inputs.validation_task }}
       VALIDATION_PACKAGE: ${{ inputs.configuration_dialog && matrix.package == 'sourceprobe' && 'sourceprobe.wexdialog' || matrix.package }}
       MEDIA3_SOURCE_DIR: ${{ github.workspace }}/.media3
-      TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
-      ASSRT_API_TOKEN: ${{ secrets.ASSRT_API_TOKEN }}
+      TMDB_API_KEY: ${{ matrix.package != 'agent' && secrets.TMDB_API_KEY || '' }}
+      ASSRT_API_TOKEN: ${{ matrix.package != 'agent' && secrets.ASSRT_API_TOKEN || '' }}
       TMDB_LOGO_SIZE: ${{ vars.TMDB_LOGO_SIZE }}
       TV_LIVE_PYTHON_FIXTURES: ${{ github.workspace }}/.live-python-fixtures/packs/live-python-20261107-a09dd575
       PYTHONDONTWRITEBYTECODE: '1'
 
     steps:
+      - name: Reject a branch that moved before dispatch
+        if: matrix.package == 'agent' && inputs.expected_sha && github.sha != inputs.expected_sha
+        run: |
+          echo "::error::The branch changed before dispatch. Check the commit and retry."
+          exit 1
+
       - name: Checkout application
         uses: actions/checkout@v4
         with:
@@ -117,7 +142,7 @@ jobs:
           test ! -f local.properties
           cat > "$RUNNER_TEMP/tv-validation.init.gradle" <<'GRADLE'
           def suffix = System.getenv('VALIDATION_PACKAGE')
-          if (!(suffix in ['sourceprobe', 'preview', 'sourceprobe.wexdialog', 'spectrum'])) throw new GradleException('Invalid validation package')
+          if (!(suffix in ['sourceprobe', 'preview', 'sourceprobe.wexdialog', 'spectrum', 'agent'])) throw new GradleException('Invalid validation package')
           gradle.beforeProject { p ->
               ['com.android.application', 'com.android.library'].each { pluginId ->
                   p.pluginManager.withPlugin(pluginId) {
@@ -134,6 +159,39 @@ jobs:
           }
           GRADLE
           chmod +x ./gradlew
+
+      - name: Run selected ARM64 debug task
+        if: matrix.package == 'agent'
+        run: |
+          case "$VALIDATION_TASK" in
+            test) task=:app:testLeanbackArm64_v8aDebugUnitTest ;;
+            lint) task=:app:lintLeanbackArm64_v8aDebug ;;
+            tv) task=:app:assembleLeanbackArm64_v8aDebug ;;
+            mobile) task=:app:assembleMobileArm64_v8aDebug ;;
+            *) exit 1 ;;
+          esac
+          ./gradlew -I "$RUNNER_TEMP/tv-validation.init.gradle" "$task" --no-daemon --build-cache --max-workers=2
+
+      - name: Upload selected debug APK
+        if: matrix.package == 'agent' && (env.VALIDATION_TASK == 'tv' || env.VALIDATION_TASK == 'mobile')
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-${{ env.VALIDATION_TASK }}-${{ github.run_id }}
+          path: app/build/outputs/apk/${{ env.VALIDATION_TASK == 'tv' && 'leanback' || 'mobile' }}Arm64_v8a/debug/*.apk
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload selected test or lint reports
+        if: "!cancelled() && matrix.package == 'agent' && (env.VALIDATION_TASK == 'test' || env.VALIDATION_TASK == 'lint')"
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-${{ env.VALIDATION_TASK }}-${{ github.run_id }}
+          path: |
+            app/build/test-results/
+            app/build/reports/tests/
+            app/build/reports/lint-results-leanbackArm64_v8aDebug.*
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Check shared tests and build the mobile debug app
         if: matrix.package == 'sourceprobe' && !inputs.configuration_dialog
@@ -173,6 +231,7 @@ jobs:
           python3 tools/testing/playback-stutter/verify.py | tee artifacts/playback-stutter/host-checks.txt
 
       - name: Build application and instrumentation APKs
+        if: matrix.package != 'agent'
         run: |
           ./gradlew -I "$RUNNER_TEMP/tv-validation.init.gradle" \
             :app:assembleLeanbackArm64_v8aDebug \
@@ -230,6 +289,7 @@ jobs:
           fi
 
       - name: Verify packages and collect APKs
+        if: matrix.package != 'agent'
         run: |
           python - <<'PY'
           import hashlib, json, os, pathlib, re, shutil, subprocess, zipfile
@@ -283,6 +343,7 @@ jobs:
           PY
 
       - name: Upload debug APK pair
+        if: matrix.package != 'agent'
         uses: actions/upload-artifact@v4
         with:
           name: tv-validation-${{ matrix.package }}-arm64-${{ github.run_id }}
@@ -327,7 +388,7 @@ jobs:
           retention-days: 7
 
   python-live-native:
-    if: inputs.python_live_native
+    if: inputs.validation_task == 'full' && inputs.python_live_native
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -420,7 +481,7 @@ jobs:
           retention-days: 14
 
   h5e-native:
-    if: inputs.h5e_playback
+    if: inputs.validation_task == 'full' && inputs.h5e_playback
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:

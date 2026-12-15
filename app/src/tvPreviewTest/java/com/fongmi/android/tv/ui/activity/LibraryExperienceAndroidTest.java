@@ -20,6 +20,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
+import androidx.media3.exoplayer.ExoPlayer;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -117,6 +118,7 @@ public final class LibraryExperienceAndroidTest {
     private final AtomicInteger sourceActions = new AtomicInteger();
     private final List<String> requestedFolders = java.util.Collections.synchronizedList(new ArrayList<>());
     private final Map<String, byte[]> artwork = new HashMap<>();
+    private File driveSample;
     private OkHttpClient original, originalTmdb, fixture;
     private Object originalSites, originalHome, originalConfig;
     private boolean series, anime, noSources, tmdbFails, holdDetails, holdSearch, emptySearch, summaryTypesMissing;
@@ -192,6 +194,10 @@ public final class LibraryExperienceAndroidTest {
                         }
                         requestedMedia.add(url.queryParameter("play")); requestedSites.add(url.encodedPath()); plays.incrementAndGet();
                         if (url.encodedPath().equals(failedPlaybackSite)) throw new IOException("Fixture source playback failure");
+                        if (driveSample != null) {
+                            String json = App.gson().toJson(Map.of("parse", 0, "url", android.net.Uri.fromFile(driveSample).toString()));
+                            return response(chain.request(), json, "application/json");
+                        }
                         try { if (!releasePlayer.await(45, TimeUnit.SECONDS)) throw new IOException("Held playback timed out"); }
                         catch (InterruptedException error) { Thread.currentThread().interrupt(); throw new IOException(error); }
                         throw new IOException("Held fixture never decodes remote media");
@@ -259,6 +265,7 @@ public final class LibraryExperienceAndroidTest {
                 assertTrue(editor.commit()); TmdbLibraryApi.clearCache();
             });
             if (fixture != null) fixture.connectionPool().evictAll();
+            if (driveSample != null) driveSample.delete();
         }
     }
 
@@ -266,7 +273,7 @@ public final class LibraryExperienceAndroidTest {
         int targetUid = instrumentation.getTargetContext().getApplicationInfo().uid;
         assertEquals("Fixture reads run as the target application", targetUid, android.os.Process.myUid());
         assertTrue("Target application creates the fixture directory", root.isDirectory() || root.mkdirs());
-        String manifest = new String(readArtworkAsset("SHA256SUMS"), StandardCharsets.UTF_8);
+        String manifest = new String(readFixtureAsset("SHA256SUMS"), StandardCharsets.UTF_8);
         Map<String, String> expected = new HashMap<>();
         for (String line : manifest.split("\\r?\\n")) {
             if (line.trim().isEmpty()) continue;
@@ -279,7 +286,7 @@ public final class LibraryExperienceAndroidTest {
                 "series-episode.jpg", "anime-episode.jpg", "series-logo.png", "anime-logo.png"), expected.keySet());
         JSONArray files = new JSONArray();
         for (String name : new java.util.TreeSet<>(expected.keySet())) {
-            byte[] asset = readArtworkAsset(name);
+            byte[] asset = readFixtureAsset(name);
             assertEquals("Packaged reference fixture checksum: " + name, expected.get(name), sha256(asset));
             File file = new File(root, name);
             Files.write(file.toPath(), asset);
@@ -298,7 +305,7 @@ public final class LibraryExperienceAndroidTest {
         Files.write(new File(evidence, "library-fixture-read.json").toPath(), proof.toString(2).getBytes(StandardCharsets.UTF_8));
     }
 
-    private byte[] readArtworkAsset(String name) throws IOException {
+    private byte[] readFixtureAsset(String name) throws IOException {
         try (InputStream input = instrumentation.getContext().getAssets().open("media-library/" + name);
              ByteArrayOutputStream output = new ByteArrayOutputStream()) {
             byte[] buffer = new byte[8192];
@@ -680,7 +687,8 @@ public final class LibraryExperienceAndroidTest {
         assertEquals(0, plays.get());
     }
 
-    @Test public void sourceFolderSearchUsesClassicArtworkAndRestoresItsPosterAfterBack() {
+    @Test public void sourceFolderSearchUsesClassicArtworkAndRestoresItsPosterAfterBack() throws IOException {
+        prepareDriveSample();
         folderSearch = true;
         LibrarySearchActivity search = (LibrarySearchActivity) instrumentation.startActivitySync(new Intent(instrumentation.getTargetContext(), LibrarySearchActivity.class)
                 .putExtra("keyword", "野兽之心").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); activities.add(search);
@@ -721,6 +729,19 @@ public final class LibraryExperienceAndroidTest {
         activities.add(folder[0]);
         assertEquals("fixture-a", folder[0].getIntent().getStringExtra("key"));
         assertEquals(0, plays.get());
+        UiObject2 drive = device.wait(Until.findObject(By.text("夸克网盘")), 10_000);
+        assertNotNull("The search result opens the provider's drive list", drive);
+        drive.click();
+        UiObject2 file = device.wait(Until.findObject(By.text("第14集.mkv")), 10_000);
+        assertNotNull("The selected drive lists its files", file);
+        file.click();
+        VideoActivity video = awaitPlayer();
+        awaitDriveSampleFrame(video);
+        assertEquals(List.of("provider-episode-14"), requestedMedia);
+        main(video::finish);
+        await("Returning from playback restores the file list", () -> folder[0].hasWindowFocus() && device.hasObject(By.text("第14集.mkv")));
+        device.pressBack();
+        await("Back restores the drive list", () -> device.hasObject(By.text("夸克网盘")));
         device.pressBack();
         await("Back restores the chosen folder result", () -> search.hasWindowFocus() && search.getCurrentFocus() == row);
         device.pressDPadDown();
@@ -729,7 +750,7 @@ public final class LibraryExperienceAndroidTest {
         instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
         await("Only an explicit click invokes the source action", () -> sourceActions.get() == 1);
         assertTrue(search.hasWindowFocus());
-        assertEquals(0, plays.get());
+        assertEquals("Account action does not start another file", 1, plays.get());
     }
 
     @Test public void folderOnlyResultsFocusThePosterWhenMetadataFails() {
@@ -1075,7 +1096,8 @@ public final class LibraryExperienceAndroidTest {
         assertEquals(1, plays.get());
     }
 
-    @Test public void tmdbDetailBrowsesTwoKindsOfProviderFoldersAndPlaysTheChosenLeaf() {
+    @Test public void tmdbDetailBrowsesTwoKindsOfProviderFoldersAndPlaysTheChosenLeaf() throws IOException {
+        prepareDriveSample();
         detailFolders = true;
         LibraryDetailActivity detail = open(true, false);
         await("Both provider folders are matched without opening either", () -> state(detail).getSourceFolders().size() == 2);
@@ -1099,13 +1121,14 @@ public final class LibraryExperienceAndroidTest {
         focus(detail, "folderRetry");
         instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
         await("Page two appended", () -> state(detail).getFolder().getItems().size() == 2 && !state(detail).getFolder().getMore());
+        assertEquals("第14集.mkv", state(detail).getFolder().getItems().get(1).getTitle());
         String version = state(detail).getFolder().getItems().get(1).getKey();
         focus(detail, version);
         instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
-        await("Versions are loaded without autoplay", () -> state(detail).getVersions() != null && state(detail).getVersions().getFiles().size() == 1);
+        await("The second row opens both files without autoplay", () -> state(detail).getVersions() != null && state(detail).getVersions().getFiles().size() == 2);
         assertEquals(0, plays.get());
-        String episode = state(detail).getVersions().getFiles().get(0).getKey();
-        focus(detail, episode);
+        String episode = state(detail).getVersions().getFiles().get(1).getKey();
+        await("The folder row focuses its explicit file", () -> episode.equals(focused(detail)));
         NativeUiEvidence.capture("library-directory-detail-dark");
         main(() -> com.fongmi.android.tv.ui.rex.RexTheme.setLight(true));
         instrumentation.waitForIdleSync();
@@ -1114,8 +1137,9 @@ public final class LibraryExperienceAndroidTest {
         instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
         VideoActivity video = awaitPlayer();
         await("The chosen leaf plays using its provider episode", () -> plays.get() == 1);
+        awaitDriveSampleFrame(video);
         assertEquals("provider-episode-14", requestedMedia.get(0));
-        assertEquals("source:" + VodConfig.getCid() + ":9:fixture-a:version:14", video.getIntent().getStringExtra("mediaRef"));
+        assertEquals("source:" + VodConfig.getCid() + ":9:fixture-a:shared-work", video.getIntent().getStringExtra("mediaRef"));
         assertFalse(video.getIntent().hasExtra("mediaSeason"));
         device.pressBack();
         await("Playback returns to the same detail", () -> video.isDestroyed() && detail.hasWindowFocus());
@@ -1129,9 +1153,38 @@ public final class LibraryExperienceAndroidTest {
         assertEquals(List.of("root:provider", "cloud:quark", "cloud:quark"), requestedFolders);
         focus(detail, second);
         instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
-        await("The second provider uses its own category ID", () -> requestedFolders.contains("directory-external")
+        await("The second provider uses its own category ID", () -> requestedFolders.contains("uc:directory-external")
                 && state(detail).getFolder().getItems().stream().anyMatch(item -> item.getTitle().equals("原始版本")));
-        assertEquals(1, plays.get());
+        String ucLeaf = state(detail).getFolder().getItems().get(0).getKey();
+        focus(detail, ucLeaf);
+        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
+        await("The UC leaf opens its shared detail", () -> state(detail).getVersions() != null && state(detail).getVersions().getFiles().size() == 2);
+        String ucFile = state(detail).getVersions().getFiles().get(0).getKey();
+        await("The UC leaf focuses its own file", () -> ucFile.equals(focused(detail)));
+        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
+        VideoActivity ucVideo = awaitPlayer();
+        awaitDriveSampleFrame(ucVideo);
+        assertEquals(List.of("provider-episode-14", "provider-episode-13"), requestedMedia);
+        assertEquals(List.of("/fixture-a", "/fixture-b"), requestedSites);
+    }
+
+    private void prepareDriveSample() throws IOException {
+        driveSample = new File(instrumentation.getTargetContext().getCacheDir(), "drive-sample.mp4");
+        Files.write(driveSample.toPath(), readFixtureAsset("drive-sample.mp4"));
+    }
+
+    private void awaitDriveSampleFrame(VideoActivity video) {
+        await("The selected file renders a 160 x 96 video frame", () -> {
+            boolean[] rendered = {false};
+            main(() -> {
+                if (video.isDestroyed() || !video.isPlaybackReady() || !(video.player().getPlayer() instanceof ExoPlayer player)) return;
+                var counters = player.getVideoDecoderCounters();
+                if (counters == null) return;
+                counters.ensureUpdated();
+                rendered[0] = counters.renderedOutputBufferCount > 0 && player.getVideoSize().width == 160 && player.getVideoSize().height == 96;
+            });
+            return rendered[0];
+        });
     }
 
     @Test public void switchingSourceSeasonsIgnoresTheOldLoadAndAllowsRetry() throws Exception {
@@ -2067,9 +2120,15 @@ public final class LibraryExperienceAndroidTest {
         if (detailFolders) return folderDetailResponse(url);
         if (folderSearch) {
             if (url.encodedPath().equals("/fixture-action")) { sourceActions.incrementAndGet(); return "{\"msg\":\"账号设置已打开\"}"; }
-            if (url.queryParameter("t") != null) {
-                requestedFolders.add(url.queryParameter("t"));
-                return "{\"list\":[{\"vod_id\":\"selected-version\",\"vod_name\":\"版本一\"}],\"page\":1,\"pagecount\":1}";
+            if (url.queryParameter("ids") != null) return driveDetail(url);
+            String folderId = url.queryParameter("t");
+            if (folderId != null) {
+                requestedFolders.add(folderId);
+                List<?> items = folderId.equals("gy:original-folder-id")
+                        ? List.of(Map.of("vod_id", "cloud:quark", "vod_name", "夸克网盘", "vod_tag", "folder"))
+                        : List.of(Map.of("vod_id", "shared-work", "vod_name", "第13集.mkv", "vod_play_id", "provider-episode-13"),
+                                  Map.of("vod_id", "shared-work", "vod_name", "第14集.mkv", "vod_play_id", "provider-episode-14"));
+                return App.gson().toJson(Map.of("list", items, "page", 1, "pagecount", 1));
             }
             if (url.encodedPath().equals("/fixture-b")) return "{\"list\":[]}";
             return App.gson().toJson(Map.of("list", List.of(
@@ -2129,27 +2188,33 @@ public final class LibraryExperienceAndroidTest {
         }
         return App.gson().toJson(Result.list(items));
     }
+    private String driveDetail(okhttp3.HttpUrl url) {
+        if (!"shared-work".equals(url.queryParameter("ids"))) return "{\"list\":[]}";
+        Vod item = new Vod();
+        item.setId("shared-work"); item.setName("原始版本");
+        item.setPlayFrom(url.encodedPath().equals("/fixture-a") ? "夸克" : "UC");
+        item.setPlayUrl("第13集$provider-episode-13#第14集$provider-episode-14");
+        return App.gson().toJson(Result.vod(item));
+    }
+
     private String folderDetailResponse(okhttp3.HttpUrl url) {
-        if (url.queryParameter("ids") != null) {
-            Vod item = new Vod();
-            item.setId(url.queryParameter("ids")); item.setName("原始版本");
-            item.setPlayFrom("线路一"); item.setPlayUrl("第14集$provider-episode-14");
-            return App.gson().toJson(Result.vod(item));
-        }
+        if (url.queryParameter("ids") != null) return driveDetail(url);
         String tid = url.queryParameter("t");
         if (tid == null) {
             boolean first = url.encodedPath().equals("/fixture-a");
             Map<String, Object> folder = Map.of("vod_name", work().getName(), "vod_year", "2026", "type_name", "电视剧",
-                    "vod_id", first ? "root:provider" : "directory-external", "vod_tag", "folder", "vod_pic", work().getPic());
+                    "vod_id", first ? "root:provider" : "uc:directory-external", "vod_tag", "folder", "vod_pic", work().getPic());
             return App.gson().toJson(Map.of("list", List.of(folder, Map.of("vod_id", "wrong", "vod_name", "无关剧集", "vod_tag", "folder"))));
         }
         requestedFolders.add(tid);
         if (tid.equals("root:provider")) {
-            return App.gson().toJson(Map.of("list", List.of(Map.of("vod_id", "cloud:quark", "vod_name", "网盘", "vod_tag", "folder")), "pagecount", 1));
+            return App.gson().toJson(Map.of("list", List.of(Map.of("vod_id", "cloud:quark", "vod_name", "夸克网盘", "vod_tag", "folder")), "pagecount", 1));
         }
         boolean secondPage = "2".equals(url.queryParameter("pg"));
-        return App.gson().toJson(Map.of("list", List.of(Map.of("vod_id", secondPage ? "version:14" : "version:13",
-                "vod_name", tid.equals("directory-external") ? "原始版本" : "片源文件")), "pagecount", tid.equals("cloud:quark") ? 2 : 1));
+        String name = tid.equals("uc:directory-external") ? "原始版本" : (secondPage ? "第14集.mkv" : "第13集.mkv");
+        return App.gson().toJson(Map.of("list", List.of(Map.of("vod_id", "shared-work",
+                "vod_play_id", secondPage ? "provider-episode-14" : "provider-episode-13",
+                "vod_name", name)), "pagecount", tid.equals("cloud:quark") ? 2 : 1));
     }
 
     private Vod splitSeason(int season) {

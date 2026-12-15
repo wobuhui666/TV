@@ -32,7 +32,11 @@ public interface PlayerEngine {
     /** Clears temporary decoder recovery when a new playback request starts. */
     default boolean resetDecodeFallback() { return false; }
 
-    void start(PlaySpec spec, long startPositionMs);
+    default void start(PlaySpec spec, long startPositionMs) {
+        start(spec, startPositionMs, true);
+    }
+
+    void start(PlaySpec spec, long startPositionMs, boolean playWhenReady);
 
     default boolean preload(PlaySpec spec, long position) { return false; }
 
