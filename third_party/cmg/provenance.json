@@ -1,0 +1,20 @@
+{
+  "upstream": "FongMi/Release",
+  "release": "5.9.1",
+  "nativeApiVersion": 2,
+  "binaries": {
+    "arm64-v8a": {
+      "path": "arm64-v8a/libcmg_decrypt.so",
+      "sha256": "ff66ad0f783887d6741a423e2abbb039f33f0f2c9fb48789f3f49956802c82e8",
+      "apkSha256": "d2ed8bf98ce2c937a476b3477262999fa568f87b3cf0ac7ae548c9ed215e94d3",
+      "source": "https://github.com/FongMi/Release/releases/download/5.9.1/leanback-arm64_v8a.apk"
+    },
+    "armeabi-v7a": {
+      "path": "armeabi-v7a/libcmg_decrypt.so",
+      "sha256": "294398c93964cfd2e6b835764e4bb6fa2282a620f80649013e6cd5c3b021e101",
+      "apkSha256": "42d3a4f414640d701ac3559239e92a5cc5aeb473c7843a0d6cd63e8892332765",
+      "source": "https://github.com/FongMi/Release/releases/download/5.9.1/leanback-armeabi_v7a.apk"
+    }
+  },
+  "archiveSha256": "e7f5718bf766faf61227371f8b8c3cf1c636072a76a94d0f514f35f95df9c71f"
+}

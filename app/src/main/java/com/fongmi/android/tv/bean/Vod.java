@@ -111,6 +111,9 @@ public class Vod implements Parcelable, Diffable<Vod> {
     private List<Flag> vodFlags;
     private Site site;
     private transient List<Vod> sourceCandidates;
+    private transient volatile DisplayName displayName;
+
+    private record DisplayName(String raw, String text) {}
 
     public Vod() {
     }
@@ -168,13 +171,21 @@ public class Vod implements Parcelable, Diffable<Vod> {
     }
 
     public String getName() {
-        if (TextUtils.isEmpty(vodName)) return "";
-        CharSequence value = Html.fromHtml(vodName, Html.FROM_HTML_MODE_LEGACY);
-        return value == null ? vodName.trim() : value.toString().trim();
+        String raw = vodName;
+        if (raw == null || raw.isEmpty()) return "";
+        // Filtering and recycled cards share this item. Publish the original and parsed text together.
+        DisplayName cached = displayName;
+        if (cached != null && raw.equals(cached.raw())) return cached.text();
+        CharSequence value = Html.fromHtml(raw, Html.FROM_HTML_MODE_LEGACY);
+        String text = value == null ? raw.trim() : value.toString().trim();
+        if (raw.equals(text)) text = raw;
+        displayName = new DisplayName(raw, text);
+        return text;
     }
 
     public void setName(String vodName) {
         this.vodName = vodName;
+        displayName = null;
     }
 
     public String getTypeName() {
@@ -421,7 +432,7 @@ public class Vod implements Parcelable, Diffable<Vod> {
 
     public Vod trans() {
         if (Trans.pass()) return this;
-        this.vodName = Trans.s2t(vodName);
+        setName(Trans.s2t(vodName));
         this.vodArea = Trans.s2t(vodArea);
         this.typeName = Trans.s2t(typeName);
         if (vodActor != null) this.vodActor = Sniffer.CLICKER.matcher(vodActor).find() ? vodActor : Trans.s2t(vodActor);

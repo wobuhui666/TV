@@ -5,6 +5,7 @@ import com.github.catvod.utils.Trans;
 
 import java.text.Normalizer;
 import java.util.Locale;
+import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -46,9 +47,15 @@ public final class MediaMatcher {
     }
 
     public static boolean queryMatches(String query, Vod result) {
-        if (result == null) return false;
+        return result != null && queryMatches(identity(query), identity(result));
+    }
+
+    public static Predicate<Vod> matcher(String query) {
         MediaIdentity expected = identity(query);
-        MediaIdentity actual = identity(result);
+        return result -> result != null && queryMatches(expected, identity(result));
+    }
+
+    private static boolean queryMatches(MediaIdentity expected, MediaIdentity actual) {
         boolean yearCompatible = expected.getYear().isEmpty() || actual.getYear().isEmpty() || expected.getYear().equals(actual.getYear());
         boolean seasonCompatible = expected.getSeason() == null || actual.getSeason() == null || expected.getSeason().equals(actual.getSeason());
         boolean kindCompatible = expected.getKind() == MediaIdentity.Kind.UNKNOWN || actual.getKind() == MediaIdentity.Kind.UNKNOWN || expected.getKind() == actual.getKind();
@@ -57,9 +64,10 @@ public final class MediaMatcher {
     }
 
     public static int matchScore(Vod result, String query) {
-        if (!queryMatches(query, result)) return 0;
+        if (result == null) return 0;
         MediaIdentity expected = identity(query);
         MediaIdentity actual = identity(result);
+        if (!queryMatches(expected, actual)) return 0;
         int score = expected.getTitle().equals(actual.getTitle()) ? 70 : 45;
         if (!expected.getYear().isEmpty() && expected.getYear().equals(actual.getYear())) score += 15;
         if (expected.getSeason() != null && expected.getSeason().equals(actual.getSeason())) score += 15;

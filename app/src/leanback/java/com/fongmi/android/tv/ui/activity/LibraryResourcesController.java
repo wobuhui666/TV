@@ -341,7 +341,7 @@ final class LibraryResourcesController {
         ListenableFuture<VersionsResolved> request = Task.submit(() -> {
             Vod detail = cached == null ? hydrate(source) : cached;
             History progress = sourceSeason ? History.findByMedia(LibraryIdentity.reference(source, VodConfig.getCid())) : requestHistory;
-            LibrarySourceVersions versions = LibrarySourceVersions.create(detail, target, progress);
+            LibrarySourceVersions versions = LibrarySourceVersions.create(detail, target, progress, sourceSeason ? source.getPlayId() : "");
             SmartSourceSelector.FlagSelection single = !sourceSeason && versions.getFileCount() == 1
                     ? find(detail, requestMovie, target, previous, requestHistory, requestSeason) : null;
             return new VersionsResolved(versions, single);

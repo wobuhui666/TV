@@ -20,7 +20,6 @@ import com.fongmi.android.tv.Constant;
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.api.config.VodConfig;
 import com.fongmi.android.tv.bean.Collect;
-import com.fongmi.android.tv.bean.Result;
 import com.fongmi.android.tv.bean.Site;
 import com.fongmi.android.tv.bean.Vod;
 import com.fongmi.android.tv.databinding.ViewSearchResultsBinding;
@@ -38,6 +37,7 @@ import com.google.gson.reflect.TypeToken;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Predicate;
 
 /** Shared ordinary-search results for the search workspace and external collection entry points. */
 final class SearchResultsController {
@@ -53,6 +53,7 @@ final class SearchResultsController {
     private int resultCount;
     private int filteredCount;
     private int filterMode;
+    private Predicate<Vod> filter;
     private final Runnable finishStatus = () -> {
         searching = false;
         if (!isInactive()) updateStatus(false);
@@ -114,6 +115,7 @@ final class SearchResultsController {
         filterMode = BrowseExperienceSettings.getSearchFilterMode();
         updateFilterButton();
         keyword = next;
+        filter = SearchResultFilter.matcher(keyword, filterMode);
         siteSignature = signature;
         mSites = sites;
         mBinding.title.setText(activity.getString(R.string.tv_search_results_title, keyword));
@@ -193,7 +195,8 @@ final class SearchResultsController {
     }
 
     private void addFilteredBatch(List<Vod> raw) {
-        List<Vod> items = SearchResultFilter.apply(Result.list(new ArrayList<>(raw)), keyword, filterMode).getList();
+        List<Vod> items = new ArrayList<>();
+        for (Vod item : raw) if (filter.test(item)) items.add(item);
         filteredCount += raw.size() - items.size();
         if (items.isEmpty()) return;
         resultCount += items.size();
@@ -208,6 +211,7 @@ final class SearchResultsController {
         filterMode = mode;
         updateFilterButton();
         if (!mSearchStarted) return;
+        filter = SearchResultFilter.matcher(keyword, filterMode);
         focus.invalidate();
         App.removeCallbacks(mRunnable);
         mOldView = null;

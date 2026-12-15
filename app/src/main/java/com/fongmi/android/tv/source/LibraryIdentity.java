@@ -2,6 +2,7 @@ package com.fongmi.android.tv.source;
 
 import com.fongmi.android.tv.bean.DiscoverMediaKey;
 import com.fongmi.android.tv.bean.Vod;
+import com.github.catvod.utils.Util;
 
 public final class LibraryIdentity {
     private LibraryIdentity() { }
@@ -17,5 +18,11 @@ public final class LibraryIdentity {
         String site = item.getSiteKey().length() + ":" + item.getSiteKey() + ":";
         if (item.getId().isEmpty() && item.isAction()) return "action:" + site + item.getAction();
         return site + item.getId();
+    }
+
+    public static String folderItemKey(Vod item) {
+        String source = sourceKey(item);
+        if (item.isFolder() || item.isAction() || item.getPlayId().isEmpty()) return "folderItem:" + source;
+        return "folderItem:play:" + Util.sha256(item.getPlayId()) + ":" + source;
     }
 }

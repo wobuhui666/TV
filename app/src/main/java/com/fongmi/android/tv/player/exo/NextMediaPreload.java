@@ -57,9 +57,13 @@ final class NextMediaPreload implements Player.Listener {
                      PreloadCoordinator coordinator) {
         this.coordinator = coordinator;
         hdr10 = Build.VERSION.SDK_INT >= 29
-                && videoDecode == PlayerEngine.HARD
-                && !PlayerSetting.isVideoPrefer()
-                && !PlayerSetting.isTunnelingEnabled() ? new Hdr10DecodeCompatibility(App.get()) : null;
+                && ExoUtil.effectiveVideoDecode(videoDecode) == PlayerEngine.HARD
+                && !ExoUtil.isTunnelingActive(audioDecode, videoDecode) ? new Hdr10DecodeCompatibility(App.get()) : null;
+        boolean[] buildingPreloadCapabilities = {true};
+        androidx.media3.exoplayer.RenderersFactory preloadRenderers = subtitles.renderers(
+                ExoUtil.buildPlaybackRenderersFactory(audioDecode, videoDecode, null, hdr10, true), true);
+        androidx.media3.exoplayer.RenderersFactory playbackRenderers = subtitles.renderers(
+                ExoUtil.buildPlaybackRenderersFactory(audioDecode, videoDecode, spectrum, hdr10, false), false);
         DefaultPreloadManager.Builder builder = new DefaultPreloadManager.Builder(App.get(),
                 ignored -> allowed ? DefaultPreloadManager.PreloadStatus.specifiedRangeLoaded(startMs, PreloadSetting.getNextEpisodeDurationMs()) : null)
                 .setMediaSourceFactory(new MediaSourceFactory(subtitles) {
@@ -77,7 +81,9 @@ final class NextMediaPreload implements Player.Listener {
                     subtitles.addSelector(selector);
                     return selector;
                 })
-                .setRenderersFactory(subtitles.renderers(ExoUtil.buildPlaybackRenderersFactory(audioDecode, videoDecode, spectrum, hdr10)))
+                .setRenderersFactory((eventHandler, videoListener, audioListener, textOutput, metadataOutput) ->
+                        (buildingPreloadCapabilities[0] ? preloadRenderers : playbackRenderers)
+                                .createRenderers(eventHandler, videoListener, audioListener, textOutput, metadataOutput))
                 .setLoadControl(new DefaultLoadControl() {
                     @Override protected int calculateTargetBufferBytes(Parameters parameters, ExoTrackSelection[] trackSelections) {
                         // Read each new speculative source's limit without rebuilding the foreground player.
@@ -86,6 +92,7 @@ final class NextMediaPreload implements Player.Listener {
                     }
                 });
         manager = builder.build();
+        buildingPreloadCapabilities[0] = false;
         player = ExoUtil.buildPlayer(audioDecode, videoDecode, listener, builder);
         handler = new Handler(player.getApplicationLooper());
         if (hdr10 != null) hdr10.attach(player, listener);

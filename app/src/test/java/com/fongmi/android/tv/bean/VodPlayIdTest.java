@@ -1,11 +1,13 @@
 package com.fongmi.android.tv.bean;
 
+import com.fongmi.android.tv.source.LibraryIdentity;
 import com.google.gson.Gson;
 
 import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 
 public class VodPlayIdTest {
@@ -40,5 +42,16 @@ public class VodPlayIdTest {
         vod.setRemarks("第4集");
         vod.setPlayId(playId);
         return vod;
+    }
+
+    @Test
+    public void folderKeepsEachExplicitFileAndDeduplicatesRepeatedFileRows() {
+        Vod first = card("file-01");
+        Vod second = card("file-02?ticket=sample");
+        assertEquals(LibraryIdentity.sourceKey(first), LibraryIdentity.sourceKey(second));
+        assertNotEquals(LibraryIdentity.folderItemKey(first), LibraryIdentity.folderItemKey(second));
+        assertEquals(LibraryIdentity.folderItemKey(second), LibraryIdentity.folderItemKey(card(second.getPlayId())));
+        assertFalse(LibraryIdentity.folderItemKey(second).contains(second.getPlayId()));
+        assertEquals("folderItem:" + LibraryIdentity.sourceKey(first), LibraryIdentity.folderItemKey(card("")));
     }
 }

@@ -15,7 +15,6 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.util.Clock
-import androidx.media3.common.util.CodecSpecificDataUtil
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlaybackException
 import androidx.media3.exoplayer.ExoPlayer
@@ -99,15 +98,11 @@ internal class Hdr10DecodeCompatibility(private val context: Context) : Analytic
                     val decoders = MediaCodecUtil.getDecoderInfosSoftMatch(selector, format, false, false)
                     val candidate = MediaCodecUtil.getDecoderInfosSortedByFormatSupport(context, decoders, format)
                         .firstOrNull() ?: return support
-                    val video = candidate.capabilities?.videoCapabilities ?: return support
                     val profiles = candidate.profileLevels
                     val main10Level = profiles.filter { it.profile == CodecProfileLevel.HEVCProfileMain10 }.maxOfOrNull { it.level }
                     val declaresHdr10 = profiles.any { it.profile == CodecProfileLevel.HEVCProfileMain10HDR10 }
-                    val rate = format.frameRate.toDouble()
-                    val bitrate = maxOf(format.averageBitrate, format.peakBitrate)
                     if (!candidate.hardwareAccelerated || !allowsMain10Fallback(format, main10Level, declaresHdr10) ||
-                        !video.areSizeAndRateSupported(format.width, format.height, rate) ||
-                        (bitrate > 0 && !video.bitrateRange.contains(bitrate))
+                        !HardwareVideoCompatibility.supportsVideoPerformance(candidate, format)
                     ) return support
                     candidate.name
                 } catch (_: MediaCodecUtil.DecoderQueryException) {
@@ -261,11 +256,11 @@ internal class Hdr10DecodeCompatibility(private val context: Context) : Analytic
         }
 
         private fun hdr10Level(format: Format): Int? {
-            if (format.sampleMimeType != MimeTypes.VIDEO_H265 || format.drmInitData != null ||
+            if (format.sampleMimeType != MimeTypes.VIDEO_H265 ||
                 format.width <= 0 || format.height <= 0 || !format.frameRate.isFinite() || format.frameRate < 1f ||
                 format.colorInfo?.colorTransfer != C.COLOR_TRANSFER_ST2084
             ) return null
-            val profile = CodecSpecificDataUtil.getMediaCodecProfileAndLevel(format) ?: return null
+            val profile = HardwareVideoCompatibility.supportedProfileAndLevel(format) ?: return null
             return profile.level.takeIf { profile.profile == CodecProfileLevel.HEVCProfileMain10HDR10 }
         }
 
@@ -274,10 +269,13 @@ internal class Hdr10DecodeCompatibility(private val context: Context) : Analytic
             return !declaresHdr10 && main10Level != null && main10Level >= level
         }
 
-        private fun formatSignature(format: Format): String? {
+        internal fun formatSignature(format: Format): String? {
             val level = hdr10Level(format) ?: return null
             val color = format.colorInfo ?: return null
-            return "hevc-hdr10|$level|${format.width}x${format.height}@${format.frameRate}|" +
+            val size = "${format.width}x${format.height}"
+            val decoded = "${format.requiredDecodeWidth}x${format.requiredDecodeHeight}"
+            val dimensions = if (size == decoded) size else "$size/$decoded"
+            return "hevc-hdr10|$level|$dimensions@${format.frameRate}|" +
                 "${format.averageBitrate}:${format.peakBitrate}|${color.lumaBitdepth}:${color.chromaBitdepth}:${color.colorSpace}"
         }
     }

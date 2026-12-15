@@ -70,12 +70,14 @@ public class ExoUtil {
 
     static ExoPlayer buildPlayer(int audioDecode, int videoDecode, Player.Listener listener, androidx.media3.exoplayer.source.preload.DefaultPreloadManager.Builder preloader) {
         ExoPlayer.Builder builder = new ExoPlayer.Builder(App.get())
-                .setTrackSelector(buildTrackSelector(audioDecode, videoDecode))
-                .setRenderersFactory(buildPlaybackRenderersFactory(audioDecode, videoDecode))
-                .setMediaSourceFactory(buildMediaSourceFactory())
                 // Sony's Dolby Vision OMX stack regularly needs >500 ms to flush/release. The
                 // Media3 default reports a false fatal timeout during AI AudioSink rebuilds.
                 .setReleaseTimeoutMs(3_000L);
+        if (preloader == null) {
+            builder.setTrackSelector(buildTrackSelector(audioDecode, videoDecode))
+                    .setRenderersFactory(buildPlaybackRenderersFactory(audioDecode, videoDecode))
+                    .setMediaSourceFactory(buildMediaSourceFactory());
+        }
         ExoPlayer player = preloader == null ? builder.build() : preloader.buildExoPlayer(builder);
         player.addAnalyticsListener(new ExoPlaybackDiagnostics());
         if (BuildConfig.DEBUG) player.addAnalyticsListener(new EventLogger());
@@ -98,8 +100,26 @@ public class ExoUtil {
         return extras.keySet().stream().filter(key -> extras.getString(key) != null).collect(Collectors.toMap(key -> key, extras::getString));
     }
 
-    private static int getRenderMode(int decode) {
-        return decode == PlayerEngine.HARD ? DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON : DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER;
+    static int effectiveAudioDecode(int audioDecode) {
+        return audioDecode == PlayerEngine.SOFT || PlayerSetting.isAudioPrefer() ? PlayerEngine.SOFT : PlayerEngine.HARD;
+    }
+
+    static int effectiveVideoDecode(int videoDecode) {
+        return videoDecode == PlayerEngine.SOFT || PlayerSetting.isVideoPrefer() ? PlayerEngine.SOFT : PlayerEngine.HARD;
+    }
+
+    static boolean isTunnelingActive(int audioDecode, int videoDecode) {
+        return isTunnelingActive(effectiveAudioDecode(audioDecode) == PlayerEngine.SOFT,
+                effectiveVideoDecode(videoDecode) == PlayerEngine.SOFT);
+    }
+
+    static boolean isTunnelingActive(boolean softwareAudio, boolean softwareVideo) {
+        return !softwareAudio && !softwareVideo && PlayerSetting.isTunnelingEnabled()
+                && !com.fongmi.android.tv.setting.AudioEffectSetting.enabled();
+    }
+
+    private static int getRenderMode(boolean software) {
+        return software ? DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER : DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON;
     }
 
     static TrackSelector buildTrackSelector(int decode) {
@@ -107,17 +127,18 @@ public class ExoUtil {
     }
 
     static TrackSelector buildTrackSelector(int audioDecode, int videoDecode) {
-        boolean softwareAudio = audioDecode == PlayerEngine.SOFT;
-        boolean softwareVideo = videoDecode == PlayerEngine.SOFT;
+        int effectiveAudio = effectiveAudioDecode(audioDecode);
+        int effectiveVideo = effectiveVideoDecode(videoDecode);
+        boolean softwareAudio = effectiveAudio == PlayerEngine.SOFT;
+        boolean softwareVideo = effectiveVideo == PlayerEngine.SOFT;
         DecodeTrackSelector trackSelector = softwareAudio || softwareVideo
                 ? new SoftwareTrackSelector(App.get(), softwareAudio, softwareVideo) : new DecodeTrackSelector(App.get());
-        trackSelector.setRendererDecodePreferences(getDecodeMode(audioDecode), getDecodeMode(videoDecode));
+        trackSelector.setRendererDecodePreferences(getDecodeMode(effectiveAudio), getDecodeMode(effectiveVideo));
         DefaultTrackSelector.Parameters.Builder builder = trackSelector.buildUponParameters();
         if (PlayerSetting.isPreferAAC()) builder.setPreferredAudioMimeType(MimeTypes.AUDIO_AAC);
         else if (PlayerSetting.isAv3a()) builder.setPreferredAudioMimeType(MimeTypes.AUDIO_AV3A);
         builder.setPreferredTextLanguages(LangUtil.getPreferredTextLanguages(LangUtil.getLocale()));
-        builder.setTunnelingEnabled(!softwareAudio && !softwareVideo && PlayerSetting.isTunnelingEnabled()
-                && !com.fongmi.android.tv.setting.AudioEffectSetting.enabled());
+        builder.setTunnelingEnabled(isTunnelingActive(softwareAudio, softwareVideo));
         if (softwareAudio) builder.setAudioOffloadPreferences(AudioOffloadPreferences.DEFAULT);
         trackSelector.setParameters(builder.build());
         return trackSelector;
@@ -128,41 +149,49 @@ public class ExoUtil {
     }
 
     static RenderersFactory buildPlaybackRenderersFactory(int audioDecode, int videoDecode) {
-        return buildPlaybackRenderersFactory(audioDecode, videoDecode, null, null);
+        return buildPlaybackRenderersFactory(audioDecode, videoDecode, null, null, false);
     }
 
     static RenderersFactory buildPlaybackRenderersFactory(int audioDecode, int videoDecode, ExoAudioSpectrum spectrum,
             @androidx.annotation.Nullable Hdr10DecodeCompatibility hdr10) {
-        boolean softwareAudio = audioDecode == PlayerEngine.SOFT;
-        boolean softwareVideo = videoDecode == PlayerEngine.SOFT;
-        return buildRenderersFactory(getRenderMode(softwareAudio || softwareVideo ? PlayerEngine.SOFT : PlayerEngine.HARD),
-                PlayerSetting.isAudioPrefer(), PlayerSetting.isVideoPrefer(), softwareAudio, softwareVideo, spectrum, hdr10);
+        return buildPlaybackRenderersFactory(audioDecode, videoDecode, spectrum, hdr10, false);
+    }
+
+    static RenderersFactory buildPlaybackRenderersFactory(int audioDecode, int videoDecode, ExoAudioSpectrum spectrum,
+            @androidx.annotation.Nullable Hdr10DecodeCompatibility hdr10, boolean capabilitiesOnly) {
+        boolean softwareAudio = effectiveAudioDecode(audioDecode) == PlayerEngine.SOFT;
+        boolean softwareVideo = effectiveVideoDecode(videoDecode) == PlayerEngine.SOFT;
+        return buildRenderersFactory(softwareAudio, softwareVideo, capabilitiesOnly ? null : spectrum, hdr10, capabilitiesOnly);
     }
 
     private static @C.DecodeMode int getDecodeMode(int decode) {
         return decode == PlayerEngine.HARD ? C.DECODE_HARDWARE : C.DECODE_SOFTWARE;
     }
 
+    /** Side-effect-free renderers factory for capability queries (PreCache / Preload). */
     static RenderersFactory buildRenderersFactory() {
-        return buildRenderersFactory(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER, PlayerSetting.isAudioPrefer(), PlayerSetting.isVideoPrefer(), false, false, null, null);
+        boolean softwareAudio = PlayerSetting.isAudioPrefer();
+        boolean softwareVideo = PlayerSetting.isVideoPrefer();
+        return buildRenderersFactory(softwareAudio, softwareVideo, null, null, true);
     }
 
-    private static RenderersFactory buildRenderersFactory(int renderMode, boolean audioPrefer, boolean videoPrefer,
-            boolean softwareAudio, boolean softwareVideo, ExoAudioSpectrum spectrum,
-            @androidx.annotation.Nullable Hdr10DecodeCompatibility hdr10) {
+    private static RenderersFactory buildRenderersFactory(boolean softwareAudio, boolean softwareVideo,
+            ExoAudioSpectrum spectrum, @androidx.annotation.Nullable Hdr10DecodeCompatibility hdr10,
+            boolean capabilitiesOnly) {
+        boolean tunnelingActive = isTunnelingActive(softwareAudio, softwareVideo);
         DefaultRenderersFactory factory = new DefaultRenderersFactory(App.get()) {
             @Override
             protected void buildVideoRenderers(Context context, int extensionRendererMode, MediaCodecSelector mediaCodecSelector, boolean enableDecoderFallback, Handler eventHandler, VideoRendererEventListener eventListener, long allowedVideoJoiningTimeMs, ArrayList<Renderer> out) {
                 int first = out.size();
-                super.buildVideoRenderers(context, extensionRendererMode, mediaCodecSelector, enableDecoderFallback,
+                super.buildVideoRenderers(context, getRenderMode(softwareVideo), mediaCodecSelector, enableDecoderFallback,
                         eventHandler, eventListener, allowedVideoJoiningTimeMs, out);
-                if (softwareVideo || videoPrefer || PlayerSetting.isTunnelingEnabled()) return;
+                if (softwareVideo || tunnelingActive) return;
                 boolean rockchip = RockchipVideoCompatibility.isAffectedDevice();
-                if (!rockchip && hdr10 == null) return;
                 for (int index = first; index < out.size(); index++) {
                     if (out.get(index) instanceof MediaCodecVideoRenderer renderer) {
-                        // A measured device exception takes precedence over a speculative trial.
+                        // A measured device exception takes precedence, then generic profile/size hardware promotion, then speculative HDR10 trial.
                         Renderer compatible = rockchip ? RockchipVideoCompatibility.wrap(renderer, mediaCodecSelector) : renderer;
+                        compatible = HardwareVideoCompatibility.wrap(compatible, context, mediaCodecSelector);
                         if (hdr10 != null) compatible = hdr10.wrap(compatible, mediaCodecSelector);
                         out.set(index, compatible);
                         return;
@@ -172,12 +201,12 @@ public class ExoUtil {
 
             @Override
             protected AudioSink buildAudioSink(@NonNull Context context, boolean enableFloatOutput, boolean enableAudioOutputPlaybackParams) {
-                return ExoUtil.buildAudioSink(context, enableFloatOutput, enableAudioOutputPlaybackParams, softwareAudio, spectrum);
+                return ExoUtil.buildAudioSink(context, enableFloatOutput, enableAudioOutputPlaybackParams, softwareAudio, spectrum, capabilitiesOnly);
             }
 
             @Override
             protected void buildAudioRenderers(Context context, int extensionRendererMode, MediaCodecSelector mediaCodecSelector, boolean enableDecoderFallback, AudioSink audioSink, Handler eventHandler, AudioRendererEventListener eventListener, ArrayList<Renderer> out) {
-                super.buildAudioRenderers(context, extensionRendererMode, mediaCodecSelector, enableDecoderFallback, audioSink, eventHandler, eventListener, out);
+                super.buildAudioRenderers(context, getRenderMode(softwareAudio), mediaCodecSelector, enableDecoderFallback, audioSink, eventHandler, eventListener, out);
                 // AV3A is opt-in (default off) and its native library loads lazily. When the setting
                 // is off, or libav3aJNI is unavailable on this device, the renderer chain is identical
                 // to stock, so machines without AV3A support are unaffected. This renderer only claims
@@ -187,13 +216,12 @@ public class ExoUtil {
                 }
             }
         };
-        int extensionMode = audioPrefer || videoPrefer ? DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER : renderMode;
         // Exo keeps its Profile-7 fallback independent from MPV's hwdec codec allow-list.
         boolean dv7 = PlayerSetting.isDv7HevcFallback();
         return factory.setEnableDecoderFallback(true)
                 .setMediaCodecSelector(softwareCodecSelector(MediaCodecSelector.DEFAULT, softwareAudio, softwareVideo))
                 .setDolbyVisionOutputPolicy(dv7 ? DolbyVisionOutputPolicy.ASSUME_UNSUPPORTED : DolbyVisionOutputPolicy.AUTO)
-                .setExtensionRendererMode(extensionMode);
+                .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON);
     }
 
     static MediaCodecSelector softwareCodecSelector(MediaCodecSelector delegate, boolean softwareAudio, boolean softwareVideo) {
@@ -286,18 +314,26 @@ public class ExoUtil {
     }
 
     static AudioSink buildAudioSink(Context context, boolean enableFloatOutput, boolean enableAudioOutputPlaybackParams, boolean softwareOnly, ExoAudioSpectrum spectrum) {
+        return buildAudioSink(context, enableFloatOutput, enableAudioOutputPlaybackParams, softwareOnly, spectrum, false);
+    }
+
+    static AudioSink buildAudioSink(Context context, boolean enableFloatOutput, boolean enableAudioOutputPlaybackParams, boolean softwareOnly, ExoAudioSpectrum spectrum, boolean capabilitiesOnly) {
         boolean aiSubtitle = AiSubtitleSettings.isEnabled();
         boolean effects = com.fongmi.android.tv.setting.AudioEffectSetting.enabled();
         DefaultAudioSink.Builder builder = new DefaultAudioSink.Builder(context)
                 .setEnableFloatOutput(aiSubtitle || effects ? false : enableFloatOutput)
                 .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams);
         ArrayList<AudioProcessor> processors = new ArrayList<>();
-        // ASR receives the original PCM, before EQ/normalization changes its spectral content.
-        if (aiSubtitle) processors.add(new PcmTapAudioProcessor(AiSubtitleRuntime.get().createPcmSink()));
-        if (effects) processors.add(new com.fongmi.android.tv.player.audio.AudioEffectProcessor());
-        if (!processors.isEmpty()) builder.setAudioProcessors(processors.toArray(new AudioProcessor[0]));
+        // Capability probes (PreCache / DefaultPreloadManager) must never bump AiSubtitleRuntime's
+        // global pipelineGeneration or steal the active player's audio clock.
+        if (!capabilitiesOnly) {
+            // ASR receives the original PCM, before EQ/normalization changes its spectral content.
+            if (aiSubtitle) processors.add(new PcmTapAudioProcessor(AiSubtitleRuntime.get().createPcmSink()));
+            if (effects) processors.add(new com.fongmi.android.tv.player.audio.AudioEffectProcessor());
+            if (!processors.isEmpty()) builder.setAudioProcessors(processors.toArray(new AudioProcessor[0]));
+        }
         AudioOutputProvider output = null;
-        if (aiSubtitle) {
+        if (aiSubtitle && !capabilitiesOnly) {
             // Match the reference application's audio-lookahead design: playback starts normally,
             // while the renderer is allowed to fill several seconds of decoded PCM ahead of the
             // AudioTrack play head. ASR works on that future audio and late results are discarded.
@@ -308,11 +344,11 @@ public class ExoUtil {
                             .setAudioTrackBufferSizeProvider(new AiAudioTrackBufferSizeProvider())
                             .build(),
                     AiSubtitleRuntime.get().createAudioClockSink());
-        } else if (softwareOnly || effects || !PlayerSetting.isAudioPassThrough()) {
+        } else if (aiSubtitle || softwareOnly || effects || !PlayerSetting.isAudioPassThrough()) {
             output = new AudioTrackAudioOutputProvider.Builder(null).build();
         }
         // Observe accepted PCM after processing. Keep the provider's passthrough/offload capabilities.
-        if (spectrum == null) {
+        if (capabilitiesOnly || spectrum == null) {
             if (output != null) builder.setAudioOutputProvider(output);
             return builder.build();
         }

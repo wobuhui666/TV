@@ -36,6 +36,25 @@ if (!(tvApplicationId ==~ /[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+/)) {
 }
 def tvCoexist = tvApplicationId != tvDefaultApplicationId
 
+def cmgArchive = rootProject.file('third_party/cmg/cmg-native.zip')
+def cmgProvenance = rootProject.file('third_party/cmg/provenance.json')
+def cmgOutput = layout.buildDirectory.dir('generated/cmg-jni')
+def prepareCmgNative = tasks.register('prepareCmgNative') {
+    inputs.files(cmgArchive, cmgProvenance)
+    outputs.dir(cmgOutput)
+    doLast {
+        def metadata = new groovy.json.JsonSlurper().parse(cmgProvenance)
+        def sha256 = { byte[] bytes -> java.security.MessageDigest.getInstance('SHA-256').digest(bytes).encodeHex().toString() }
+        if (sha256(cmgArchive.bytes) != metadata.archiveSha256) throw new GradleException('CMG native archive hash mismatch')
+        def output = cmgOutput.get().asFile
+        delete(output)
+        copy { from zipTree(cmgArchive); into output }
+        metadata.binaries.each { abi, binary ->
+            if (sha256(new File(output, binary.path).bytes) != binary.sha256) throw new GradleException("CMG native hash mismatch for ${abi}")
+        }
+    }
+}
+
 android {
     namespace = 'com.fongmi.android.tv'
 
@@ -112,6 +131,7 @@ android {
     }
 
     sourceSets {
+        main.jniLibs.srcDir cmgOutput
         // Both mode and ABI are flavor dimensions. Bind the TV preview explicitly
         // so a partial flavor/build-type directory cannot silently be ignored.
         preview {
@@ -174,6 +194,8 @@ android {
         targetCompatibility JavaVersion.VERSION_21
     }
 }
+
+tasks.named('preBuild').configure { dependsOn prepareCmgNative }
 
 androidComponents {
     beforeVariants(selector().withBuildType('preview')) { variant ->

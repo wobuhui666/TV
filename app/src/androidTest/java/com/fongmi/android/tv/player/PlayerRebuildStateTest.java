@@ -1,15 +1,22 @@
 package com.fongmi.android.tv.player;
 
 import android.net.Uri;
+import android.os.Handler;
 import android.os.SystemClock;
 
 import androidx.media3.common.MediaMetadata;
+import androidx.media3.common.MimeTypes;
+import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
 import androidx.media3.ui.danmaku.DanmakuConfig;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.filters.SdkSuppress;
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import com.fongmi.android.tv.App;
+import com.fongmi.android.tv.player.engine.PlayerEngine;
 import com.fongmi.android.tv.player.media.PlaySpec;
+import com.fongmi.android.tv.player.mpv.MpvPlayerEngine;
 import com.fongmi.android.tv.setting.PlayerSetting;
 import com.fongmi.android.tv.test.CoreFixtureServer;
 
@@ -19,6 +26,7 @@ import org.junit.runner.RunWith;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BooleanSupplier;
 
 import static org.junit.Assert.*;
 
@@ -27,6 +35,104 @@ import static org.junit.Assert.*;
 public class PlayerRebuildStateTest {
     private PlayerManager manager;
     private final AtomicReference<String> error = new AtomicReference<>();
+
+    @Test @SdkSuppress(minSdkVersion = 29)
+    public void pendingRecoveryFollowsThePreparingItemAndStopsOnRelease() {
+        int originalEngine = PlayerSetting.getEngine();
+        AtomicReference<Throwable> failure = new AtomicReference<>();
+        // Inspect the real main queue in one turn, before asynchronous media errors can arrive.
+        main(() -> {
+            try {
+                PlayerSetting.putEngine(PlayerSetting.ENGINE_EXO);
+                manager = new PlayerManager(new EmptyCallback());
+                Handler queue = field(App.get(), "handler");
+                Runnable timeout = field(manager, "playTimeout");
+                Runnable recheck = field(manager, "audioRecheck");
+                Player.Listener listener = field(manager, "listener");
+                PlaySpec first = PlaySpec.from("pending-first", "file:///pending-first.mp4", Map.of(), MediaMetadata.EMPTY);
+                manager.start(first, 37_000);
+                assertTrue(queue.hasCallbacks(timeout));
+                manager.pause();
+                assertFalse(queue.hasCallbacks(timeout));
+                Player previous = manager.getPlayer();
+                manager.rebuildAudioPipeline();
+                assertNotSame(previous, manager.getPlayer());
+                assertFalse(manager.getPlayer().getPlayWhenReady());
+                assertFalse(queue.hasCallbacks(timeout));
+                manager.play();
+                assertTrue(queue.hasCallbacks(timeout));
+                assertEquals(37_000L, (long) field(manager, "prepareTimeoutMs"));
+                manager.pause();
+                listener.onPlaybackStateChanged(Player.STATE_READY);
+                manager.play();
+                assertFalse(queue.hasCallbacks(timeout));
+
+                manager.pause();
+                listener.onPlayerError(new PlaybackException("retry as HLS", null,
+                        PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED));
+                assertEquals(MimeTypes.APPLICATION_M3U8, first.getFormat());
+                assertFalse(manager.getPlayer().getPlayWhenReady());
+                assertFalse(queue.hasCallbacks(timeout));
+                assertEquals(37_000L, (long) field(manager, "prepareTimeoutMs"));
+                App.post(recheck, 800);
+                manager.start(PlaySpec.from("pending-second", "file:///pending-second.mp4", Map.of(), MediaMetadata.EMPTY), 15_000);
+                assertTrue(manager.getPlayer().getPlayWhenReady());
+                assertEquals(15_000L, (long) field(manager, "prepareTimeoutMs"));
+                assertFalse(queue.hasCallbacks(recheck));
+                assertTrue(queue.hasCallbacks(timeout));
+                App.post(recheck, 800);
+                manager.clearMediaItems();
+                assertFalse(queue.hasCallbacks(recheck));
+                assertFalse(queue.hasCallbacks(timeout));
+                manager.start(first, 37_000);
+                App.post(recheck, 800);
+                manager.release();
+                manager = null;
+                assertFalse(queue.hasCallbacks(recheck));
+                assertFalse(queue.hasCallbacks(timeout));
+                recheck.run();
+                timeout.run();
+            } catch (Throwable error) {
+                failure.set(error);
+            } finally {
+                if (manager != null) manager.release();
+                PlayerSetting.putEngine(originalEngine);
+            }
+        });
+        if (failure.get() != null) throw new AssertionError(failure.get());
+    }
+
+    @Test public void mpvRetryKeepsPauseAndNewItemAutoplays() {
+        org.junit.Assume.assumeTrue(MpvPlayerEngine.isAvailable());
+        AtomicReference<Throwable> failure = new AtomicReference<>();
+        main(() -> {
+            MpvPlayerEngine engine = new MpvPlayerEngine(PlayerEngine.HARD, new Player.Listener() {});
+            try {
+                engine.start(PlaySpec.from("first", "file:///first.mp4", Map.of(), MediaMetadata.EMPTY), 0);
+                engine.getPlayer().pause();
+                assertFalse(engine.getPlayer().getPlayWhenReady());
+                PlaybackException error = new PlaybackException("network timeout", null,
+                        PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT);
+                assertEquals(PlayerEngine.ErrorAction.RECOVERED, engine.handleError(error));
+                assertFalse(engine.getPlayer().getPlayWhenReady());
+                assertEquals(PlayerEngine.ErrorAction.FATAL, engine.handleError(error));
+                engine.start(PlaySpec.from("second", "file:///second.mp4", Map.of(), MediaMetadata.EMPTY), 0);
+                assertTrue(engine.getPlayer().getPlayWhenReady());
+            } catch (Throwable error) {
+                failure.set(error);
+            } finally {
+                engine.release();
+            }
+        });
+        if (failure.get() != null) throw new AssertionError(failure.get());
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T> T field(Object target, String name) throws ReflectiveOperationException {
+        var field = target.getClass().getDeclaredField(name);
+        field.setAccessible(true);
+        return (T) field.get(target);
+    }
 
     @Test public void pausedSpeedSurvivesAudioAndDecodeRebuilds() {
         CoreFixtureServer.ensureStarted();
@@ -69,7 +175,21 @@ public class PlayerRebuildStateTest {
                 assertPausedSpeed();
             });
             awaitReady();
-            main(this::assertPausedSpeed);
+            long[] pausedPosition = new long[1];
+            main(() -> {
+                assertPausedSpeed();
+                pausedPosition[0] = manager.getPlayer().getCurrentPosition();
+            });
+            SystemClock.sleep(500);
+            main(() -> {
+                assertPausedSpeed();
+                assertEquals(pausedPosition[0], manager.getPlayer().getCurrentPosition());
+                manager.play();
+            });
+            awaitPlayer(() -> manager.getPlayer().isPlaying()
+                    && manager.getPlayer().getCurrentPosition() >= pausedPosition[0] + 500,
+                    "Playback did not advance after resuming");
+            main(() -> assertEquals(1.5f, manager.getSpeed(), 0.001f));
             assertNull(error.get());
         } finally {
             main(() -> {
@@ -87,15 +207,19 @@ public class PlayerRebuildStateTest {
     }
 
     private void awaitReady() {
+        awaitPlayer(() -> manager.getPlaybackState() == Player.STATE_READY, "Player did not become ready");
+    }
+
+    private void awaitPlayer(BooleanSupplier condition, String failure) {
         long deadline = SystemClock.elapsedRealtime() + 25_000;
+        AtomicBoolean ready = new AtomicBoolean();
         while (SystemClock.elapsedRealtime() < deadline) {
             if (error.get() != null) fail(error.get());
-            AtomicBoolean ready = new AtomicBoolean();
-            main(() -> ready.set(manager.getPlaybackState() == Player.STATE_READY));
+            main(() -> ready.set(condition.getAsBoolean()));
             if (ready.get()) return;
             SystemClock.sleep(100);
         }
-        fail("Player did not become ready");
+        fail(failure);
     }
 
     private void main(Runnable action) { InstrumentationRegistry.getInstrumentation().runOnMainSync(action); }

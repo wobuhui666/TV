@@ -5,6 +5,15 @@ on:
     branches: ['feat/tv-touch-light-theme', 'feat/tv-touch-light-theme-issue77', 'fix/home-history-order-touch']
   workflow_dispatch:
     inputs:
+      validation_task:
+        description: Optional standalone debug validation for forks
+        type: choice
+        options: [ui, test, lint, tv, mobile]
+        default: ui
+      expected_sha:
+        description: Optional commit guard for standalone validation
+        type: string
+        default: ''
       playback_speed:
         description: Verify the TV speed toolbar with touch, remote input and screenshots
         type: boolean
@@ -94,24 +103,30 @@ permissions:
   contents: read
 
 concurrency:
-  group: tv-ui-${{ github.ref }}-${{ inputs.library_detail_handoff && 'library-detail-handoff' || inputs.airing_calendar && 'airing-calendar' || inputs.launcher_banner && 'launcher-banner' || inputs.library_native_probe && 'library-native-api31' || inputs.live_lines_touch_scroll && 'live-lines-touch-scroll' || inputs.wasm && 'wasm' || inputs.guarded_source && 'guarded-source' || inputs.variety_episodes && 'variety-episodes' || inputs.upstream_stability && 'fongmi-stability' || inputs.home_background && 'home-background' || inputs.live_home && 'live-home' || 'appearance' }}
+  group: tv-ui-${{ github.ref }}-${{ inputs.validation_task }}-${{ inputs.library_detail_handoff && 'library-detail-handoff' || inputs.airing_calendar && 'airing-calendar' || inputs.launcher_banner && 'launcher-banner' || inputs.library_native_probe && 'library-native-api31' || inputs.live_lines_touch_scroll && 'live-lines-touch-scroll' || inputs.wasm && 'wasm' || inputs.guarded_source && 'guarded-source' || inputs.variety_episodes && 'variety-episodes' || inputs.upstream_stability && 'fongmi-stability' || inputs.home_background && 'home-background' || inputs.live_home && 'live-home' || 'appearance' }}
   cancel-in-progress: true
 
 jobs:
+  validation:
+    if: inputs.validation_task && inputs.validation_task != 'ui'
+    uses: ./.github/workflows/build-validation.yml
+    with:
+      validation_task: ${{ inputs.validation_task }}
+      expected_sha: ${{ inputs.expected_sha }}
   guarded-source:
-    if: github.event_name == 'workflow_dispatch' && inputs.guarded_source && !inputs.wasm && !inputs.live_lines_touch_scroll && !inputs.library_native_probe && !inputs.airing_calendar && !inputs.library_detail_handoff
+    if: github.event_name == 'workflow_dispatch' && inputs.validation_task == 'ui' && inputs.guarded_source && !inputs.wasm && !inputs.live_lines_touch_scroll && !inputs.library_native_probe && !inputs.airing_calendar && !inputs.library_detail_handoff
     uses: ./.github/workflows/guarded-source-verify.yml
     with:
       preload: ${{ inputs.preload }}
   responsiveness:
-    if: github.event_name == 'workflow_dispatch' && (inputs.responsiveness || inputs.polish) && !inputs.guarded_source && !inputs.wasm && !inputs.live_lines_touch_scroll && !inputs.library_native_probe && !inputs.airing_calendar && !inputs.library_detail_handoff
+    if: github.event_name == 'workflow_dispatch' && inputs.validation_task == 'ui' && (inputs.responsiveness || inputs.polish) && !inputs.guarded_source && !inputs.wasm && !inputs.live_lines_touch_scroll && !inputs.library_native_probe && !inputs.airing_calendar && !inputs.library_detail_handoff
     uses: ./.github/workflows/app-responsiveness.yml
     with:
       baseline_ref: ${{ inputs.baseline_ref }}
       compare_baseline: ${{ inputs.compare_baseline }}
       polish: ${{ inputs.polish }}
   verify:
-    if: ${{ inputs.library_detail_handoff || inputs.airing_calendar || inputs.library_native_probe || inputs.live_lines_touch_scroll || inputs.wasm || (!inputs.responsiveness && !inputs.polish && !inputs.guarded_source) }}
+    if: ${{ (github.event_name == 'push' || inputs.validation_task == 'ui') && (inputs.library_detail_handoff || inputs.airing_calendar || inputs.library_native_probe || inputs.live_lines_touch_scroll || inputs.wasm || (!inputs.responsiveness && !inputs.polish && !inputs.guarded_source)) }}
     runs-on: ubuntu-latest
     timeout-minutes: ${{ inputs.airing_calendar && 90 || 60 }}
     strategy:

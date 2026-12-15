@@ -117,19 +117,24 @@ public final class AdvancedSubtitleController {
     }
 
     public RenderersFactory renderers(RenderersFactory delegate) {
+        return renderers(delegate, false);
+    }
+
+    public RenderersFactory renderers(RenderersFactory delegate, boolean capabilitiesOnly) {
         return (handler, video, audio, text, metadata) -> {
             ArrayList<Renderer> all = new ArrayList<>(Arrays.asList(delegate.createRenderers(handler, video, audio, text, metadata)));
             if (nativeAss) {
                 for (int i = 0; i < all.size(); i++) if (all.get(i).getTrackType() == C.TRACK_TYPE_TEXT) all.set(i, textRenderer(text));
-                all.add(assRenderer(false));
+                all.add(assRenderer(false, capabilitiesOnly));
             }
             all.add(textRenderer(new androidx.media3.exoplayer.text.TextOutput() {
                 @Override public void onCues(CueGroup cues) {
+                    if (capabilitiesOnly) return;
                     secondaryCues = cues;
                     if (secondaryView != null) secondaryView.setCues(cues.cues);
                 }
             }));
-            if (nativeAss) all.add(assRenderer(true));
+            if (nativeAss) all.add(assRenderer(true, capabilitiesOnly));
             return all.toArray(new Renderer[0]);
         };
     }
@@ -146,12 +151,13 @@ public final class AdvancedSubtitleController {
         return new TextRenderer(output, main.getLooper(), decoder);
     }
 
-    private AssTextRenderer assRenderer(boolean secondary) {
+    private AssTextRenderer assRenderer(boolean secondary, boolean capabilitiesOnly) {
         AssTextRenderer[] reference = new AssTextRenderer[1];
         AssTextRenderer renderer = new AssTextRenderer(() -> activeFonts, new AssTextRenderer.Output() {
             private final java.util.concurrent.atomic.AtomicReference<FrameUpdate> pending = new java.util.concurrent.atomic.AtomicReference<>();
             private final java.util.concurrent.atomic.AtomicBoolean posted = new java.util.concurrent.atomic.AtomicBoolean();
             @Override public void frame(AssFrame frame, int width, int height, int generation) {
+                if (capabilitiesOnly) return;
                 pending.set(new FrameUpdate(frame, width, height, generation));
                 if (!posted.compareAndSet(false, true)) return;
                 main.post(() -> {
@@ -167,7 +173,7 @@ public final class AdvancedSubtitleController {
             @Override public void clear(int generation) { frame(null, 1, 1, generation); }
         });
         reference[0] = renderer;
-        renderers.add(renderer);
+        if (!capabilitiesOnly) renderers.add(renderer);
         return renderer;
     }
 
