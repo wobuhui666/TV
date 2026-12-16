@@ -196,6 +196,81 @@ class CmgSessionTest {
         assertEquals(2000L, runtime.clock)
     }
 
+    @Test fun shouldStreamPureHevcPatPmtCmgSegmentWithoutFullBuffering() {
+        val runtime = FakeRuntime().apply { available = false }
+        val payload = ByteArray(350 * 188) { index -> if (index % 188 == 0) 0x47 else (index and 0xff).toByte() }
+        val input = patPacket(0x1000) + pmtPacket(0x1000, listOf(0x24 to 0x0100, 0x0f to 0x0101, 0x06 to 0x0102)) + payload
+        assertTrue(H5eTransform.isPureHevcPrefix(input, 2 * 188))
+        assertSame(input, session(runtime).transform(input, emptyMap(), noCancel))
+        var readsDuringOpen = 0
+        var totalRead = 0
+        val delegate = ByteArrayDataSource(input)
+        val upstream = object : DataSource by delegate {
+            override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+                val count = delegate.read(buffer, offset, length)
+                if (count > 0) totalRead += count
+                return count
+            }
+        }
+        val source = H5eDataSource(upstream, session(runtime))
+        try {
+            assertEquals(input.size.toLong(), source.open(DataSpec(TestUri.of("https://example.invalid/cctv4k-hevc.ts"))))
+            readsDuringOpen = totalRead
+            assertTrue("Expected prefix-only probe during open, read=$readsDuringOpen", readsDuringOpen <= 16 * 188)
+            val output = ByteArrayOutputStream()
+            val buf = ByteArray(4096)
+            while (true) {
+                val n = source.read(buf, 0, buf.size)
+                if (n == C.RESULT_END_OF_INPUT) break
+                output.write(buf, 0, n)
+            }
+            assertArrayEquals(input, output.toByteArray())
+            assertEquals(0, runtime.starts)
+        } finally { source.close() }
+    }
+
+    @Test fun shouldNotBypassCmgWhenPmtContainsAvcStream() {
+        val runtime = FakeRuntime()
+        val input = patPacket(0x1000) + pmtPacket(0x1000, listOf(0x1b to 256, 0x0f to 257)) + transport(sps(1) + slice(42))
+        assertFalse(H5eTransform.isPureHevcPrefix(input, 2 * 188))
+        val output = session(runtime).transform(input, emptyMap(), noCancel)
+        assertArrayEquals(patPacket(0x1000) + pmtPacket(0x1000, listOf(0x1b to 256, 0x0f to 257)) + transport(sps(0) + slice(99)), output)
+        assertEquals(1, runtime.videos)
+    }
+
+    private fun patPacket(pmtPid: Int): ByteArray {
+        val packet = ByteArray(188) { 0xff.toByte() }
+        packet[0] = 0x47; packet[1] = 0x40; packet[2] = 0x00; packet[3] = 0x10
+        packet[4] = 0x00 // pointer
+        packet[5] = 0x00 // table_id PAT
+        packet[6] = 0xb0.toByte(); packet[7] = 13 // section_length = 5 + 4 + 4
+        packet[8] = 0x00; packet[9] = 0x01; packet[10] = 0xc1.toByte(); packet[11] = 0; packet[12] = 0
+        packet[13] = 0x00; packet[14] = 0x01 // program 1
+        packet[15] = (0xe0 or ((pmtPid shr 8) and 0x1f)).toByte(); packet[16] = (pmtPid and 0xff).toByte()
+        return packet
+    }
+
+    private fun pmtPacket(pmtPid: Int, streams: List<Pair<Int, Int>>): ByteArray {
+        val packet = ByteArray(188) { 0xff.toByte() }
+        packet[0] = 0x47; packet[1] = (0x40 or ((pmtPid shr 8) and 0x1f)).toByte(); packet[2] = (pmtPid and 0xff).toByte(); packet[3] = 0x10
+        packet[4] = 0x00 // pointer
+        packet[5] = 0x02 // table_id PMT
+        val sectionLen = 9 + streams.size * 5 + 4
+        packet[6] = (0xb0 or ((sectionLen shr 8) and 0x0f)).toByte(); packet[7] = (sectionLen and 0xff).toByte()
+        packet[8] = 0x00; packet[9] = 0x01; packet[10] = 0xc1.toByte(); packet[11] = 0; packet[12] = 0
+        packet[13] = 0xe1.toByte(); packet[14] = 0x00 // PCR PID
+        packet[15] = 0xf0.toByte(); packet[16] = 0x00 // program_info_length = 0
+        var offset = 17
+        for ((type, pid) in streams) {
+            packet[offset++] = type.toByte()
+            packet[offset++] = (0xe0 or ((pid shr 8) and 0x1f)).toByte()
+            packet[offset++] = (pid and 0xff).toByte()
+            packet[offset++] = 0xf0.toByte()
+            packet[offset++] = 0x00
+        }
+        return packet
+    }
+
     private fun session(runtime: FakeRuntime) = CmgSession(page, runtime) { 1_000_000L }
     private fun expectIo(block: () -> Unit) {
         try { block(); fail("Expected IOException") } catch (_: IOException) { }

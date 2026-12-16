@@ -85,13 +85,11 @@ internal class CmgSession @JvmOverloads constructor(
     }
 
     private fun convert(pid: Int, payload: ByteArray, canceled: Cancellation): ByteArray {
-        val output = ByteArrayOutputStream(payload.size)
+        var output: ByteArrayOutputStream? = null
         var cursor = 0
-        var changed = false
         var nal = H5eTransform.nextNal(payload, 0)
         while (nal != null) {
             canceled.check()
-            output.write(payload, cursor, nal.start - cursor)
             val type = payload[nal.start].toInt() and 31
             var converted: ByteArray? = null
             if (type == 7 && nal.length() >= 3) {
@@ -117,16 +115,23 @@ internal class CmgSession @JvmOverloads constructor(
                 if (length <= 0 || length > slice.size) throw IOException("CMG rejected H.264 video NAL")
                 converted = if (length == slice.size) slice else slice.copyOf(length)
             }
-            if (converted == null) output.write(payload, nal.start, nal.length())
-            else {
-                output.write(converted)
-                changed = true
+            if (converted != null) {
+                val buffer = output ?: ByteArrayOutputStream(payload.size).also {
+                    output = it
+                    if (cursor > 0) it.write(payload, 0, cursor)
+                }
+                buffer.write(payload, cursor, nal.start - cursor)
+                buffer.write(converted)
+                cursor = nal.end
+            } else if (output != null) {
+                output!!.write(payload, cursor, nal.end - cursor)
+                cursor = nal.end
             }
-            cursor = nal.end
-            nal = H5eTransform.nextNal(payload, cursor)
+            nal = H5eTransform.nextNal(payload, nal.end)
         }
-        output.write(payload, cursor, payload.size - cursor)
-        return if (changed) output.toByteArray() else payload
+        val buffer = output ?: return payload
+        if (cursor < payload.size) buffer.write(payload, cursor, payload.size - cursor)
+        return buffer.toByteArray()
     }
 
     private object NativeRuntime : Runtime {

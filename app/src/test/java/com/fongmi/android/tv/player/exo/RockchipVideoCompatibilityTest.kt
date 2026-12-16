@@ -36,7 +36,17 @@ class RockchipVideoCompatibilityTest {
         assertFalse(RockchipVideoCompatibility.isAffectedDevice("DBBOXH3S", "rk356x_box", 33))
     }
 
+    @Test fun shouldOnlyExtendTheMeasuredSizeToSupportedCodedDimensions() {
+        assertTrue(RockchipVideoCompatibility.supportsDecodedSize(avc) { _, _ -> false })
+        val padded = hevc.buildUpon().setDecodedWidth(3840).setDecodedHeight(2176).build()
+        val cropped = hevc.buildUpon().setDecodedWidth(7680).setDecodedHeight(4320).build()
+        val supportsSize = { width: Int, height: Int -> width <= 3840 && height <= 2176 }
+        assertTrue(RockchipVideoCompatibility.supportsDecodedSize(padded, supportsSize))
+        assertFalse(RockchipVideoCompatibility.supportsDecodedSize(cropped, supportsSize))
+    }
+
     @Test fun shouldLeaveOtherFormatsAndCapabilityFlagsAlone() {
+        assertNull(RockchipVideoCompatibility.compatibleDecoder(avc.copyWithCryptoType(C.CRYPTO_TYPE_FRAMEWORK), exceedsHardware))
         assertNull(RockchipVideoCompatibility.compatibleDecoder(avc, RendererCapabilities.create(C.FORMAT_EXCEEDS_CAPABILITIES)))
         assertNull(RockchipVideoCompatibility.compatibleDecoder(avc, RendererCapabilities.create(C.FORMAT_UNSUPPORTED_SUBTYPE)))
         assertNull(RockchipVideoCompatibility.compatibleDecoder(avc.buildUpon().setFrameRate(120f).build(), exceedsHardware))

@@ -44,6 +44,8 @@ public class MediaSourceFactory implements MediaSource.Factory {
     private HttpDataSource.Factory httpDataSourceFactory;
     private DataSource.Factory dataSourceFactory;
     private ExtractorsFactory extractorsFactory;
+    private DrmSessionManagerProvider drmSessionManagerProvider;
+    private LoadErrorHandlingPolicy loadErrorHandlingPolicy;
     private final com.fongmi.android.tv.player.subtitle.AdvancedSubtitleController subtitles;
 
     public MediaSourceFactory() {
@@ -93,12 +95,16 @@ public class MediaSourceFactory implements MediaSource.Factory {
     @NonNull
     @Override
     public MediaSource.Factory setDrmSessionManagerProvider(@NonNull DrmSessionManagerProvider drmSessionManagerProvider) {
+        this.drmSessionManagerProvider = drmSessionManagerProvider;
+        defaultMediaSourceFactory.setDrmSessionManagerProvider(drmSessionManagerProvider);
         return this;
     }
 
     @NonNull
     @Override
     public MediaSource.Factory setLoadErrorHandlingPolicy(@NonNull LoadErrorHandlingPolicy loadErrorHandlingPolicy) {
+        this.loadErrorHandlingPolicy = loadErrorHandlingPolicy;
+        defaultMediaSourceFactory.setLoadErrorHandlingPolicy(loadErrorHandlingPolicy);
         return this;
     }
 
@@ -120,8 +126,10 @@ public class MediaSourceFactory implements MediaSource.Factory {
         DataSource.Factory upstream = createUpstreamDataSourceFactory(ExoUtil.extractHeaders(mediaItem), callFactory);
         CmgSession cmg = CmgSession.create(mediaItem.localConfiguration == null ? null : mediaItem.localConfiguration.uri);
         DefaultMediaSourceFactory factory = new DefaultMediaSourceFactory(getCacheDataSource(upstream, cmg), subtitles == null ? getExtractorsFactory() : subtitles.extractors(getExtractorsFactory(), mediaItem));
+        if (drmSessionManagerProvider != null) factory.setDrmSessionManagerProvider(drmSessionManagerProvider);
+        if (loadErrorHandlingPolicy != null) factory.setLoadErrorHandlingPolicy(loadErrorHandlingPolicy);
         if (subtitles != null) factory.setSubtitleParserFactory(subtitles.parserFactory());
-        if (subtitles == null) return factory.createMediaSource(mediaItem);
+        if (subtitles == null || mediaItem.localConfiguration == null) return factory.createMediaSource(mediaItem);
         java.util.List<MediaItem.SubtitleConfiguration> normal = new java.util.ArrayList<>();
         java.util.List<MediaSource> sources = new java.util.ArrayList<>();
         for (MediaItem.SubtitleConfiguration sub : mediaItem.localConfiguration.subtitleConfigurations) {

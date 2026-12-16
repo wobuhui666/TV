@@ -1,0 +1,319 @@
+{
+  "date": "2026-12-13",
+  "baselineCommit": "ea88a21006eef1b1adac45bfb10e61b2d6586ad5",
+  "environment": {
+    "device": "X20",
+    "android": "13",
+    "sdk": 33,
+    "model": "TrebleDroid vanilla",
+    "platform": "ums512",
+    "abi": "arm64-v8a",
+    "hardware": "ums512_1h10"
+  },
+  "formalApplication": {
+    "package": "com.fongmi.android.tv",
+    "version": "5.8.7+20261212.051102",
+    "versionCode": 220215462,
+    "sha256": "36c158a8d7eb65e378c097dc5d806286566960fa1f626dce591ead624ed82b60"
+  },
+  "directoryAndroidTests": {
+    "classes": [
+      "LibraryExperienceAndroidTest"
+    ],
+    "tests": 2,
+    "failures": 0,
+    "runtimeSeconds": 30.5,
+    "actualRenderedDimensions": [
+      160,
+      96
+    ],
+    "fixtureOnly": true,
+    "methods": [
+      "sourceFolderSearchUsesClassicArtworkAndRestoresItsPosterAfterBack",
+      "tmdbDetailBrowsesTwoKindsOfProviderFoldersAndPlaysTheChosenLeaf"
+    ],
+    "optIn": "allow_isolated_debug_fixture=true",
+    "initialRunBlockedByPreviewPackageGuard": true
+  },
+  "quarkAuthentication": {
+    "http": 200,
+    "status": 200,
+    "code": 0,
+    "returnedRootItems": 5,
+    "returnedRootDirectories": 5,
+    "privateResponseRetainedOutsideDocs": true
+  },
+  "privateBackup": {
+    "bytes": 12218062,
+    "sha256": "0e8f891c0b5c57662334c9f69daf8cc613f3313affe1c75012cd919fdfe36775",
+    "archiveEntries": 3,
+    "contains": [
+      "source preferences",
+      "source settings",
+      "source database"
+    ],
+    "deviceAndHostHashesMatch": true,
+    "interfaceNativeExport": "complete",
+    "nativeExportBytes": 2296,
+    "nativeExportSha256": "2f62a7bd528cffa90a11448c500b2e491ac40714e0bef282fc734035568714f9",
+    "nativeExportScope": "isolated app with original interface account preferences copied",
+    "nativeCredentialSameAccount": true,
+    "nativeCredentialQuarkValidation": {
+      "http": 200,
+      "status": 200,
+      "code": 0,
+      "rootItems": 10
+    }
+  },
+  "sourceInspection": {
+    "sourceKey": "Wexconfig",
+    "categoryCount": 12,
+    "nativeCryptoLibraryInitializationObserved": true,
+    "privatePreferenceCopyUsed": true,
+    "myPan": {
+      "source": "MyPan",
+      "homeCompleted": true,
+      "providerCategories": 9,
+      "visibleTextResourceCounts": {
+        "title": 1,
+        "": 1,
+        "text": 9,
+        "name": 4,
+        "remark": 4
+      },
+      "knownStatusMessages": []
+    }
+  },
+  "quarkRealFile": {
+    "providerCategories": 9,
+    "visitedCategories": 1,
+    "folderEntries": 7,
+    "videoStatus": "rendered real chosen file",
+    "renderedFrames": 1,
+    "width": 1920,
+    "height": 1080,
+    "errorCode": null,
+    "privateDetailsRetainedOutsideDocs": true,
+    "testRuntimeSeconds": 11.633
+  },
+  "issue152": {
+    "title": "261212版本，经常卡死退出，提示 EXO 播放超时并切换 MPV",
+    "publicIssueRead": true,
+    "reportedX20Resolution": "1080p",
+    "userSourceDetails": "Other user-reported 1080p sources not specified; CCTV16-HD tested",
+    "observed1080pLive": {
+      "channel": "CCTV16-HD",
+      "platformVideoSupport": "NoSupport codec.profileLevel avc1.640029",
+      "platformVideoDecoder": "OMX.sprd.h264.decoder",
+      "selectedRenderer": "FFmpegVideoRenderer",
+      "rootCauseVerified": true
+    },
+    "referenceControl": {
+      "instrumentationTests": 1,
+      "failures": 0,
+      "runtimeSeconds": 14.494,
+      "decoder": "OMX.sprd.h264.decoder",
+      "width": 1920,
+      "height": 1080,
+      "renderedAtEnd": 248,
+      "requiredAdvanceMs": 10000,
+      "source": "same CCTV4K auto/high request currently returning 1080p"
+    },
+    "fixStatus": "verified on isolated corrected application",
+    "formalFreshPresentedFrames": {
+      "windowSeconds": 6.428922935039736,
+      "freshPresentedFrames": 15,
+      "presentedFramesPerSecond": 2.3332057564798427,
+      "medianGapMs": 627.850903,
+      "maxGapMs": 678.852769
+    },
+    "initialRegressionRun": {
+      "tests": 11,
+      "failures": 1,
+      "cause": "Format.Builder rejects zero/NaN frame-rate test construction; impossible test inputs removed",
+      "productionCompile": "passed"
+    },
+    "focusedJvmRegression": {
+      "tests": 11,
+      "failures": 0,
+      "classes": [
+        "UnisocVideoCompatibilityTest",
+        "RockchipVideoCompatibilityTest",
+        "Hdr10DecodeCompatibilityTest"
+      ],
+      "hardwareGuard": "ums512_1h10"
+    },
+    "correctedApplication": {
+      "package": "com.fongmi.android.tv.cctv4kfix",
+      "sha256": "002bd5c464b5cc6443c0ed5749574dde34cd52d9fc93a00858adceaf9247c7be",
+      "bytes": 119708609,
+      "build": "passed",
+      "selectedRegressionTests": 11,
+      "reconstructionVerified": true,
+      "hardwareGuard": "ums512_1h10",
+      "androidTestSha256": "bebc7b8930771a5455fde554df999e94b544c6e4575755d2ce4d77de34eee79c"
+    },
+    "correctedAndroidTestSha256": "bebc7b8930771a5455fde554df999e94b544c6e4575755d2ce4d77de34eee79c",
+    "deviceHarness": "counts actual rendered frames; raw currentPosition is recorded but not asserted because HLS windows slide",
+    "fixScopeHardware": "ums512_1h10",
+    "correctedHardwareBuild": {
+      "status": "passed",
+      "runtime": "8m 3s",
+      "tasksExecuted": 26
+    },
+    "finalPhysicalTests": {
+      "selectorTests": 13,
+      "selectorFailures": 0,
+      "liveComparisonTests": 1,
+      "liveComparisonFailures": 0,
+      "liveRuntimeSeconds": 39.179,
+      "source": "CCTV16-HD",
+      "localHlsAlias": "/proxy.m3u8; same proxy implementation and unchanged upstream parameters",
+      "totalDistinctTestsPassed": 14,
+      "combinedAcrossInvocations": true
+    },
+    "initialPhysicalTests": {
+      "tests": 14,
+      "selectorTestsPassed": 13,
+      "liveTestFailed": true,
+      "reason": "extensionless local HLS URI inferred as progressive media; no decoder stage reached"
+    },
+    "liveRerun": "using equivalent /proxy.m3u8 local route, unchanged upstream parameters",
+    "liveReferenceProductionMetrics": {
+      "sdk": 33,
+      "hardware": "ums512_1h10",
+      "cases": [
+        {
+          "pipeline": "reference",
+          "decoder": "OMX.sprd.h264.decoder",
+          "width": 1920,
+          "height": 1080,
+          "windowMs": 10050,
+          "renderedFrames": 250,
+          "positionAdvanceMs": -7051,
+          "bufferingEvents": 0,
+          "droppedFrames": 0,
+          "audioUnderruns": 0,
+          "maxSubmitGapMs": 68,
+          "minBufferedMs": 7054,
+          "errorCode": null
+        },
+        {
+          "pipeline": "production",
+          "decoder": "OMX.sprd.h264.decoder",
+          "width": 1920,
+          "height": 1080,
+          "windowMs": 10048,
+          "renderedFrames": 251,
+          "positionAdvanceMs": 47,
+          "bufferingEvents": 0,
+          "droppedFrames": 0,
+          "audioUnderruns": 0,
+          "maxSubmitGapMs": 60,
+          "minBufferedMs": 7558,
+          "errorCode": null
+        }
+      ]
+    }
+  },
+  "cctv4kLongplay": {
+    "durationSeconds": 1800.706377784023,
+    "startUtc": "2026-12-13T10:31:45.618916+00:00",
+    "endUtc": "2026-12-13T11:01:48.229034+00:00",
+    "dimensions": [
+      3840,
+      2160
+    ],
+    "engine": "Exo",
+    "videoDecoder": "ffmpegLavc63.3.100-hevc",
+    "errorCounts": {
+      "ERROR_CODE_BEHIND_LIVE_WINDOW": 24
+    },
+    "droppedFrameCallbackBatches": 661,
+    "droppedFramesReported": 10821,
+    "audioUnderrunCallbacks": 18,
+    "bufferingIntervals": 3941,
+    "totalBufferingSeconds": 245.9999978542328,
+    "maxBufferingSeconds": 8.763000011444092,
+    "pollingSummary": {
+      "status": "complete",
+      "durationSeconds": 1800.706377784023,
+      "startedUtc": "2026-12-13T10:31:45.618916+00:00",
+      "samples": 90,
+      "notPlayingSamples": 12,
+      "foregroundLossSamples": 0,
+      "requestFailures": 6,
+      "staleFrameSamplesAfterStart": 0,
+      "minRecentPresentedFps": 0.7255614143991854,
+      "medianRecentPresentedFps": 2.957574795678041,
+      "maxRecentPresentedFps": 13.547701540830706
+    },
+    "adjacent": {
+      "title": "CCTV17",
+      "state": 3,
+      "width": 1920,
+      "height": 1080,
+      "frameAfterActionSeconds": 9.710639476776123,
+      "frameUtc": "2026-12-13T11:13:23.076000+00:00",
+      "firstFrameVerified": true
+    },
+    "returned": {
+      "title": "CCTV4K",
+      "state": 3,
+      "width": 3840,
+      "height": 2160,
+      "frameAfterActionSeconds": 7.1464009284973145,
+      "frameUtc": "2026-12-13T11:13:41.050000+00:00",
+      "firstFrameVerified": true
+    },
+    "result": "completed observation; stability failed"
+  },
+  "temporarySettings": {
+    "screenOffTimeoutOriginal": "60000",
+    "screenOffTimeoutForTest": "3600000",
+    "stayAwakeOriginal": "0",
+    "stayAwakeForTest": "7",
+    "experienceModeOriginal": "LIBRARY",
+    "experienceModeForSourceInspection": "CLASSIC",
+    "restoration": "complete",
+    "experienceRestoration": "complete",
+    "isolatedManageExternalStorageRestoration": "complete",
+    "formalPlaybackDuringRebuild": "paused",
+    "screenOffTimeoutRestored": "60000",
+    "stayAwakeRestored": "0",
+    "formalExperienceRestored": "LIBRARY (override absent)",
+    "formalPointSourceRestored": "py_pianku",
+    "formalLiveChannelRestored": "CCTV16-HD"
+  },
+  "cleanup": {
+    "taskRelayStopped": true,
+    "taskRelayFilesRemoved": true,
+    "taskLogCollectorsStopped": true,
+    "originalAdbSshMasterPreserved": true,
+    "privateBackupsRetained": true,
+    "returnPictureVerified": true
+  },
+  "limitations": [
+    "4K HEVC software playback fails stability acceptance",
+    "UC live account not tested",
+    "Issue 152 timeout/exit not reproduced"
+  ],
+  "directoryFixtureApplication": {
+    "package": "com.fongmi.android.tv.cctv4kfix",
+    "sha256": "eade805ab0e0dc743e697934f5ff30be18001f6a6e0ec831c8ba6d8292d57d33",
+    "deviceReconstructionVerified": true
+  },
+  "verifiedCorrectedApplication": {
+    "sha256": "002bd5c464b5cc6443c0ed5749574dde34cd52d9fc93a00858adceaf9247c7be",
+    "bytes": 119708609,
+    "package": "com.fongmi.android.tv.cctv4kfix",
+    "reconstructionVerified": true,
+    "hardwareGuard": "ums512_1h10",
+    "androidTestSha256": "bebc7b8930771a5455fde554df999e94b544c6e4575755d2ce4d77de34eee79c"
+  },
+  "sourceSha256": {
+    "app/src/main/java/com/fongmi/android/tv/player/exo/UnisocVideoCompatibility.kt": "b60d73705417e265c391bc7e0da8204d7ea57200a95caf39edbb8eb17b241508",
+    "app/src/main/java/com/fongmi/android/tv/player/exo/ExoUtil.java": "afbb9a3a4f738d04db63b771b7578406b24cc41f3b744009a36f470acf023112",
+    "app/src/test/java/com/fongmi/android/tv/player/exo/UnisocVideoCompatibilityTest.kt": "805a61a3cd7b3b35609ea58f756c66bc6a7c9b3e5204720c203676847251d7c0"
+  }
+}

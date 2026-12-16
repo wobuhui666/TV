@@ -1,0 +1,252 @@
+{
+  "date": "2026-12-15",
+  "repository": "wobuhui666/TV",
+  "testedSha": "836ce3f274bcfb549020dd1de69a4d0bcbd61f61",
+  "testedTree": "7174c0e82d05f70f24a597e2f05fe509c4916540",
+  "validationBranch": "verify/agent-test-5c5bab803290",
+  "artifacts": {
+    "deviceApplication": {
+      "package": "com.fongmi.android.tv.sourceprobe",
+      "sha256": "59f5a99744a99deac8a88d985271dc53bd49d947bf79a82e6d9af0af0f09d60f"
+    },
+    "deviceAndroidTest": {
+      "package": "com.fongmi.android.tv.sourceprobe.test",
+      "sha256": "03bc651fb3cae34720f768ad1f0f48d73fa91fdbc08fa6872d5661f554025044"
+    },
+    "recoveryTestApk": {
+      "sha256": "cd5303d0fe03c38b114b0a16ea10ca7a7a70f1ec1e7d7f03b7b7a1bdbd56d76b"
+    },
+    "uiSubtitleTestApk": {
+      "sha256": "ecf4d8df465cce9f3fc8f75beff571dfb55e263fc4b449fb03b3213fa5b4ab01"
+    },
+    "ghaTvDebug": {
+      "package": "com.fongmi.android.tv.agent",
+      "sha256": "85324566f3401bfa0b089d14348c04ad2d3be34b911da23fb72f1efc554967c6",
+      "bytes": 119458206,
+      "signatureVerified": true
+    },
+    "ghaFinalApplication": {
+      "role": "app",
+      "file": "sourceprobe.wexdialog-app-debug.apk",
+      "package": "com.fongmi.android.tv.sourceprobe.wexdialog",
+      "bytes": 119459274,
+      "sha256": "db66d5982b06ffa5d1d48886b11926519a4f4c7935b42f06c4fd9e3b1cf7d3aa",
+      "signatureVerified": true,
+      "installedOnDevice": false
+    },
+    "ghaFinalAndroidTest": {
+      "role": "androidTest",
+      "file": "sourceprobe.wexdialog-test-debug.apk",
+      "package": "com.fongmi.android.tv.sourceprobe.wexdialog.test",
+      "bytes": 1423199,
+      "sha256": "5d5aa537dcb31c7920720bc17c2fae170d984c17fbaf23c0f1c34be8947ea99a",
+      "signatureVerified": true,
+      "installedOnDevice": false
+    }
+  },
+  "githubActions": {
+    "unitTests": {
+      "runId": 49616839229,
+      "url": "https://github.com/wobuhui666/TV/actions/runs/49616839229",
+      "conclusion": "success",
+      "classes": 195,
+      "tests": 1528,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "tvArm64DebugBuild": {
+      "runId": 49618543292,
+      "url": "https://github.com/wobuhui666/TV/actions/runs/49618543292",
+      "conclusion": "success",
+      "artifactPackage": "com.fongmi.android.tv.agent",
+      "artifactBytes": 119458206,
+      "artifactSha256": "85324566f3401bfa0b089d14348c04ad2d3be34b911da23fb72f1efc554967c6",
+      "signatureVerified": true
+    },
+    "lint": {
+      "runId": 49621957472,
+      "url": "https://github.com/wobuhui666/TV/actions/runs/49621957472",
+      "sha": "836ce3f274bcfb549020dd1de69a4d0bcbd61f61",
+      "conclusion": "failure",
+      "errors": 109,
+      "warnings": 413,
+      "hints": 6,
+      "errorKinds": {
+        "MissingTranslation": 102,
+        "RestrictedApi": 3,
+        "MissingLeanbackLauncher": 1,
+        "ImpliedTouchscreenHardware": 1,
+        "MissingLeanbackSupport": 1,
+        "NewApi": 1
+      },
+      "newIssueComparison": true,
+      "comparisonPassed": true,
+      "comparisonFile": "lint-comparison.json",
+      "newErrors": 0,
+      "newWarnings": 1
+    },
+    "lintBaseline": {
+      "runId": 49815705637,
+      "url": "https://github.com/wobuhui666/TV/actions/runs/49815705637",
+      "sha": "e062412138f6b3fed17e4dca615328cb049026c7",
+      "applicationSourceSha": "02d31223dd66f016ad7182cb8105089692c9a4ce",
+      "workflowSourceSha": "836ce3f274bcfb549020dd1de69a4d0bcbd61f61",
+      "conclusion": "failure",
+      "errors": 109,
+      "warnings": 412,
+      "hints": 6,
+      "applicationSourceUnmodified": true
+    },
+    "finalApplicationAndAndroidTestBuild": {
+      "repository": "wobuhui666/TV",
+      "runId": 49815702007,
+      "url": "https://github.com/wobuhui666/TV/actions/runs/49815702007",
+      "sha": "836ce3f274bcfb549020dd1de69a4d0bcbd61f61",
+      "conclusion": "success",
+      "instrumentationExecuted": false,
+      "files": [
+        {
+          "role": "app",
+          "file": "sourceprobe.wexdialog-app-debug.apk",
+          "package": "com.fongmi.android.tv.sourceprobe.wexdialog",
+          "bytes": 119459274,
+          "sha256": "db66d5982b06ffa5d1d48886b11926519a4f4c7935b42f06c4fd9e3b1cf7d3aa",
+          "signatureVerified": true
+        },
+        {
+          "role": "androidTest",
+          "file": "sourceprobe.wexdialog-test-debug.apk",
+          "package": "com.fongmi.android.tv.sourceprobe.wexdialog.test",
+          "bytes": 1423199,
+          "sha256": "5d5aa537dcb31c7920720bc17c2fae170d984c17fbaf23c0f1c34be8947ea99a",
+          "signatureVerified": true
+        }
+      ],
+      "matchingSigningCertificate": true
+    }
+  },
+  "devices": [
+    {
+      "name": "X20",
+      "android": 13,
+      "sdk": 33,
+      "hardware": "ums512_1h10",
+      "recoveryDecoderAndAssCacheTests": {
+        "passed": 25,
+        "failed": 0
+      },
+      "uiTests": {
+        "passed": 4,
+        "failed": 0,
+        "testApkSha256": "ecf4d8df465cce9f3fc8f75beff571dfb55e263fc4b449fb03b3213fa5b4ab01"
+      },
+      "subtitlePlaybackTests": {
+        "passed": 6,
+        "failed": 0,
+        "testApkSha256": "ecf4d8df465cce9f3fc8f75beff571dfb55e263fc4b449fb03b3213fa5b4ab01"
+      },
+      "recoveryTestApkSha256": "cd5303d0fe03c38b114b0a16ea10ca7a7a70f1ec1e7d7f03b7b7a1bdbd56d76b",
+      "local1080pH264TwoMinute": {
+        "status": "measured",
+        "firstFrameMs": 935,
+        "windowMs": 120083,
+        "decoder": "OMX.sprd.h264.decoder",
+        "rendered": 1307,
+        "dropped": 0,
+        "skipped": 1645
+      },
+      "local4kHevcTwentySecondWait": {
+        "status": "not_ready",
+        "waitMs": 20120,
+        "decoder": "ffmpegLavc63.3.100-hevc",
+        "rendered": 0,
+        "dropped": 0
+      },
+      "finalApkFixed1080pLiveTwoMinute": {
+        "status": "measured",
+        "firstFrameMs": 9099,
+        "windowMs": 120218,
+        "bufferingMs": 107369,
+        "decoder": "OMX.sprd.h264.decoder",
+        "rendered": 605,
+        "dropped": 7,
+        "audioUnderruns": 1
+      }
+    },
+    {
+      "name": "DBBOXH3S",
+      "android": 11,
+      "sdk": 30,
+      "hardware": "rk356x_box",
+      "recoveryDecoderAndAssCacheTests": {
+        "passed": 25,
+        "failed": 0
+      },
+      "uiTests": {
+        "passed": 4,
+        "failed": 0,
+        "testApkSha256": "ecf4d8df465cce9f3fc8f75beff571dfb55e263fc4b449fb03b3213fa5b4ab01"
+      },
+      "subtitlePlaybackTests": {
+        "passed": 6,
+        "failed": 0,
+        "testApkSha256": "ecf4d8df465cce9f3fc8f75beff571dfb55e263fc4b449fb03b3213fa5b4ab01"
+      },
+      "recoveryTestApkSha256": "cd5303d0fe03c38b114b0a16ea10ca7a7a70f1ec1e7d7f03b7b7a1bdbd56d76b",
+      "local4kHevcTwoMinute": {
+        "status": "measured",
+        "firstFrameMs": 547,
+        "windowMs": 120196,
+        "decoder": "OMX.rk.video_decoder.hevc",
+        "rendered": 2994,
+        "dropped": 0,
+        "skipped": 0
+      },
+      "finalApkFixed1080pLiveThirtySecond": {
+        "status": "measured",
+        "firstFrameMs": 5966,
+        "windowMs": 30133,
+        "bufferingMs": 5755,
+        "decoder": "OMX.rk.video_decoder.avc",
+        "rendered": 1210,
+        "dropped": 0,
+        "audioUnderruns": 1
+      }
+    }
+  ],
+  "adaptiveLiveSampling": {
+    "finalAndroidTestApkUsed": false,
+    "testApkSha256": "cd5303d0fe03c38b114b0a16ea10ca7a7a70f1ec1e7d7f03b7b7a1bdbd56d76b",
+    "note": "X20 failed the rendered-frame threshold. DBBOXH3S rendered frames but failed the then-current position assertion because the live window shifted. The final source conditionally skips that assertion for live HLS, but the adaptive stream was not rerun with the final APK.",
+    "x20": {
+      "windowMs": 120049,
+      "resolution": "480x270",
+      "bufferingMs": 100676,
+      "decoder": "OMX.sprd.h264.decoder",
+      "rendered": 0,
+      "dropped": 0,
+      "skipped": 773
+    },
+    "dbboxh3s": {
+      "windowMs": 120074,
+      "resolution": "480x270",
+      "bufferingMs": 105321,
+      "decoder": "OMX.rk.video_decoder.avc",
+      "rendered": 689,
+      "dropped": 0,
+      "maxFrameSubmitGapMs": 53664
+    }
+  },
+  "coverageLimits": [
+    "The 25 recovery, 4 UI and 6 subtitle tests per device used earlier test APK hashes cd5303d0 and ecf4d8df. They were not rerun on the final test APK 03bc651f.",
+    "SurfaceFlinger collection produced no usable presentation timestamps in the final measurement runs.",
+    "Fixed and adaptive public HLS playback buffered heavily on both devices.",
+    "The final AndroidTest APK had a 30-second DBBOXH3S live smoke run and a 120-second X20 fixed-live run. The final package was not used for a two-minute DBBOXH3S live run or adaptive live rerun.",
+    "The local Gradle daemon exited during a compile attempt after a comment-only test-source edit. The AndroidTest APK from the successful 16:25 build had the same assertion behavior, and the GHA TV APK build on the tested SHA passed.",
+    "At the final check, adb devices was empty and ports 15559, 15560 and 15555 returned Connection refused, so device testing could not resume.",
+    "The exact final application and AndroidTest sources compiled together in GHA run 49815702007. These artifacts use the existing sourceprobe.wexdialog isolation ID and have not run on either device.",
+    "The lint baseline comparison found zero new errors and one new UseKtx warning. Full lint remains failed on 109 errors shared with the baseline."
+  ],
+  "lastUpdated": "2026-12-16"
+}

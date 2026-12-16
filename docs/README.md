@@ -24,20 +24,24 @@
 | TV 界面 | [UI 改版与验收](ui-redesign/README.md) |
 | 一起看 | [Syncplay 服务端、房间、TLS 与同步行为](syncplay.md) |
 | 多设备同步 | [WebDAV 收藏、观看进度与冲突处理](webdav-sync.md) |
-| 本地构建环境 | [工具链与构建说明](../LOCAL_BUILD_ENV.md) |
+| 本地开发与协作 | [环境配置与常用命令](../LOCAL_BUILD_ENV.md) · [GitHub Actions 远程验证](../LOCAL_BUILD_ENV.md#github-actions-远程验证) · [提交前检查](../LOCAL_BUILD_ENV.md#分支协作与提交前检查) · [PR 模板](../.github/pull_request_template.md) |
 | 宣传素材 | [在线观看](https://ciallo0d000721.cc.cd/) · [X20 视频、封面与来源](media/README.md) · [旧版归档](archive/promotional-videos/README.md) · [X20 录制与发布验证](testing/reports/2026-11-29-promo-x20/README.md) |
 
 ## 实现与验证
 
 | 主题 | 从这里开始 |
 | --- | --- |
-| CCTV4K Exo 黑屏修复 | [X20 画质优先真 4K 出画、分片解码与覆盖限制](testing/reports/2026-12-10-cctv4k-exo/README.md) |
+| Agent 远程构建 | [快照、fork、失败重试与 GitHub 422 验证范围](testing/reports/2026-12-15-agent-gha/README.md) |
+| 网盘目录与指定文件 | [夸克、UC 的文件标识、分页回归及真机验证范围](testing/reports/2026-12-12-drive-folders/README.md) |
+| X20 Exo 1080p 卡顿 | [Android 13 硬解修正、夸克实播与真 4K 长播结果](testing/reports/2026-12-13-x20-exo/README.md) |
+| CCTV4K Exo 播放 | [X20 真 4K 出画与分片验证](testing/reports/2026-12-10-cctv4k-exo/README.md) · [长播验收、掉帧及音频欠载](testing/reports/2026-12-12-cctv4k-longplay/README.md) |
 | 日历默认页面 | [Issue #148 的 X20 截图、回归与四包发布校验](testing/reports/2026-12-10-calendar-default-page/README.md) |
 | DBBOXH3S 的 4K 播放 | [Exo、MPV 实播及 Rockchip 解码能力](testing/reports/2026-12-05-dbboxh3s-4k-playback/README.md) |
 | 媒体库线路标签 | [选中与焦点截图、遥控器验证](testing/reports/2026-12-03-library-version-line-tabs/README.md) |
 | 媒体库播放按钮居中 | [前后截图与 Android 验证](testing/reports/2026-12-03-library-play-button-centering/README.md) |
 | 2026-11-30 整合发布 | [三源日历、媒体库选版、播放音浪与正式包验证](testing/reports/2026-11-30-calendar-library-spectrum-release/README.md) |
 | 2026-11-29 统一发布 | [未合并分支、本地改动与合并后验证](testing/reports/2026-11-29-unified-release/README.md) |
+| 片库点播源 | [细分类、站内解析、WARP 与 X20 实播](testing/reports/2026-12-07-pianku-x20/README.md) |
 | 影探点播源 | [jsdmirror 发布、Range 修复与 X20 实播](testing/reports/2026-12-06-yingtan-x20/README.md) |
 | WEX 自建源迁移与 X20 实测 | [19 个源、Wex 入口与 CDN 迁移、自建 JAR 改后缀及 X20 验证](testing/reports/2026-11-28-wex-x20/README.md) |
 | TV 播放器倍速工具栏 | [GHA 构建、1,373 项单测、六种布局与主题组合及截图](testing/reports/2026-11-28-playback-speed/README.md) |
@@ -84,7 +88,7 @@
 
 ## 研究与历史
 
-- [研究目录](research/README.md)：Cloudflare 优选路由设计、触屏静态审计；与已完成的设备验证分开记录。
+- [研究目录](research/README.md)收录 MarcoMovie、OpenList、Jellyfin Android TV 的网盘与直播实现对照，以及 Cloudflare 路由和触屏审计。
 - [构建耗时核对](process/build-time-audit-20261006.md)：对应指定旧对话快照，不是持续更新的性能指标。
 - [历史记录与来源清单](archive/local-notes-20261006/README.md)：旧 UI 方案、接续记录、调查与重复文档的去向。
 - [归档索引](archive/README.md)：旧 AISkip 实现、已完成的 Python／JS／Java 接口计划及历史源码参考。

@@ -1,0 +1,34 @@
+{
+  "baselineSha": "02d31223dd66f016ad7182cb8105089692c9a4ce",
+  "currentSha": "836ce3f274bcfb549020dd1de69a4d0bcbd61f61",
+  "baselineCounts": {
+    "Error": 109,
+    "Warning": 412,
+    "Hint": 6
+  },
+  "currentCounts": {
+    "Error": 109,
+    "Warning": 413,
+    "Hint": 6
+  },
+  "newErrors": [],
+  "newWarnings": [
+    {
+      "id": "UseKtx",
+      "severity": "Warning",
+      "message": "Use the KTX extension function `SharedPreferences.edit` instead?",
+      "locations": [
+        {
+          "file": "app/src/main/java/com/fongmi/android/tv/calendar/CalendarPreferences.kt",
+          "line": "46"
+        }
+      ]
+    }
+  ],
+  "passed": true,
+  "baselineExecutionSha": "e062412138f6b3fed17e4dca615328cb049026c7",
+  "baselineWorkflowOnlyChanges": [
+    ".github/workflows/build-validation.yml",
+    ".github/workflows/tv-ui-verify.yml"
+  ]
+}

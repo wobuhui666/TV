@@ -245,7 +245,9 @@ public class UpdateDownloaderTest {
             server.enqueue(response(APK)); server.enqueue(response(APK));
             IOException failure = assertThrows(IOException.class, () -> downloader().download(
                     sources(server), target(), APK.length, null, file -> {
-                        assertTrue(target().mkdir());
+                        // The validated file disappears before finalization. Unlike replacing
+                        // an empty directory, this fails consistently across JDK runtimes.
+                        Files.delete(file.toPath());
                     }, null));
             assertEquals("Cannot finalize update file", failure.getMessage());
             assertEquals(1, server.getRequestCount());

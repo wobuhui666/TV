@@ -4,8 +4,15 @@
 
 | 日期 | 报告 | 主要范围与限制 |
 | --- | --- | --- |
-| 2026-12-10 | [CCTV4K Exo 黑屏修复](reports/2026-12-10-cctv4k-exo/README.md) | X20 Exo 画质优先实际出画 3840×2160；41 项测试通过，四个正式 APK 与两份 OTA 清单校验通过 |
+| 2026-12-15 | [Agent GitHub Actions 远程验证](reports/2026-12-15-agent-gha/README.md) | 快照、fork 选择、运行核对和失败 JSON 通过本地测试。四个 Gradle 任务解析通过，真实触发被 GitHub 422 阻挡 |
+| 2026-12-15～16 | [TV 播放与解码验证续测](reports/2026-12-15-tv-playback-followup/README.md) | GHA TV APK、配对测试 APK 与 1,528 项单测通过；父提交 Lint 对照新增错误为 0，全量仍有 109 个错误；已有双设备回归通过，直播持续性未通过，ADB 中断后的最终包复测待完成 |
+| 2026-12-14 | [TV 解码、播放恢复与界面实测](reports/2026-12-14-tv-playback-ui/README.md) | 140 项专项单测通过，X20 与 DBBOXH3S 各 35 项通过。平板单路 4K 软解掉帧，两台固定 1080p 公网直播均有停顿 |
+| 2026-12-13 | [X20 Exo 1080p 卡顿与接口备份](reports/2026-12-13-x20-exo/README.md) | 1080p 修正实播约 25 fps，11 项聚焦回归与 14 项 Exo 设备检查通过；夸克真实视频首帧及备份通过。真 4K 观察 30 分钟完成但稳定性失败，回切出画约 7.15 秒 |
+| 2026-12-12 | [夸克、UC 网盘目录与指定文件](reports/2026-12-12-drive-folders/README.md) | 目录回归 35 项、播放逻辑 41 项通过，Debug 与测试 APK 校验通过；Android 界面和在线接口待测 |
+| 2026-12-12 | [CCTV4K 长播验收进度](reports/2026-12-12-cctv4k-longplay/README.md) | 复查旧实播的首帧、掉帧与音频欠载，核对四个正式包。X20 本轮离线，长播与切台待测 |
+| 2026-12-10 | [CCTV4K Exo 黑屏修复](reports/2026-12-10-cctv4k-exo/README.md) | X20 Exo 画质优先实际出画 3840×2160；CMG 分片 125 帧零错误，41 项测试通过，四个正式 APK 与两份 OTA 清单校验通过 |
 | 2026-12-10 | [日历默认页面](reports/2026-12-10-calendar-default-page/README.md) | Issue #148；133 项回归、X20 临时包五项场景、四个正式 APK 与 OTA 校验通过；完整源码 lint 未完成 |
+| 2026-12-07 | [片库与 X20 实播](reports/2026-12-07-pianku-x20/README.md) | 25 个细分类、32 项脚本回归、站内解析及三线路 X20 播放与跳转、坚果云回读 |
 | 2026-12-06 | [影探与 X20 实播](reports/2026-12-06-yingtan-x20/README.md) | jsdmirror 加载、代理 Range 回归、实际视频和跳转、坚果云配置回读 |
 | 2026-12-06 | [媒体库搜索站源横排](reports/2026-12-06-library-search-source-tabs/README.md) | X20 初始焦点与进入位置 8 项通过、搜索单测 41 项通过；全量单测另有 1 项更新下载失败。此前 115 项 API 34 回归及 DBBOXH3S 筛选、固定站源条与返回验证见报告 |
 | 2026-12-05 | [DBBOXH3S 的 4K 播放](reports/2026-12-05-dbboxh3s-4k-playback/README.md) | H.264 4K60 和 HEVC Main 10 PQ 4K24 本地实播，比较 Exo／MPV，并核对 Rockchip 硬解能力申报 |
