@@ -8,12 +8,17 @@
 .settings
 *build
 *.jks
+*.keystore
 *.properties
 lib-*.aar
 /Release
 .codex-apk-work
 .codex
 .kotlin/
+.cxx/
+__pycache__/
+*.apk
 /.media3/
+/.media3-init-*/
 /.media3-1.10.1-backup/
 /.codex-handoff/

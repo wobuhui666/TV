@@ -1,0 +1,12 @@
+// AGP needs the minor API to select platforms;android-37.0, including in Media3.
+gradle.beforeProject { project ->
+    ['com.android.application', 'com.android.library'].each { pluginId ->
+        project.pluginManager.withPlugin(pluginId) {
+            project.extensions.getByName('androidComponents').finalizeDsl { dsl ->
+                if (dsl.compileSdk == 37 && dsl.compileSdkMinor == null) {
+                    dsl.compileSdkMinor = 0
+                }
+            }
+        }
+    }
+}

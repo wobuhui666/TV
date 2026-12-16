@@ -6,6 +6,12 @@ This is a multi-module Android/Gradle project. `app/` is the main application, w
 
 ## Build, Test, and Development Commands
 
+For local work, `./tools/dev.py doctor` checks the toolchain and Media3 setup. Use `./tools/dev.py media3` to prepare a missing checkout. The `test`, `lint`, `tv`, and `mobile` commands supply the SDK init script and Media3 path for the corresponding ARM64 debug tasks below. Use `./tools/dev.py gradle <tasks>` for other variants. See [LOCAL_BUILD_ENV.md](LOCAL_BUILD_ENV.md) for offline setup in a separate worktree.
+
+If local resources are insufficient, use `./tools/dev.py gha test --wait --json` on a clean, pushed branch. Replace `test` with `lint`, `tv`, or `mobile` as needed. For staged work, preview with `./tools/dev.py gha test --staged --dry-run --json` and review `git diff <base_sha> <tree>`, including unpublished changes. With authorization to publish this snapshot, use `--staged --expect-tree <tree> --wait --json` to send it to an isolated branch on origin. Report the tested SHA, run URL, conclusion, and scope. Resume with `./tools/dev.py gha watch <RUN_ID> --json`. See [remote validation](LOCAL_BUILD_ENV.md#github-actions-远程验证).
+
+Use `--repo zhhshss/TV` or `TV_GHA_REPO=zhhshss/TV` to run on that fork. Use the same repository for status, watch, download, and retries. The snapshot baseline comes from origin. When dispatch fails after upload, inspect Actions before using the returned `retry_command` to reuse the uploaded branch. Treat `status=error` and `snapshot_pushed=true` as an incomplete validation.
+
 - `chmod +x "./gradlew"`: ensure the Gradle wrapper is executable on Unix systems.
 - `./gradlew :app:assembleLeanbackArm64_v8aDebug`: build a debug TV APK for arm64.
 - `./gradlew :app:assembleMobileArm64_v8aDebug`: build a debug mobile APK for arm64.
@@ -40,6 +46,8 @@ Tests use JUnit4 under `app/src/test/java`. Name test classes `*Test` and test m
 When changing TMDB queries or filters, also validate against live TMDB content using `tmdbApiKey` from ignored `local.properties` or `TMDB_API_KEY`. Record sanitized results and coverage limits; never copy the key into source code, documentation, or test logs.
 
 ## Commit & Pull Request Guidelines
+
+Use `./tools/dev.py review` to see existing changes and `./tools/dev.py review --staged` to check just the proposed commit. Review the actual staged diff for private data and unrelated changes. The [PR template](.github/pull_request_template.md) covers impact, verification, and remaining risks.
 
 Recent commits use short subjects, sometimes imperative (`Enhance...`) and sometimes concise fixes (`bugfix`, `fix ui`). Prefer a clear imperative subject under 72 characters and keep each commit scoped to one logical change. Pull requests should describe the user-visible impact, list tested Gradle commands, link related issues, and include screenshots or recordings for UI changes.
 

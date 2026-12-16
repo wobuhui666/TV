@@ -272,11 +272,14 @@ TV 正式发布同时提供两种包名，按是否要与 FongMi/TV 同时安装
 也可以从公开的 **[TV Codespace 模板](https://github.com/zhhshss/tv-codespace-template)** 开始，复用工具链和测试环境。
 
 ```bash
-# 按构建指南准备环境；手动配置 SDK 37.0 时带上对应的 -I 参数。
-./gradlew :app:assembleLeanbackArm64_v8aDebug
-./gradlew :app:assembleMobileArm64_v8aDebug
-./gradlew :app:testLeanbackArm64_v8aDebugUnitTest :catvod:testDebugUnitTest
+./tools/dev.py doctor            # 检查本地环境
+./tools/dev.py test              # TV ARM64 单测
+./tools/dev.py tv                # TV 调试包
+./tools/dev.py mobile            # 手机调试包
+./tools/dev.py review --staged   # 检查本次暂存内容
 ```
+
+本机资源不足时，可在已推送且工作区干净的分支运行 `./tools/dev.py gha test --wait --json`。用 `--repo zhhshss/TV` 或 `TV_GHA_REPO=zhhshss/TV` 选择 fork。单项构建、暂存区快照和产物下载见 [GitHub Actions 远程验证](LOCAL_BUILD_ENV.md#github-actions-远程验证)。
 
 共享业务位于 `app/src/main/`，TV 与手机界面分别位于 `app/src/leanback/`、`app/src/mobile/`；`catvod`、`quickjs`、`chaquo` 提供扩展基础，`mpv` 和 `subtitle-ass` 集成原生播放与字幕库。开发目录、验证资料和可重建产物的整理规则见 [工作区维护](docs/workspace-maintenance.md)。
 

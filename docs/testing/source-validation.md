@@ -4,6 +4,8 @@
 
 ## 没有本地构建资源时
 
+只跑单测、Lint 或构建一个调试包时，使用 [GitHub Actions 远程验证](../../LOCAL_BUILD_ENV.md#github-actions-远程验证)。需要配套的 instrumentation APK 时，使用下方完整验证模式。
+
 手动运行 [Build isolated TV validation APKs](../../.github/workflows/build-validation.yml)。新工作流需要先在默认分支可发现，再在 **Run workflow** 中选择包含待测代码的分支；命令行等价入口为：
 
 ```bash

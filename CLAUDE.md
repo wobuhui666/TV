@@ -31,10 +31,10 @@ flavor 维度是 `["mode","abi"]`（mode: leanback/mobile，abi: arm64_v8a/armea
 
 ```bash
 # Kotlin 类型/语法快检（改 Compose/Kotlin 后）
-./gradlew :app:compileLeanbackArm64_v8aDebugKotlin --console=plain --offline
+./tools/dev.py gradle :app:compileLeanbackArm64_v8aDebugKotlin --console=plain --offline
 
 # 改了 Java（连带触发 Kotlin，一次覆盖两者）
-./gradlew :app:compileLeanbackArm64_v8aDebugJavaWithJavac --console=plain --offline
+./tools/dev.py gradle :app:compileLeanbackArm64_v8aDebugJavaWithJavac --console=plain --offline
 ```
 
-成功标志 `BUILD SUCCESSFUL`。若报 "Gradle build daemon disappeared"，是内存不足被 OOM 杀（VS Code server 会占数 GB），应降 `-Xmx` 或扩容机器，而非加大堆。
+首次构建或缺少缓存时去掉 `--offline`。若提示 "Gradle build daemon disappeared"，先查看 Gradle 日志和系统内存记录，确认原因后再调整并发或堆大小。

@@ -304,15 +304,14 @@ Begin with [LOCAL_BUILD_ENV.md](LOCAL_BUILD_ENV.md) for the supported toolchain,
 A public [TV Codespace template](https://github.com/zhhshss/tv-codespace-template) is also available as a development starting point. [Workspace maintenance](docs/workspace-maintenance.md) distinguishes source and Media3 dependencies from disposable caches, build outputs, and temporary test exports; published verification material belongs in the report directories.
 
 ```bash
-# Build a debug TV APK for ARM64.
-./gradlew :app:assembleLeanbackArm64_v8aDebug
-
-# Build a debug mobile APK for ARM64.
-./gradlew :app:assembleMobileArm64_v8aDebug
-
-# Run the app and proxy unit-test variants.
-./gradlew :app:testLeanbackArm64_v8aDebugUnitTest :catvod:testDebugUnitTest
+./tools/dev.py doctor            # Check the local toolchain
+./tools/dev.py test              # Run TV ARM64 unit tests
+./tools/dev.py tv                # Build a debug TV APK
+./tools/dev.py mobile            # Build a debug mobile APK
+./tools/dev.py review --staged   # Check staged changes
 ```
+
+When local resources are limited, run `./tools/dev.py gha test --wait --json` on a clean, pushed branch. Select a fork with `--repo zhhshss/TV` or `TV_GHA_REPO=zhhshss/TV`. See [GitHub Actions validation](LOCAL_BUILD_ENV.md#github-actions-远程验证) for individual builds, staged snapshots, and artifact downloads.
 
 Shared application code lives in `app/src/main/`; TV and mobile interfaces live in `app/src/leanback/` and `app/src/mobile/`. The `catvod`, `quickjs`, and `chaquo` modules provide the extension foundations.
 

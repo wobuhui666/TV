@@ -1,6 +1,93 @@
 # 本地构建与验证
 
-本文依据 2026-10-05 的 `ui/apple-tv-redesign` 构建配置整理。命令以 Ubuntu 24.04 / Bash 为例；除工具安装步骤外，均在 TV 仓库根目录执行。首次构建需要联网下载 Gradle、Maven 依赖和 Python 包。
+以 Ubuntu 24.04 和 Bash 为例，在 TV 仓库根目录运行下列命令。首次构建需要联网下载 Gradle、Maven 依赖和 Python 包。
+
+## 日常开发
+
+[本地工具](tools/dev.py) 只依赖 Python 3 标准库和 Git。已有环境可以从这里开始。首次安装工具链见[手动配置](#手动配置)。
+
+```bash
+./tools/dev.py doctor
+./tools/dev.py media3                   # 缺少 .media3 时初始化一次
+./tools/dev.py test --tests '*VodPlayIdTest'
+./tools/dev.py tv
+```
+
+| 任务 | 命令 |
+| --- | --- |
+| 检查 JDK、Python、SDK 组件、Media3 提交及 composite settings | `./tools/dev.py doctor` |
+| TV ARM64 Debug 单测 | `./tools/dev.py test` |
+| TV ARM64 Debug Lint | `./tools/dev.py lint` |
+| TV 或手机 ARM64 Debug APK | `./tools/dev.py tv` 或 `./tools/dev.py mobile` |
+| 共享模块单测 | `./tools/dev.py gradle :catvod:testDebugUnitTest :quickjs:testDebugUnitTest :wasm:testDebugUnitTest` |
+| 本地脚本测试，无需 Android SDK | `python3 -m unittest discover -s tools/tests` |
+
+构建命令从仓库根目录运行 Gradle Wrapper，默认用两个 worker，原样传递 `--offline`、`--tests`、`--max-workers=1` 等参数。默认加载仓库内的 [SDK 兼容脚本](gradle/sdk-compat.init.gradle) 和当前工作树的 `.media3/`。已有 `TV_SDK_INIT` 和 `MEDIA3_SOURCE_DIR` 可覆盖默认值。SDK 优先读取 `local.properties` 的 `sdk.dir` 和 SDK 环境变量。都未设置时依次尝试 `~/Android/Sdk`、`~/android-sdk`、`~/Library/Android/sdk` 中带 37.0 平台的目录。工具只给子进程配置环境。
+
+`doctor` 在缺少组件时返回非零，不下载依赖、不运行 Gradle。正式构建仍由 Gradle 检查依赖、补丁、原生库和签名。
+
+## 分支协作与提交前检查
+
+- 开始前用 `./tools/dev.py review` 查看分支、相对本地上游引用的进度和未提交文件。需要刷新远端进度时运行 `git fetch origin`。有其他任务的改动时，可从约定基线另开工作树，例如 `git worktree add -b fix/calendar-focus ../TV-calendar origin/ui/apple-tv-redesign`。
+- 新工作树不继承旧工作树的 `.media3` 或 `local.properties`。可在原工作树运行 `env -u MEDIA3_SOURCE_DIR ../TV-calendar/tools/dev.py media3 --from "$PWD/.media3"`。它从本地 Git 对象检出固定提交，生成独立目录，避免并行构建互相改写补丁与输出。进入新目录后若环境变量仍指向旧树，请取消旧的 `MEDIA3_SOURCE_DIR` 和 `TV_SDK_INIT`。
+- 先跑与改动最接近的测试。共享逻辑涉及两个界面时，补跑 TV 和手机构建。UI 改动附截图或录屏。按路径或用 `git add -p` 暂存本次改动，再用 `./tools/dev.py review --staged` 和 `git diff --cached` 核对内容。
+- `review` 用 Git 检查合并冲突及已跟踪文件的空白错误，并按文件名检查暂存的 `local.properties`、签名库和 APK。发现问题返回非零。`--staged` 只检查暂存区。两种模式都不会修改文件、暂存、提交或联网。未跟踪文件只在状态里列出，代码和日志内的凭据仍需人工检查。
+- [PR 模板](.github/pull_request_template.md) 也可用于本地交接。写清用户可见变化、关联问题、实际执行的命令和结果、未覆盖场景。分享日志和截图前移除私有地址、设备信息和凭据。
+
+## GitHub Actions 远程验证
+
+本机缺少 SDK、内存或编译时间时，使用 `./tools/dev.py gha`。本地只需要 Python 3.10+、Git 和已登录 github.com 的 [GitHub CLI](https://cli.github.com/)。通过 `gh auth status` 核对账号。目标仓库依次取 `--repo OWNER/REPO`、`TV_GHA_REPO`、`origin`。运行额度归目标仓库所有者，触发需要 Actions 写权限，发送快照还需要 Git 推送权限。
+
+工具优先使用目标仓库已登记且启用的 [build-validation.yml](.github/workflows/build-validation.yml)。fork 只登记了 [tv-ui-verify.yml](.github/workflows/tv-ui-verify.yml) 时，使用其单项入口调用同一套验证任务。待测版本需要包含所用工作流的 `validation_task` 和 `expected_sha` 输入。首次使用快照时，将更新后的对应工作流一并暂存。当前 `zhhshss/TV` 需要这两份文件，完整 UI 模式继续使用默认的 `ui` 选项。
+
+```bash
+./tools/dev.py gha test --wait --json           # 当前分支须干净，HEAD 和 origin 同名分支一致
+./tools/dev.py gha tv --ref ui/apple-tv-redesign # 只构建远端指定分支，立即返回运行 ID
+./tools/dev.py gha status "$RUN_ID" --json      # 查看进度或失败步骤
+./tools/dev.py gha watch "$RUN_ID" --json       # 等待同一次运行完成
+./tools/dev.py gha download "$RUN_ID"           # 默认下载到 build/gha/<RUN_ID>/
+```
+
+`test`、`lint`、`tv`、`mobile` 分别执行上表同名单项任务。单项模式使用独立包名 `com.fongmi.android.tv.agent` 和调试签名，跳过 TMDB、ASSRT 凭据及设备测试。报告或 APK 保留 7 天。下载支持 `--name` 指定产物，`--dir` 指定新的空目录。需要 TV 和 instrumentation 双包时见[完整验证模式](docs/testing/source-validation.md#没有本地构建资源时)。
+
+使用 `zhhshss` 名下的仓库时，在当前终端设置目标。后续查询和下载也需要使用同一目标仓库。
+
+```bash
+export TV_GHA_REPO=zhhshss/TV
+./tools/dev.py gha test --staged --dry-run --json
+./tools/dev.py gha status "$RUN_ID" --json
+./tools/dev.py gha download "$RUN_ID"
+```
+
+`--repo` 可以覆盖环境变量，例如 `./tools/dev.py gha test --repo zhhshss/TV --ref "$SNAPSHOT_BRANCH" --wait --json`。目标可以是 fork 或专用验证仓库。快照的共同基线仍从 `origin` 确定，发送目标不会改变本地 Git remote 配置。
+
+### 验证暂存区
+
+先按路径暂存，再检查发送范围。以下预览会读取 GitHub 分支和工作流状态，不会推送或触发任务。
+
+```bash
+./tools/dev.py review --staged
+./tools/dev.py gha test --staged --dry-run --json
+git diff <base_sha> <tree>     # 将两个占位符换成预览中的哈希
+```
+
+快照对应暂存区的完整文件树。预览的 `changes` 列出相对远端共同祖先的全部差异，**包含本地未推送提交留下的文件变化**，排除未暂存和未跟踪内容。优先使用当前分支的 origin 上游，缺少时使用 origin 默认分支。找不到共同祖先时先 `git fetch origin` 并检查分支历史。工具会拦截新增或修改的 `local.properties`、签名库和 APK。发送前仍需检查其他文件中的隐私、凭据和无关改动。
+
+确认可以在目标仓库发布这些内容后，将预览的 `tree` 填入以下命令。若暂存内容已变，`--expect-tree` 会阻止发送。
+
+```bash
+./tools/dev.py gha test --staged --expect-tree "$TREE" --wait --json
+```
+
+工具以共同祖先为父提交创建一次快照，推送到目标仓库的新 `verify/agent-<任务>-<随机值>` 分支，保持本地分支、暂存区和工作区原样。快照分支保留在远端，核对仓库、分支和 SHA 后可清理，例如 `git push https://github.com/zhhshss/TV.git --delete "$SNAPSHOT_BRANCH"`。推送成功后若触发失败，可用返回的 `retry_command` 复用该分支。
+
+### Agent 读取结果
+
+`--json` 将结构化结果写入标准输出，进度写入标准错误。以 GitHub 返回的 `run_id` 跟踪本次运行，并核对 `sha`、`ref` 和 `url`。省略 `--wait` 时可能只取得排队状态，只有 `status=completed` 且 `conclusion=success` 才表示验证通过。失败或取消时返回非零，`failed_jobs` 提供任务链接和可用的失败步骤。交接时记录实际验证的提交和运行链接，明确未覆盖的本地修改。
+
+推送、触发或查询失败时，返回非零并输出 `status=error`、`error.phase` 和错误信息。触发失败的结果保留目标仓库、分支、SHA 和 `retry_command`，HTTP 错误还包含 `error.http_status`。`snapshot_pushed=true` 只表示代码已上传。先检查 Actions 中是否已有这次运行，确认没有后再重试，避免重复消耗额度。
+
+若 GitHub 返回 HTTP 422 并提示 `Actions has been disabled for this repository`，检查目标仓库的 Actions 状态和账号限制。权限查询显示 `enabled=true` 也不能证明实际可运行。验证范围和现有阻碍见[远程验证记录](docs/testing/reports/2026-12-15-agent-gha/README.md)。
 
 ## 必要组件
 
@@ -9,12 +96,13 @@
 | JDK | 完整 JDK 21，包含 `java`、`javac` 和 `keytool` |
 | Python | `python3.10` 可从 `PATH` 调用，供 Chaquopy 17 使用 |
 | Android SDK | `platform-tools`、`platforms;android-37.0`、`build-tools;37.0.0` |
+| 原生工具链 | QuickJS 的 JNI 模块使用 `ndk;29.0.14206865` 和 `cmake;3.22.1` |
 | Android Gradle Plugin | 仓库固定为 9.0.1 |
 | Gradle | 使用 `./gradlew`，仓库固定为 9.1.0，无需另装系统 Gradle |
 | Media3 | 公开仓库 `wobuhui666/media` 的固定提交 `342f6590e02ac390e0bd6b4488b8a1bff55747c1`、本仓库配套的 composite settings 与固定补丁 |
 | APK 目标 | Android 7.0 / API 24 起；`arm64-v8a` 或 `armeabi-v7a` |
 
-建议准备 4 核、16 GB 内存和至少 64 GB 磁盘；同时运行模拟器会增加资源占用。通常无需安装 NDK：MPV、FFmpeg、libass 等原生库已经随仓库提供。修改 MPV 桥时，再按 [MPV 原生桥说明](third_party/mpv/README.md) 使用固定 NDK r29 重编。
+建议准备 4 核、16 GB 内存和至少 64 GB 磁盘；同时运行模拟器会增加资源占用。MPV、FFmpeg、libass 等原生库已经随仓库提供。修改 MPV 桥时按 [MPV 原生桥说明](third_party/mpv/README.md) 使用固定 NDK r29 重编。
 
 ## 使用公开 Codespace 模板
 
@@ -39,7 +127,7 @@ scripts/build-tv.sh :app:assembleLeanbackArm64_v8aDebug --max-workers=2
 git clone --branch ui/apple-tv-redesign https://github.com/wobuhui666/TV.git TV
 cd TV
 export TV_PROJECT_DIR="$PWD"
-chmod +x ./gradlew
+chmod +x ./gradlew ./tools/dev.py
 ```
 
 Ubuntu 安装工具链：
@@ -87,7 +175,8 @@ fi
 
 sdkmanager --sdk_root="$ANDROID_HOME" --licenses
 sdkmanager --sdk_root="$ANDROID_HOME" \
-  "platform-tools" "platforms;android-37.0" "build-tools;37.0.0"
+  "platform-tools" "platforms;android-37.0" "build-tools;37.0.0" \
+  "ndk;29.0.14206865" "cmake;3.22.1"
 sdkmanager --sdk_root="$ANDROID_HOME" --list_installed
 ```
 
@@ -95,24 +184,10 @@ sdkmanager --sdk_root="$ANDROID_HOME" --list_installed
 
 ### 3. 配置 SDK 37.0 的 minor API
 
-仓库使用整数 `compileSdk=37`，SDK 包名则是 `platforms;android-37.0`。AGP 9 支持用 `compileSdkMinor=0` 指定该平台。[模板的验证方案](https://github.com/zhhshss/tv-codespace-template/blob/main/scripts/sdk-compat.init.gradle) 使用以下 init 脚本，同时覆盖应用、库和 composite build 中的 Android 模块。
-
-将脚本放在仓库外，后续 Gradle 命令用 `-I` 加载：
+仓库使用 `compileSdk=37`。配套 init 脚本为应用、库及 Media3 的 Android 模块补上 `compileSdkMinor=0`，选中 `platforms;android-37.0`。使用 `tools/dev.py` 时会自动加载。直接调用 Gradle 时先设置脚本路径。
 
 ```bash
-export TV_SDK_INIT="$HOME/.config/tv-build/sdk-compat.init.gradle"
-mkdir -p "$(dirname "$TV_SDK_INIT")"
-cat > "$TV_SDK_INIT" <<'GRADLE'
-gradle.beforeProject { p ->
-    ['com.android.application', 'com.android.library'].each { pluginId ->
-        p.pluginManager.withPlugin(pluginId) {
-            p.extensions.getByName('androidComponents').finalizeDsl { dsl ->
-                if (dsl.compileSdk == 37) dsl.compileSdkMinor = 0
-            }
-        }
-    }
-}
-GRADLE
+export TV_SDK_INIT="$TV_PROJECT_DIR/gradle/sdk-compat.init.gradle"
 ```
 
 若报 `Failed to find target with hash string 'android-37'`，先检查 SDK 安装和 `-I` 参数。无需给 SDK 创建 `android-37` 软链接、移动平台目录或修改 `package.xml`。
@@ -123,28 +198,19 @@ GRADLE
 
 ```bash
 cd "$TV_PROJECT_DIR"
-# 以下初始化命令仅用于全新目录，不修改已有 checkout。
-test ! -e .media3
-git init .media3
-git -C .media3 remote add origin https://github.com/wobuhui666/media.git
-git -C .media3 fetch --depth 1 origin 342f6590e02ac390e0bd6b4488b8a1bff55747c1
-git -C .media3 checkout --detach FETCH_HEAD
-cp .github/media3-composite-settings.gradle.kts .media3/settings.gradle.kts
-export MEDIA3_SOURCE_DIR="$TV_PROJECT_DIR/.media3"
-
-test -d "$MEDIA3_SOURCE_DIR/build-logic"
-test -d .github/media3-stubs
-cmp .github/media3-composite-settings.gradle.kts "$MEDIA3_SOURCE_DIR/settings.gradle.kts"
+./tools/dev.py media3
+./tools/dev.py doctor
+export MEDIA3_SOURCE_DIR="$TV_PROJECT_DIR/.media3"  # 直接使用 ./gradlew 时设置
 git rev-parse HEAD
 git -C "$MEDIA3_SOURCE_DIR" rev-parse HEAD
 ./gradlew -I "$TV_SDK_INIT" --version
 ```
 
-已有 `.media3` 时不要执行上面的初始化块；先核对 HEAD 和本地修改，再更新配套 settings。该 settings 会从 Media3 目录的父目录寻找 `.github/media3-stubs`，所以推荐放在当前 TV 工作树的 `.media3/`，不要随意指向其他目录。
+`media3` 从公开仓库获取补丁脚本指定的提交并复制 composite settings。已有目录时只核对配置，遇到不匹配会退出并保留现有文件。可用 `git -C .media3 status --short` 和 `git -C .media3 rev-parse HEAD` 核对修改与版本。该 settings 从 Media3 的父目录查找 `.github/media3-stubs`，推荐每个 TV 工作树使用自己的 `.media3/`。
 
 根目录 `settings.gradle` 在加载 `MEDIA3_SOURCE_DIR` composite 前，统一调用 [固定补丁脚本](third_party/media3/apply_patches.py)。脚本需 `python3` 和 Git 位于 PATH；先校验固定 HEAD、每份补丁的 SHA-256 和目标文件的完整 blob ID，再应用暂停弹幕开关与弹幕时间索引修复。首次应用与重复构建均可通过；不匹配的 HEAD、部分应用、目标文件额外改动或不兼容补丁会明确失败，不自动 checkout/reset。其他文件（包括 composite settings）的本地改动会保留。补丁基准、SHA 及更新约束见 [Media3 补丁说明](third_party/media3/README.md)。
 
-每个新终端都要重新导出 `MEDIA3_SOURCE_DIR`、`JAVA_HOME`、SDK 路径和 `TV_SDK_INIT`。记录 TV 提交、固定 Media3 提交及补丁 SHA，才能复现相同源码。
+下文给出等价的原生 Gradle 命令。新终端直接使用这些命令时记得重新设置环境变量。记录 TV 提交、固定 Media3 提交及补丁 SHA，才能复现相同源码。
 
 ## 构建 APK
 
