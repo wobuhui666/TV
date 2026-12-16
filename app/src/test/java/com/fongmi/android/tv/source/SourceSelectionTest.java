@@ -10,6 +10,7 @@ import org.junit.Test;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Set;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertSame;
@@ -40,6 +41,44 @@ public class SourceSelectionTest {
         assertSame(first, result.get(0));
         assertEquals(2, result.get(0).getSourceCount());
         assertSame(next, result.get(1));
+    }
+
+    @Test
+    public void streamingSearchChangesOnlyExistingCardsThatGainDistinctSources() {
+        SourceAggregator.Session session = new SourceAggregator.Session();
+        Vod first = vod("庆余年2", "a", "1");
+        Vod next = vod("琅琊榜", "b", "1");
+        assertEquals(Set.of(), session.append(List.of(first, next)));
+
+        Vod extra = vod("庆余年 第二季", "b", "1");
+        extra.setSourceCandidates(List.of(vod("庆余年2", "c", "1")));
+        Vod fresh = vod("三体", "a", "2");
+        assertEquals(Set.of(0), session.append(List.of(extra, fresh, vod("三体", "b", "2"))));
+        assertEquals(3, session.items().size());
+        assertSame(first, session.items().get(0));
+        assertSame(next, session.items().get(1));
+        assertSame(fresh, session.items().get(2));
+        assertEquals(List.of("a", "b", "c"), first.getSourceOptions().stream().map(Vod::getSiteKey).toList());
+        assertEquals(2, fresh.getSourceCount());
+        assertEquals(Set.of(), session.append(List.of(vod("庆余年2", "b", "1"), vod("", "a", "2"))));
+        assertEquals(3, first.getSourceCount());
+    }
+
+    @Test
+    public void lateBatchDoesNotParseEarlierCardsAgain() {
+        SourceAggregator.Session session = new SourceAggregator.Session();
+        int[] reads = {0};
+        Vod first = new Vod() {
+            @Override public String getName() {
+                reads[0]++;
+                return "庆余年";
+            }
+        };
+        session.append(List.of(first));
+        reads[0] = 0;
+        session.append(List.of(vod("庆余年", "b", "1"), vod("三体", "c", "1")));
+        assertEquals(0, reads[0]);
+        assertEquals(2, first.getSourceCount());
     }
 
     @Test

@@ -1,0 +1,242 @@
+{
+  "schema": "tv.drive-folder-verification.v1",
+  "verifiedAt": "2026-12-12T13:01:06.758584+00:00",
+  "baselineCommit": "ea88a21006eef1b1adac45bfb10e61b2d6586ad5",
+  "workingTreeChangesIncluded": true,
+  "environment": {
+    "os": "Ubuntu",
+    "jdk": "21",
+    "androidCompileSdk": "37.0",
+    "gradle": "9.1.0",
+    "media3Commit": "342f6590e02ac390e0bd6b4488b8a1bff55747c1",
+    "workers": 1,
+    "kotlinCompilation": "in-process"
+  },
+  "sources": [
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/LibraryFolderBrowser.kt",
+      "sha256": "7ba0daf63abc58f1d4a940df8857ceef7b3100192beedef00b6d31cb240eb1ec"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/LibraryDetailActivity.java",
+      "sha256": "5b1bee85e561cdd208210cd1535c30b9f452f265a2de397ac38740c6e07564ae"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/activity/LibraryResourcesController.java",
+      "sha256": "80bc0818596adb3674fb987559426490fedd5139d0242f618b2be63203db6c37"
+    },
+    {
+      "path": "app/src/leanback/java/com/fongmi/android/tv/ui/library/LibraryDetailScreen.kt",
+      "sha256": "d52d523f30d8438618046443da4adb120f7eb7d3c1edaa78e338c600b53ca4fc"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/source/LibraryIdentity.java",
+      "sha256": "8929b6ebf03a431653a7515e95f67142cca8d117ad5c7fabc21ee98db7c52500"
+    },
+    {
+      "path": "app/src/main/java/com/fongmi/android/tv/source/LibrarySourceVersions.kt",
+      "sha256": "7a54627029e541ad9a5d21a7a8e5163a79c8dac6f6127ad066add12beae024e7"
+    },
+    {
+      "path": "app/src/test/java/com/fongmi/android/tv/bean/VodPlayIdTest.java",
+      "sha256": "4a8046b4e1a0fa9a7c1ba89d5df84a61406a14fa7e177ba32042514dee61c165"
+    },
+    {
+      "path": "app/src/test/java/com/fongmi/android/tv/source/LibrarySourceVersionsTest.kt",
+      "sha256": "0c1a496fc8f5cdf7c96f3a9417482d621c05b477d1748590ead520b773f8930d"
+    },
+    {
+      "path": "app/src/testLeanback/java/com/fongmi/android/tv/ui/activity/LibraryFolderPageTest.kt",
+      "sha256": "03f4d617afd653dd4ed605fa357401cc988d01f183375e4361f54b8f92f84c12"
+    },
+    {
+      "path": "app/src/tvPreviewTest/java/com/fongmi/android/tv/ui/activity/LibraryExperienceAndroidTest.java",
+      "sha256": "e2ecf1a7977b1c3cbb6e3377ce1db0f897e76541321eaf8dbfc11afe021ffe1a"
+    },
+    {
+      "path": ".github/fixtures/media-library/drive-sample.mp4",
+      "sha256": "b14170ec66205473b5b1e969e3df0a7da69b08d7d95e25c101b6514b80607f1d"
+    },
+    {
+      "path": "app/src/leanbackPreview/java/com/fongmi/android/tv/ui/activity/HomePreviewFixtures.java",
+      "sha256": "b6da9e52c430956193911eeec8b27ded6798995d49a7fc1a83c9fdc32ffa889b"
+    },
+    {
+      "path": "app/src/leanbackPreview/java/com/fongmi/android/tv/ui/activity/RexPreviewFixtures.java",
+      "sha256": "0d7275fb15fc6677a65d366939432c209890e953eb55fbfa208653d7a4508d0d"
+    }
+  ],
+  "unitTests": {
+    "task": ":app:testLeanbackArm64_v8aDebugUnitTest",
+    "duration": "39m 56s",
+    "totals": {
+      "tests": 76,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "classes": [
+      {
+        "class": "com.fongmi.android.tv.bean.VodPlayIdTest",
+        "timestamp": "2026-12-12T10:35:16.409Z",
+        "tests": 3,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "class": "com.fongmi.android.tv.player.exo.CmgSessionTest",
+        "timestamp": "2026-12-12T10:34:51.920Z",
+        "tests": 17,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "class": "com.fongmi.android.tv.player.exo.H5eDataSourceTest",
+        "timestamp": "2026-12-12T10:35:17.122Z",
+        "tests": 15,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "class": "com.fongmi.android.tv.player.exo.H5eTransformTest",
+        "timestamp": "2026-12-12T10:35:18.326Z",
+        "tests": 9,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "class": "com.fongmi.android.tv.source.ExplicitEpisodeSelectionTest",
+        "timestamp": "2026-12-12T10:35:18.734Z",
+        "tests": 19,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "class": "com.fongmi.android.tv.source.LibrarySourceVersionsTest",
+        "timestamp": "2026-12-12T10:35:10.344Z",
+        "tests": 11,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      {
+        "class": "com.fongmi.android.tv.ui.activity.LibraryFolderPageTest",
+        "timestamp": "2026-12-12T10:35:15.992Z",
+        "tests": 2,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      }
+    ]
+  },
+  "androidBuild": {
+    "status": "passed",
+    "tasks": [
+      ":app:assembleLeanbackArm64_v8aDebug",
+      ":app:assembleLeanbackArm64_v8aDebugAndroidTest"
+    ],
+    "applicationId": "com.fongmi.android.tv.cctv4kfix",
+    "harness": "Existing Debug variant with an exact copy of LibraryExperienceAndroidTest and fixture assets added by an external init script",
+    "previewAttempt": {
+      "status": "interrupted",
+      "reason": "Sustained memory and swap pressure during full Preview Kotlin compilation; stopped to reuse the successful Debug compilation",
+      "exitCode": 143
+    },
+    "sourceCopies": [
+      {
+        "source": "app/src/leanbackPreview/java/com/fongmi/android/tv/ui/activity/HomePreviewFixtures.java",
+        "copy": "/tmp/tv-drive147-debug-verification-20261212/src/com/fongmi/android/tv/ui/activity/HomePreviewFixtures.java",
+        "sha256": "b6da9e52c430956193911eeec8b27ded6798995d49a7fc1a83c9fdc32ffa889b"
+      },
+      {
+        "source": "app/src/tvPreviewTest/java/com/fongmi/android/tv/ui/activity/LibraryExperienceAndroidTest.java",
+        "copy": "/tmp/tv-drive147-debug-verification-20261212/src/com/fongmi/android/tv/ui/activity/LibraryExperienceAndroidTest.java",
+        "sha256": "e2ecf1a7977b1c3cbb6e3377ce1db0f897e76541321eaf8dbfc11afe021ffe1a"
+      },
+      {
+        "source": "app/src/leanbackPreview/java/com/fongmi/android/tv/ui/activity/RexPreviewFixtures.java",
+        "copy": "/tmp/tv-drive147-debug-verification-20261212/src/com/fongmi/android/tv/ui/activity/RexPreviewFixtures.java",
+        "sha256": "0d7275fb15fc6677a65d366939432c209890e953eb55fbfa208653d7a4508d0d"
+      }
+    ],
+    "initScript": "gradle.beforeProject { p ->\n    if (p.path == ':app') {\n        p.pluginManager.withPlugin('com.android.application') {\n            p.extensions.getByName('androidComponents').finalizeDsl { dsl ->\n                def tests = dsl.sourceSets.getByName('androidTest')\n                tests.java.srcDir('/tmp/tv-drive147-debug-verification-20261212/src')\n                tests.assets.srcDir(p.rootProject.file('.github/fixtures'))\n            }\n        }\n    }\n}\n",
+    "jvmArgs": "-Xmx896m -XX:MaxMetaspaceSize=400m -XX:ReservedCodeCacheSize=96m -XX:TieredStopAtLevel=1 -Dfile.encoding=UTF-8 --add-exports jdk.compiler/com.sun.tools.javac.code=ALL-UNNAMED",
+    "artifacts": [
+      {
+        "kind": "app",
+        "path": "app/build/outputs/apk/leanbackArm64_v8a/debug/app-leanback-arm64_v8a-debug.apk",
+        "bytes": 119444862,
+        "sha256": "eade805ab0e0dc743e697934f5ff30be18001f6a6e0ec831c8ba6d8292d57d33",
+        "applicationId": "com.fongmi.android.tv.cctv4kfix",
+        "zipIntegrity": true,
+        "signatureV2": true,
+        "certificateSha256": "e465cbc3324e882934e43f3c9f8f71da3b9f47b895539ca960288b5a2e46d1e1",
+        "abis": [
+          "arm64-v8a"
+        ],
+        "cmgLibrarySha256": "ff66ad0f783887d6741a423e2abbb039f33f0f2c9fb48789f3f49956802c82e8",
+        "packagedMethods": {
+          "folderItemKey": true,
+          "focusAfterLoad": true,
+          "getRequestedFileMissing": true
+        },
+        "driveFixturePackaged": false
+      },
+      {
+        "kind": "androidTest",
+        "path": "app/build/outputs/apk/androidTest/leanbackArm64_v8a/debug/app-leanback-arm64_v8a-debug-androidTest.apk",
+        "bytes": 1877475,
+        "sha256": "26a170ef8037651c00153ce1b1fdf86a6c13641665c11f900f84fdb6801c907e",
+        "applicationId": "com.fongmi.android.tv.cctv4kfix.test",
+        "zipIntegrity": true,
+        "signatureV2": true,
+        "certificateSha256": "e465cbc3324e882934e43f3c9f8f71da3b9f47b895539ca960288b5a2e46d1e1",
+        "driveFixtureSha256": "b14170ec66205473b5b1e969e3df0a7da69b08d7d95e25c101b6514b80607f1d",
+        "packagedMethods": {
+          "sourceFolderSearchUsesClassicArtworkAndRestoresItsPosterAfterBack": true,
+          "tmdbDetailBrowsesTwoKindsOfProviderFoldersAndPlaysTheChosenLeaf": true
+        },
+        "driveFixturePackaged": true
+      }
+    ],
+    "initialDebugAttempt": {
+      "status": "app-built-test-compilation-failed",
+      "reason": "External test harness initially omitted the existing RexPreviewFixtures helper",
+      "duration": "11m 36s"
+    },
+    "testRetry": {
+      "status": "passed",
+      "task": ":app:assembleLeanbackArm64_v8aDebugAndroidTest",
+      "duration": "3m",
+      "reason": "Added the unchanged RexPreviewFixtures helper"
+    }
+  },
+  "deviceVerification": {
+    "status": "pending",
+    "reason": "X20 is charging; both existing ADB endpoints are offline",
+    "androidUiTestsExecuted": false,
+    "liveQuarkUcTestExecuted": false,
+    "cctv4kLongplayMinutesObserved": 0
+  },
+  "fixture": {
+    "codec": "H.264 Constrained Baseline",
+    "width": 160,
+    "height": 96,
+    "framesPerSecond": 10,
+    "durationSeconds": 30,
+    "decodedFrames": 300,
+    "audio": false
+  },
+  "coverageLimits": [
+    "No complete unit-test suite or lint run",
+    "No live drive authorization, directory or playback result",
+    "No Android UI runtime result",
+    "No 30-minute CCTV4K or channel-switch result",
+    "Full Preview build interrupted by memory pressure; Debug application and AndroidTest APKs verified instead"
+  ]
+}

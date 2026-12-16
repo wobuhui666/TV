@@ -9,6 +9,25 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class LibrarySourceVersionsTest {
+    @Test fun shouldFocusTheRequestedDriveFileEvenWhenHistoryPointsAtAnotherLine() {
+        val source = source(line("UC", "第1集" to "uc-1"), line("夸克", "第1集" to "quark-1", "第2集" to "quark-2"))
+        val history = History().apply { key = "fixture@@@work@@@1"; vodFlag = "UC"; episodeUrl = "uc-1" }
+        val versions = LibrarySourceVersions.create(source, null, history, "quark-2")
+        assertEquals("夸克", versions.initialLine!!.flag.flag)
+        assertEquals("quark-2", versions.initialLine!!.initialFile.episode.url)
+        assertFalse(versions.requestedFileMissing)
+        assertEquals(3, versions.fileCount)
+    }
+
+    @Test fun shouldLeaveOtherFilesAvailableWhenTheRequestedFileIsMissingOrAmbiguous() {
+        val source = source(line("UC", "第1集" to "uc-1"), line("夸克", "第1集" to "quark-1"))
+        for (request in listOf("unavailable-file", "第1集")) {
+            val versions = LibrarySourceVersions.create(source, null, null, request)
+            assertTrue(versions.requestedFileMissing)
+            assertEquals(2, versions.fileCount)
+        }
+    }
+
     @Test fun shouldKeepSeparateLinesAndEditionsEvenWhenUrlsMatch() {
         val source = source(line("one", "剧场版" to "same", "导演剪辑版" to "cut"), line("two", "剧场版" to "same"))
         val versions = LibrarySourceVersions.create(source, null, null)
