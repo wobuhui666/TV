@@ -1,0 +1,220 @@
+{
+  "sourceCommit": "92634ba47659206494013b5a606397295f74a30f",
+  "sourceSha256": "a3f2aa0a21224ec459865ba6cbcd2320cdbf36db50da9a2022e2c8b219e1a98a",
+  "unitTests": {
+    "command": "python3 -m unittest -v test_pianku",
+    "passed": 32
+  },
+  "server": {
+    "sourceSha256": "a3f2aa0a21224ec459865ba6cbcd2320cdbf36db50da9a2022e2c8b219e1a98a",
+    "transport": "server WARP SOCKS5",
+    "filters": {
+      "20": {
+        "choices": 16,
+        "selected": "35",
+        "items": 20,
+        "total": 239
+      },
+      "37": {
+        "choices": 5,
+        "selected": "40",
+        "items": 20,
+        "total": 6229
+      },
+      "47": {
+        "choices": 4,
+        "selected": "49",
+        "items": 20,
+        "total": 148
+      }
+    },
+    "search": {
+      "results": 6,
+      "page2": 0,
+      "noMatch": 0
+    },
+    "playback": [
+      {
+        "line": "备用",
+        "parse": 0,
+        "jx": 0,
+        "format": null,
+        "host": "v13.wsyzym3u8.com",
+        "resolveSeconds": 0.33
+      },
+      {
+        "line": "腾讯",
+        "parse": 0,
+        "jx": 0,
+        "format": "application/x-mpegURL",
+        "host": "hc.fuyingapi.top",
+        "resolveSeconds": 3.81
+      },
+      {
+        "line": "优酷",
+        "parse": 0,
+        "jx": 0,
+        "format": "application/x-mpegURL",
+        "host": "jx.lxyy.club",
+        "resolveSeconds": 5.92
+      },
+      {
+        "line": "B站",
+        "parse": 1,
+        "jx": 1,
+        "format": null,
+        "host": "www.bilibili.com",
+        "resolveSeconds": 10.34
+      },
+      {
+        "line": "自营4K60帧",
+        "parse": 0,
+        "jx": 0,
+        "format": null,
+        "host": "mujizybf08.com",
+        "resolveSeconds": 0.32
+      }
+    ],
+    "homeItems": 20,
+    "title": "穿普拉达的女王2",
+    "metadata": {
+      "vod_actor": true,
+      "vod_director": true,
+      "vod_lang": true,
+      "type_name": true,
+      "vod_remarks": true
+    }
+  },
+  "x20": [
+    {
+      "device": "X20",
+      "sdk": 29,
+      "stage": "complete",
+      "status": "passed",
+      "sourceClass": "com.fongmi.chaquo.Spider",
+      "categories": 8,
+      "filterParents": 3,
+      "documentaryItems": 20,
+      "homeItems": 20,
+      "categoryItems": 20,
+      "searchItems": 3,
+      "title": "穿普拉达的女王2",
+      "lines": 5,
+      "line": "备用",
+      "episodes": 2,
+      "resolveMs": 528,
+      "hasUrl": true,
+      "loopback": false,
+      "parse": 0,
+      "jx": 0,
+      "format": "",
+      "playback": {
+        "lastState": 3,
+        "bufferedPosition": 123200,
+        "position": 121615,
+        "firstFramesMs": 6702,
+        "width": 1920,
+        "height": 804,
+        "beforeSeekFrames": 93,
+        "initialAdvanceMs": 3648,
+        "seekTargetMs": 120000,
+        "afterSeekFrames": 40,
+        "lastPositionMs": 121615,
+        "status": "played",
+        "elapsedMs": 35986,
+        "renderedFrames": 133
+      },
+      "apiCommit": "92634ba47659206494013b5a606397295f74a30f"
+    },
+    {
+      "device": "X20",
+      "sdk": 29,
+      "stage": "complete",
+      "status": "passed",
+      "sourceClass": "com.fongmi.chaquo.Spider",
+      "categories": 8,
+      "filterParents": 3,
+      "documentaryItems": 20,
+      "homeItems": 20,
+      "categoryItems": 20,
+      "searchItems": 3,
+      "title": "穿普拉达的女王2",
+      "lines": 5,
+      "line": "自营4K60帧",
+      "episodes": 1,
+      "resolveMs": 541,
+      "hasUrl": true,
+      "loopback": false,
+      "parse": 0,
+      "jx": 0,
+      "format": "",
+      "playback": {
+        "lastState": 3,
+        "bufferedPosition": 128916,
+        "position": 121579,
+        "firstFramesMs": 4347,
+        "width": 1920,
+        "height": 950,
+        "beforeSeekFrames": 87,
+        "initialAdvanceMs": 3563,
+        "seekTargetMs": 120000,
+        "afterSeekFrames": 39,
+        "lastPositionMs": 121579,
+        "status": "played",
+        "elapsedMs": 13040,
+        "renderedFrames": 126
+      },
+      "apiCommit": "92634ba47659206494013b5a606397295f74a30f"
+    },
+    {
+      "device": "X20",
+      "sdk": 29,
+      "stage": "complete",
+      "status": "passed",
+      "sourceClass": "com.fongmi.chaquo.Spider",
+      "categories": 8,
+      "filterParents": 3,
+      "documentaryItems": 20,
+      "homeItems": 20,
+      "categoryItems": 20,
+      "searchItems": 3,
+      "title": "穿普拉达的女王2",
+      "lines": 5,
+      "line": "腾讯",
+      "episodes": 2,
+      "resolveMs": 8565,
+      "hasUrl": true,
+      "loopback": false,
+      "parse": 0,
+      "jx": 0,
+      "format": "application/x-mpegURL",
+      "playback": {
+        "lastState": 3,
+        "bufferedPosition": 125710,
+        "position": 121653,
+        "firstFramesMs": 2902,
+        "width": 1920,
+        "height": 804,
+        "beforeSeekFrames": 87,
+        "initialAdvanceMs": 3550,
+        "seekTargetMs": 120000,
+        "afterSeekFrames": 42,
+        "lastPositionMs": 121653,
+        "status": "played",
+        "elapsedMs": 12495,
+        "renderedFrames": 129
+      },
+      "apiCommit": "92634ba47659206494013b5a606397295f74a30f"
+    }
+  ],
+  "deployment": {
+    "timestampUTC": "2026-12-07T17:15:51.531176+00:00",
+    "putStatus": 204,
+    "readbackVerified": true,
+    "siteCount": 108,
+    "liveCount": 6,
+    "configSha256": "de966cb7597fce68d61c1ab66dc9f819a941fcea431ef78fb3db1823ba783f01",
+    "sourceCommit": "92634ba47659206494013b5a606397295f74a30f",
+    "sourceSha256": "a3f2aa0a21224ec459865ba6cbcd2320cdbf36db50da9a2022e2c8b219e1a98a"
+  }
+}
