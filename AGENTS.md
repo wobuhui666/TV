@@ -47,7 +47,11 @@ When changing TMDB queries or filters, also validate against live TMDB content u
 
 ## Commit & Pull Request Guidelines
 
-Use `./tools/dev.py review` to see existing changes and `./tools/dev.py review --staged` to check just the proposed commit. Review the actual staged diff for private data and unrelated changes. The [PR template](.github/pull_request_template.md) covers impact, verification, and remaining risks.
+Keep the primary `ui/apple-tv-redesign` worktree clean and synced to `origin/ui/apple-tv-redesign` (`git pull --ff-only`). Do not accumulate uncommitted changes from multiple tasks in the shared primary worktree. For any parallel task or verification run, create an isolated worktree and branch from the latest upstream with `./tools/dev.py wt new <branch>` (use `./tools/dev.py wt list` / `wt prune` to track and clean merged worktrees).
+
+When adding test reports in parallel branches, create only your topic directory under `docs/testing/reports/YYYY-MM-DD-topic/` and avoid editing shared index tables (`docs/README.md`, `docs/testing/README.md`) until integration, to prevent cross-branch merge conflicts and accidental reversions.
+
+Use `./tools/dev.py review` to see existing changes and `./tools/dev.py review --staged` to check just the proposed commit. `review` fails if the current branch lags behind its upstream (`behind > 0`); fetch and realign before committing (pass `--allow-behind` only when explicitly intended). Review the actual staged diff for private data and unrelated changes. The [PR template](.github/pull_request_template.md) covers impact, verification, and remaining risks.
 
 Recent commits use short subjects, sometimes imperative (`Enhance...`) and sometimes concise fixes (`bugfix`, `fix ui`). Prefer a clear imperative subject under 72 characters and keep each commit scoped to one logical change. Pull requests should describe the user-visible impact, list tested Gradle commands, link related issues, and include screenshots or recordings for UI changes.
 

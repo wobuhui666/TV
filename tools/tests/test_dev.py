@@ -154,6 +154,68 @@ class LocalWorkflowTest(unittest.TestCase):
         self.assertIn("Media3", output.getvalue())
         self.assertNotIn("personal-value", output.getvalue())
 
+    def test_review_fails_when_branch_is_behind_upstream_unless_allowed(self):
+        origin = self.root.parent / f"{self.root.name}-origin.git"
+        self.addCleanup(lambda: subprocess.run(["rm", "-rf", str(origin)], check=False))
+        subprocess.run(["git", "init", "-q", "--bare", str(origin)], check=True)
+        self.git("branch", "-M", DEV.PRIMARY_BRANCH)
+        self.git("remote", "add", "origin", str(origin))
+        self.git("push", "-q", "-u", "origin", DEV.PRIMARY_BRANCH)
+        # Advance origin from a second clone so local branch lags behind upstream.
+        peer = self.root.parent / f"{self.root.name}-peer"
+        self.addCleanup(lambda: subprocess.run(["rm", "-rf", str(peer)], check=False))
+        subprocess.run(["git", "clone", "-q", "-b", DEV.PRIMARY_BRANCH, str(origin), str(peer)], check=True)
+        subprocess.run(["git", "-C", str(peer), "config", "user.name", "TV test"], check=True)
+        subprocess.run(["git", "-C", str(peer), "config", "user.email", "test@example.invalid"], check=True)
+        (peer / "source").write_text("upstream update\n")
+        subprocess.run(["git", "-C", str(peer), "commit", "-qam", "upstream"], check=True)
+        subprocess.run(["git", "-C", str(peer), "push", "-q", "origin", DEV.PRIMARY_BRANCH], check=True)
+        self.git("fetch", "-q", "origin")
+
+        blocked = self.review()
+        self.assertEqual(1, blocked.returncode)
+        self.assertIn("落后上游 1 个提交", blocked.stderr)
+        allowed = self.review("--allow-behind")
+        self.assertEqual(0, allowed.returncode)
+
+    def test_wt_new_list_and_prune_isolate_worktree_and_media3(self):
+        origin = self.root.parent / f"{self.root.name}-wt-origin.git"
+        target = self.root.parent / f"{self.root.name}-wt-feature"
+        self.addCleanup(lambda: subprocess.run(["rm", "-rf", str(origin), str(target)], check=False))
+        subprocess.run(["git", "init", "-q", "--bare", str(origin)], check=True)
+        (self.root / ".gitignore").write_text("local.properties\n")
+        self.git("add", ".gitignore")
+        self.git("commit", "-qm", "ignore local properties")
+        self.git("branch", "-M", DEV.PRIMARY_BRANCH)
+        self.git("remote", "add", "origin", str(origin))
+        self.git("push", "-q", "-u", "origin", DEV.PRIMARY_BRANCH)
+        (self.root / "local.properties").write_text("sdk.dir=/fake/sdk\nsecret=personal-value\n")
+        os.environ["MEDIA3_SOURCE_DIR"] = "/should/not/leak"
+
+        output = io.StringIO()
+        with redirect_stdout(output):
+            self.assertEqual(0, DEV.wt_new("fix/sample-task", target=target, fetch=True, skip_media3=True))
+        self.assertTrue((target / ".git").is_file())
+        self.assertEqual("sdk.dir=/fake/sdk\nsecret=personal-value\n", (target / "local.properties").read_text())
+        self.assertNotIn("personal-value", output.getvalue())
+        self.assertEqual("fix/sample-task",
+                         subprocess.check_output(["git", "-C", str(target), "branch", "--show-current"], text=True).strip())
+
+        listed = io.StringIO()
+        with redirect_stdout(listed):
+            self.assertEqual(0, DEV.wt_list())
+        self.assertIn("[fix/sample-task]", listed.getvalue())
+        self.assertIn("clean", listed.getvalue())
+        self.assertIn("merged-into-origin/ui/apple-tv-redesign", listed.getvalue())
+
+        pruned = io.StringIO()
+        with redirect_stdout(pruned):
+            self.assertEqual(0, DEV.wt_prune())
+        self.assertIn(f"git worktree remove {target}", pruned.getvalue())
+
+        with self.assertRaisesRegex(SystemExit, "已存在"):
+            DEV.wt_new("fix/another-task", target=target, fetch=False, skip_media3=True)
+
 
 if __name__ == "__main__":
     unittest.main()

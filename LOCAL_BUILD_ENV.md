@@ -28,10 +28,13 @@
 
 ## 分支协作与提交前检查
 
-- 开始前用 `./tools/dev.py review` 查看分支、相对本地上游引用的进度和未提交文件。需要刷新远端进度时运行 `git fetch origin`。有其他任务的改动时，可从约定基线另开工作树，例如 `git worktree add -b fix/calendar-focus ../TV-calendar origin/ui/apple-tv-redesign`。
-- 新工作树不继承旧工作树的 `.media3` 或 `local.properties`。可在原工作树运行 `env -u MEDIA3_SOURCE_DIR ../TV-calendar/tools/dev.py media3 --from "$PWD/.media3"`。它从本地 Git 对象检出固定提交，生成独立目录，避免并行构建互相改写补丁与输出。进入新目录后若环境变量仍指向旧树，请取消旧的 `MEDIA3_SOURCE_DIR` 和 `TV_SDK_INIT`。
+- **主工作树保持干净**：主工作树（`ui/apple-tv-redesign`）只用于同步远端（`git pull --ff-only`），不在主工作树中混堆多个并行任务的未提交改动。
+- **一键创建隔离工作树**：开始新任务或并行开发时，运行 `./tools/dev.py wt new <branch>`。它会自动 `git fetch origin`、基于最新 `origin/ui/apple-tv-redesign` 新建同级工作树与分支、复制 `local.properties`，并从当前 `.media3` 离线初始化独立的 `.media3`（自动清除旧的 `MEDIA3_SOURCE_DIR` / `TV_SDK_INIT` 影响）。可用 `./tools/dev.py wt list` 查看所有工作树状态，用 `./tools/dev.py wt prune` 清理失效元数据并列出已合入可手动移除的干净工作树。
+- **避免报告总表冲突**：并行分支只在 `docs/testing/reports/YYYY-MM-DD-topic/` 新增独立报告目录，合并前再统一更新 `docs/README.md` 和 `docs/testing/README.md`，避免多个分支改同一行导致冲突或误覆盖。
+- 开始前用 `./tools/dev.py review` 查看分支、相对上游的进度和未提交文件。需要刷新远端进度时运行 `git fetch origin`。若当前分支落后上游（`behind > 0`），`review` 会直接报错拦截（确需跳过可加 `--allow-behind`）。
+- 手动建工作树时，新工作树不继承旧工作树的 `.media3` 或 `local.properties`；可在原工作树运行 `env -u MEDIA3_SOURCE_DIR ../TV-calendar/tools/dev.py media3 --from "$PWD/.media3"`，进入新目录后取消旧的 `MEDIA3_SOURCE_DIR` 和 `TV_SDK_INIT`。
 - 先跑与改动最接近的测试。共享逻辑涉及两个界面时，补跑 TV 和手机构建。UI 改动附截图或录屏。按路径或用 `git add -p` 暂存本次改动，再用 `./tools/dev.py review --staged` 和 `git diff --cached` 核对内容。
-- `review` 用 Git 检查合并冲突及已跟踪文件的空白错误，并按文件名检查暂存的 `local.properties`、签名库和 APK。发现问题返回非零。`--staged` 只检查暂存区。两种模式都不会修改文件、暂存、提交或联网。未跟踪文件只在状态里列出，代码和日志内的凭据仍需人工检查。
+- `review` 用 Git 检查上游滞后、合并冲突及已跟踪文件的空白错误，并按文件名检查暂存的 `local.properties`、签名库和 APK。发现问题返回非零。`--staged` 只检查暂存区。两种模式都不会修改文件、暂存、提交或联网。未跟踪文件只在状态里列出，代码和日志内的凭据仍需人工检查。
 - [PR 模板](.github/pull_request_template.md) 也可用于本地交接。写清用户可见变化、关联问题、实际执行的命令和结果、未覆盖场景。分享日志和截图前移除私有地址、设备信息和凭据。
 
 ## GitHub Actions 远程验证
