@@ -5,6 +5,7 @@ import android.graphics.Rect
 import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.ViewGroup
+import android.widget.LinearLayout
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.fongmi.android.tv.test.CorePlaybackActivity
@@ -39,8 +40,10 @@ class HomeNavOverflowAndroidTest {
                     override fun onNavLongClick(key: String) { clicked.set("long press") }
                 }
                 val density = nav.resources.displayMetrics.density
+                val row = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
+                row.addView(nav, LinearLayout.LayoutParams(0, (48 * density).roundToInt(), 1f))
                 val params = ViewGroup.LayoutParams((220 * density).roundToInt(), (48 * density).roundToInt())
-                activity.setContentView(nav, params)
+                activity.setContentView(row, params)
             }
             instrumentation.waitForIdleSync()
             // A previous Activity may have left Android in touch mode.

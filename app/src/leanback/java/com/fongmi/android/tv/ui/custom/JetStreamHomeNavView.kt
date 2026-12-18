@@ -10,6 +10,7 @@ import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
@@ -125,26 +126,36 @@ class JetStreamHomeNavView @JvmOverloads constructor(
                         super.calculateScrollDistance(offset - inset, size + 2 * inset, containerSize)
                 }
             }
+            val scrollState = rememberScrollState()
             CompositionLocalProvider(LocalBringIntoViewSpec provides focusScroll) {
-                // Keep every focus target measured, including tabs beyond the toolbar width.
-                // The indicator shares the row's scroll origin and travels with its tab.
-                Box(Modifier.fillMaxHeight().horizontalScroll(rememberScrollState()).padding(horizontal = edge)) {
-                    Row(
-                        modifier = Modifier.fillMaxHeight().focusGroup(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        items.forEach { item ->
-                            key(item.key) {
-                                NavTab(item, Modifier.onPlaced { positions[item.key] = it.boundsInParent() })
+                // LinearLayout with layout_weight runs an UNSPECIFIED width pass first;
+                // only attach horizontalScroll when width is bounded.
+                BoxWithConstraints(Modifier.fillMaxHeight()) {
+                    val containerModifier = if (constraints.hasBoundedWidth) {
+                        Modifier.fillMaxHeight().horizontalScroll(scrollState)
+                    } else {
+                        Modifier.fillMaxHeight()
+                    }
+                    // Keep every focus target measured, including tabs beyond the toolbar width.
+                    // The indicator shares the row's scroll origin and travels with its tab.
+                    Box(containerModifier.padding(horizontal = edge)) {
+                        Row(
+                            modifier = Modifier.fillMaxHeight().focusGroup(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            items.forEach { item ->
+                                key(item.key) {
+                                    NavTab(item, Modifier.onPlaced { positions[item.key] = it.boundsInParent() })
+                                }
                             }
                         }
-                    }
-                    positions[currentSelectedKey]?.let { bounds ->
-                        TvSelectionIndicator(
-                            left = with(density) { bounds.center.x.toDp() } - 8.dp,
-                            top = with(density) { bounds.bottom.toDp() } - 6.dp
-                        )
+                        positions[currentSelectedKey]?.let { bounds ->
+                            TvSelectionIndicator(
+                                left = with(density) { bounds.center.x.toDp() } - 8.dp,
+                                top = with(density) { bounds.bottom.toDp() } - 6.dp
+                            )
+                        }
                     }
                 }
             }
