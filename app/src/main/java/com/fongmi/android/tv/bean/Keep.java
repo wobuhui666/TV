@@ -48,7 +48,7 @@ public class Keep implements Diffable<Keep> {
     public void setMediaRef(String value) { mediaRef = value; }
 
     public static List<Keep> arrayFrom(String str) {
-        Type listType = TypeToken.getParameterized(List.class, Keep.class).getType();
+        Type listType = new TypeToken<List<Keep>>() {}.getType();
         List<Keep> items = App.gson().fromJson(str, listType);
         return items == null ? Collections.emptyList() : items;
     }

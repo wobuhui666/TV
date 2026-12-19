@@ -2,7 +2,7 @@ package com.fongmi.android.tv.calendar
 
 import com.fongmi.android.tv.api.TmdbLibraryApi
 import com.fongmi.android.tv.bean.DiscoverMediaKey
-import com.google.gson.JsonParser
+import com.github.catvod.utils.Json
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import java.io.IOException
 
@@ -140,7 +140,7 @@ private class AccountFollowWriter : CalendarFollowWriter {
         if (provider != CalendarProvider.TRAKT || key == null || key.isMovie) { listener.onError(CalendarNoLinkException()); return }
         val url = "https://api.trakt.tv/search/tmdb/${key.id}?type=show".toHttpUrl()
         CalendarHttpClient.get(url, tag, mapOf("trakt-api-key" to CalendarAccountStore.traktClientId, "trakt-api-version" to "2"), { body ->
-            val root = JsonParser.parseString(body)
+            val root = Json.parse(body)
             require(root.isJsonArray) { "Invalid Trakt identity response" }
             root.asJsonArray.mapNotNull { row -> runCatching {
                 val ids = row.asJsonObject.getAsJsonObject("show").getAsJsonObject("ids")

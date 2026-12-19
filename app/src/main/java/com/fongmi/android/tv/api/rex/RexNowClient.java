@@ -11,6 +11,7 @@ import com.github.catvod.net.OkHttp;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -341,7 +342,7 @@ public final class RexNowClient {
                 JsonObject genre = RexJson.objectOf(element);
                 if (genre == null) continue;
                 try {
-                    ids.add(Integer.parseInt(RexJson.string(genre, "id")));
+                    ids.add(new JsonPrimitive(Integer.parseInt(RexJson.string(genre, "id"))));
                 } catch (NumberFormatException ignored) {
                 }
             }

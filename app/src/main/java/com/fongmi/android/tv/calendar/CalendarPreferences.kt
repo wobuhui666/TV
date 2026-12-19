@@ -3,7 +3,7 @@ package com.fongmi.android.tv.calendar
 import android.content.Context
 import com.fongmi.android.tv.App
 import com.google.gson.JsonObject
-import com.google.gson.JsonParser
+import com.github.catvod.utils.Json
 
 enum class CalendarFollowTarget { LOCAL, TRAKT, BANGUMI }
 
@@ -31,7 +31,7 @@ object CalendarPreferences {
         set(value) { prefs.edit().putBoolean("bangumi_images", value).apply() }
 
     fun query(selection: CalendarSelection, mode: String): CalendarQuery = try {
-        val obj = JsonParser.parseString(prefs.getString("query_${selection.id}_$mode", "{}")).asJsonObject
+        val obj = Json.parse(prefs.getString("query_${selection.id}_$mode", "{}")).asJsonObject
         CalendarQuery(obj.get("genre")?.asString.orEmpty(), obj.get("country")?.asString.orEmpty().takeIf { it.matches(Regex("[A-Z]{2}")) }.orEmpty(),
             obj.get("year")?.asInt ?: 0, (obj.get("rating")?.asInt ?: 0).coerceIn(0, 10),
             CalendarSort.entries.firstOrNull { it.name == obj.get("sort")?.asString } ?: CalendarSort.HEAT,

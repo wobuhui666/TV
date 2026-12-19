@@ -5,10 +5,10 @@ import androidx.annotation.Nullable;
 
 import com.fongmi.android.tv.App;
 import com.github.catvod.net.OkHttp;
+import com.github.catvod.utils.Json;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 
 import java.io.IOException;
 import java.util.HashMap;
@@ -276,7 +276,7 @@ public final class MediaRatingHelper {
     @Nullable
     private static JsonObject parseObject(@Nullable String body) {
         try {
-            JsonElement element = JsonParser.parseString(normalize(body));
+            JsonElement element = Json.parse(normalize(body));
             return getObject(element);
         } catch (RuntimeException e) {
             return null;
@@ -286,7 +286,7 @@ public final class MediaRatingHelper {
     @Nullable
     private static JsonArray parseArray(@Nullable String body) {
         try {
-            JsonElement element = JsonParser.parseString(normalize(body));
+            JsonElement element = Json.parse(normalize(body));
             return element != null && element.isJsonArray() ? element.getAsJsonArray() : null;
         } catch (RuntimeException e) {
             return null;

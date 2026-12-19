@@ -1,9 +1,9 @@
 package com.fongmi.android.tv.syncplay;
 
+import com.github.catvod.utils.Json;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -109,7 +109,7 @@ public final class SyncplayProtocol {
 
     public void receive(String line) throws IOException {
         try {
-            JsonElement parsed = JsonParser.parseString(line);
+            JsonElement parsed = Json.parse(line);
             if (!parsed.isJsonObject()) throw new IllegalArgumentException();
             JsonObject message = parsed.getAsJsonObject();
             if (message.has("Error")) { listener.onError(text(object(message, "Error"), "message")); return; }

@@ -4,7 +4,7 @@ import com.fongmi.android.tv.api.TmdbLibraryApi
 import com.google.gson.JsonArray
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
-import com.google.gson.JsonParser
+import com.github.catvod.utils.Json
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import java.math.BigDecimal
@@ -245,7 +245,7 @@ object BangumiAccountApi {
     }
 
     private fun objectBody(body: String): JsonObject {
-        val root = JsonParser.parseString(body)
+        val root = Json.parse(body)
         require(root.isJsonObject) { "Invalid Bangumi response" }
         return root.asJsonObject
     }
