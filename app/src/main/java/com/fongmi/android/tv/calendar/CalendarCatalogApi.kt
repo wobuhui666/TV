@@ -3,7 +3,7 @@ package com.fongmi.android.tv.calendar
 import com.fongmi.android.tv.api.TmdbLibraryApi
 import com.fongmi.android.tv.bean.DiscoverMediaKey
 import com.fongmi.android.tv.bean.Vod
-import com.google.gson.JsonParser
+import com.github.catvod.utils.Json
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import java.time.LocalDate
 
@@ -69,7 +69,7 @@ internal class CalendarCatalogApi(private val apiKey: String, private val client
             content = source.content; typeName = source.typeName; genreText = source.genreText
         }
         internal fun translateBody(entry: AiringCalendarEntry, body: String): AiringCalendarEntry {
-            val root = JsonParser.parseString(body)
+            val root = Json.parse(body)
             require(root.isJsonArray) { "Invalid Trakt translations" }
             val translations = root.asJsonArray.mapNotNull { it.takeIf { it.isJsonObject }?.asJsonObject }
                 .filter { CalendarFacts.text(it, "language").equals("zh", true) }

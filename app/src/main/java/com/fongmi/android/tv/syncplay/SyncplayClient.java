@@ -1,9 +1,9 @@
 package com.fongmi.android.tv.syncplay;
 
+import com.github.catvod.utils.Json;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -70,7 +70,7 @@ public final class SyncplayClient implements AutoCloseable {
             if (config.requireTls) {
                 output.write("{\"TLS\":{\"startTLS\":\"send\"}}\r\n".getBytes(StandardCharsets.UTF_8)); output.flush();
                 String frame = readHandshake(input);
-                JsonObject answer = JsonParser.parseString(frame).getAsJsonObject();
+                JsonObject answer = Json.parse(frame).getAsJsonObject();
                 if (!answer.has("TLS") || !answer.getAsJsonObject("TLS").has("startTLS")
                         || !"true".equals(answer.getAsJsonObject("TLS").get("startTLS").getAsString()))
                     throw new IOException("tls_unavailable");

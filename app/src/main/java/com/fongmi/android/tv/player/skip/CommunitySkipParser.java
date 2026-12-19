@@ -1,9 +1,9 @@
 package com.fongmi.android.tv.player.skip;
 
+import com.github.catvod.utils.Json;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -161,7 +161,7 @@ final class CommunitySkipParser {
 
     private static JsonObject object(String body) {
         try {
-            return object(JsonParser.parseString(body));
+            return object(Json.parse(body));
         } catch (Exception ignored) {
             return new JsonObject();
         }

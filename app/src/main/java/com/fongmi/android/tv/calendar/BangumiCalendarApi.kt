@@ -5,7 +5,7 @@ import com.fongmi.android.tv.bean.DiscoverMediaKey
 import com.fongmi.android.tv.bean.Vod
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
-import com.google.gson.JsonParser
+import com.github.catvod.utils.Json
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.math.BigDecimal
 import java.time.LocalDate
@@ -30,7 +30,7 @@ object BangumiCalendarApi {
 
     internal fun parse(body: String, date: LocalDate, today: LocalDate): AiringCalendarPage {
         if (!inCurrentWeek(date, today)) return AiringCalendarPage(emptyList())
-        val root = JsonParser.parseString(body)
+        val root = Json.parse(body)
         if (root.isJsonObject) return parseNext(root.asJsonObject, date)
         require(root.isJsonArray) { "Invalid Bangumi calendar response" }
         val entries = linkedMapOf<Long, AiringCalendarEntry>()
@@ -73,7 +73,7 @@ object BangumiCalendarApi {
 
     internal fun detail(entry: AiringCalendarEntry, tag: Any, listener: TmdbLibraryApi.Listener<AiringCalendarEntry>) {
         BangumiNetwork.get("p1/subjects/${entry.remoteId}", "v0/subjects/${entry.remoteId}", tag, { body ->
-            val subject = JsonParser.parseString(body).asJsonObject
+            val subject = Json.parse(body).asJsonObject
             require(integer(subject.get("id")) == entry.remoteId && !subject.isExplicitlyAdult()) { "Unexpected Bangumi subject" }
             val media = parseMedia(subject, entry.remoteId)
             if (media.name.isBlank()) media.name = entry.media.name

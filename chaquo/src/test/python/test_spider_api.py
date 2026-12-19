@@ -161,8 +161,8 @@ class SpiderApiTest(unittest.TestCase):
             "java.util.Collections": types.SimpleNamespace(nCopies=lambda count, _: [None] * count),
             "com.github.catvod.crawler.Spider": types.SimpleNamespace(danmakuUrl=lambda site, room: 'spider://' + site + '/' + room),
             "com.github.catvod.utils.Util": types.SimpleNamespace(CHROME="host-test-UA"),
-            "com.google.gson.JsonParser": types.SimpleNamespace(parseString=lambda value: Element(json.loads(value))),
-            "com.github.catvod.utils.Json": types.SimpleNamespace(link=lambda name, target: "[a=cr:" + json.dumps(target, ensure_ascii=False, separators=(",", ":")) + "/]" + name + "[/a]"),
+            "com.github.catvod.utils.Json": types.SimpleNamespace(parse=lambda value: Element(json.loads(value)),
+                                                                 link=lambda name, target: "[a=cr:" + json.dumps(target, ensure_ascii=False, separators=(",", ":")) + "/]" + name + "[/a]"),
         }
         modules = {name: types.ModuleType(name) for name in ["java", "requests", "lxml", "com", "com.github", "com.github.catvod", "com.chaquo", "com.chaquo.python", "base"]}
         modules["java"].jclass = lambda name: classes[name]

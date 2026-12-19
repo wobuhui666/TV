@@ -5,7 +5,7 @@ import com.fongmi.android.tv.diagnostics.DiagnosticManager
 import com.fongmi.android.tv.server.impl.Process
 import com.github.catvod.utils.Asset
 import com.google.gson.JsonObject
-import com.google.gson.JsonParser
+import com.github.catvod.utils.Json
 import fi.iki.elonen.NanoHTTPD
 import fi.iki.elonen.NanoHTTPD.IHTTPSession
 import fi.iki.elonen.NanoHTTPD.Method
@@ -43,7 +43,7 @@ class CalendarAccount @JvmOverloads constructor(private val pairing: CalendarAcc
                     if (read <= 0) throw EOFException()
                     offset += read
                 }
-                val body = JsonParser.parseString(bytes.toString(Charsets.UTF_8))
+                val body = Json.parse(bytes.toString(Charsets.UTF_8))
                 require(body.isJsonObject)
                 val token = body.asJsonObject.get(if (current.provider == "trakt") "clientId" else "token")
                 require(token != null && token.isJsonPrimitive && token.asJsonPrimitive.isString)

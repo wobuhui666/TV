@@ -12,10 +12,10 @@ import com.fongmi.android.tv.calendar.CalendarProvider;
 import com.fongmi.android.tv.calendar.CalendarScheduleKind;
 import com.fongmi.android.tv.utils.TmdbEndpoint;
 import com.fongmi.android.tv.utils.TmdbNetwork;
+import com.github.catvod.utils.Json;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -410,7 +410,7 @@ public final class TmdbLibraryApi {
     }
 
     private static String image(String size, String path) { return path.isEmpty() ? "" : TmdbEndpoint.getImageBase() + size + path; }
-    private static JsonObject object(String body) { return JsonParser.parseString(body).getAsJsonObject(); }
+    private static JsonObject object(String body) { return Json.parse(body).getAsJsonObject(); }
     private static JsonObject child(JsonObject object, String key) { return object.has(key) && object.get(key).isJsonObject() ? object.getAsJsonObject(key) : new JsonObject(); }
     private static JsonArray array(JsonObject object, String key) { return object.has(key) && object.get(key).isJsonArray() ? object.getAsJsonArray(key) : new JsonArray(); }
     private static String string(JsonObject object, String key) { return object.has(key) && object.get(key).isJsonPrimitive() ? object.get(key).getAsString() : ""; }

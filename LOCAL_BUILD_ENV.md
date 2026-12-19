@@ -53,6 +53,8 @@
 
 `test`、`lint`、`tv`、`mobile` 分别执行上表同名单项任务。单项模式使用独立包名 `com.fongmi.android.tv.agent` 和调试签名，跳过 TMDB、ASSRT 凭据及设备测试。报告或 APK 保留 7 天。下载支持 `--name` 指定产物，`--dir` 指定新的空目录。需要 TV 和 instrumentation 双包时见[完整验证模式](docs/testing/source-validation.md#没有本地构建资源时)。
 
+远程 `test` 还执行 `catvod`、`quickjs` 单测、Python Spider API 回归及 OEM Gson 检查。Gson 检查让父加载器优先加载 2.2.4／2.8.5，验证应用仍能解析 JSON，并检查已编译生产代码是否调用旧版缺失的方法。本地可在 Gradle 单测后运行 `python3 tools/testing/verify-gson-compat.py --check-api`；加 `--baseline <提交>` 可对照原始 Rex 解析器。历史 Gson JAR 从 Maven Central 下载并核对固定 SHA-256，保存在忽略的 `build/gson-compat/`。
+
 使用 `zhhshss` 名下的仓库时，在当前终端设置目标。后续查询和下载也需要使用同一目标仓库。
 
 ```bash
