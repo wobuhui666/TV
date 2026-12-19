@@ -5,13 +5,18 @@ import androidx.annotation.NonNull;
 import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.db.AppDatabase;
 import com.github.catvod.utils.Prefers;
+import com.github.catvod.utils.Json;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
-import com.google.gson.ToNumberPolicy;
+import com.google.gson.JsonDeserializer;
+import com.google.gson.JsonElement;
 import com.google.gson.annotations.SerializedName;
+import com.google.gson.reflect.TypeToken;
 
+import java.lang.reflect.Type;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -43,7 +48,13 @@ public class Backup {
 
     public static Backup objectFrom(String json) {
         try {
-            Gson gson = new GsonBuilder().setObjectToNumberStrategy(ToNumberPolicy.LAZILY_PARSED_NUMBER).create();
+            Type type = new TypeToken<Map<String, ?>>() {}.getType();
+            JsonDeserializer<Map<String, ?>> adapter = (element, target, context) -> {
+                Map<String, Object> values = new LinkedHashMap<>();
+                for (Map.Entry<String, JsonElement> entry : element.getAsJsonObject().entrySet()) values.put(entry.getKey(), Json.toObject(entry.getValue()));
+                return values;
+            };
+            Gson gson = new GsonBuilder().registerTypeAdapter(type, adapter).create();
             Backup backup = gson.fromJson(json, Backup.class);
             return backup == null ? new Backup() : backup;
         } catch (Exception e) {

@@ -2,10 +2,10 @@ package com.fongmi.android.tv.api.rex;
 
 import androidx.annotation.Nullable;
 
+import com.github.catvod.utils.Json;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 
 /** Rex 数据源共用的容错 JSON 助手（不依赖 Android 类，可直接单测）。 */
 public final class RexJson {
@@ -17,7 +17,7 @@ public final class RexJson {
     public static JsonElement parse(String body) {
         if (isEmpty(body)) return null;
         try {
-            return JsonParser.parseString(body.trim());
+            return Json.parse(body.trim());
         } catch (RuntimeException e) {
             return null;
         }

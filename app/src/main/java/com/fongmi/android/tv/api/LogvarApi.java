@@ -9,10 +9,10 @@ import com.fongmi.android.tv.impl.Callback;
 import com.fongmi.android.tv.setting.DanmakuSetting;
 import com.fongmi.android.tv.source.EpisodeLabel;
 import com.fongmi.android.tv.source.EpisodeLabelParser;
+import com.github.catvod.utils.Json;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import com.github.catvod.net.OkHttp;
 import com.github.catvod.utils.Trans;
 
@@ -281,7 +281,7 @@ public class LogvarApi {
             JsonArray episodes = getArray(anime, "episodes");
             if (episodes == null) continue;
             for (JsonElement episodeElement : episodes) {
-                JsonObject candidate = object(episodeElement).deepCopy();
+                JsonObject candidate = Json.copy(object(episodeElement));
                 candidate.addProperty("animeTitle", string(anime, "animeTitle"));
                 candidates.add(candidate);
             }
@@ -442,7 +442,7 @@ public class LogvarApi {
 
     private static JsonObject parseObject(String json) {
         try {
-            return object(JsonParser.parseString(json));
+            return object(Json.parse(json));
         } catch (Exception e) {
             return new JsonObject();
         }

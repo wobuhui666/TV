@@ -6,7 +6,7 @@ import com.fongmi.android.tv.api.TmdbLibraryApi
 import com.fongmi.android.tv.bean.DiscoverMediaKey
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
-import com.google.gson.JsonParser
+import com.github.catvod.utils.Json
 import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -109,13 +109,13 @@ internal object TraktAccountApi {
     }.toString()
 
     internal fun deviceTokenBody(clientId: String, code: String): String =
-        JsonParser.parseString(deviceCodeBody(clientId)).asJsonObject.apply {
+        Json.parse(deviceCodeBody(clientId)).asJsonObject.apply {
             require(code.isNotBlank()) { "Trakt device code unavailable" }
             addProperty("code", code)
         }.toString()
 
     internal fun refreshBody(clientId: String, token: CalendarAccountToken): String =
-        JsonParser.parseString(deviceCodeBody(clientId)).asJsonObject.apply {
+        Json.parse(deviceCodeBody(clientId)).asJsonObject.apply {
             require(token.refreshToken.isNotBlank()) { "Trakt sign-in required" }
             addProperty("refresh_token", token.refreshToken)
             addProperty("grant_type", "refresh_token")
@@ -153,7 +153,7 @@ internal object TraktAccountApi {
     internal data class FollowingPage(val items: List<CalendarFollow>, val hasMore: Boolean)
 
     internal fun parseFollowing(body: String, headers: Headers, page: Int): FollowingPage {
-        val root = JsonParser.parseString(body)
+        val root = Json.parse(body)
         require(root.isJsonArray) { "Invalid Trakt watchlist response" }
         val returnedPage = headers["X-Pagination-Page"]?.let {
             it.toIntOrNull() ?: throw IllegalArgumentException("Invalid Trakt watchlist page")
@@ -179,7 +179,7 @@ internal object TraktAccountApi {
             it.toIntOrNull() ?: throw IllegalArgumentException("Invalid Trakt watchlist page count")
         }
         require(pageCount == null || pageCount >= 0 &&
-            (root.asJsonArray.isEmpty || pageCount >= page)) { "Invalid Trakt watchlist page count" }
+            (root.asJsonArray.size() == 0 || pageCount >= page)) { "Invalid Trakt watchlist page count" }
         // A server may clamp limit=100. A short page therefore does not establish completeness.
         val hasMore = root.asJsonArray.size() > 0 && (pageCount == null || page < pageCount)
         return FollowingPage(items, hasMore)
@@ -217,7 +217,7 @@ internal object TraktAccountApi {
             ?: throw IllegalArgumentException("Invalid Trakt watchlist update")
         val missing = notFound.get("shows")?.takeIf { it.isJsonArray }?.asJsonArray
             ?: throw IllegalArgumentException("Invalid Trakt watchlist update")
-        require(missing.isEmpty) { "Trakt show was not found" }
+        require(missing.size() == 0) { "Trakt show was not found" }
         val changed = value.get(if (following) "added" else "deleted")?.takeIf { it.isJsonObject }?.asJsonObject
             ?.integer("shows") ?: throw IllegalArgumentException("Invalid Trakt watchlist update")
         require(changed >= 0) { "Invalid Trakt watchlist update" }
@@ -230,7 +230,7 @@ internal object TraktAccountApi {
         return true
     }
 
-    private fun objectBody(body: String): JsonObject = JsonParser.parseString(body).let {
+    private fun objectBody(body: String): JsonObject = Json.parse(body).let {
         require(it.isJsonObject) { "Invalid Trakt account response" }
         it.asJsonObject
     }

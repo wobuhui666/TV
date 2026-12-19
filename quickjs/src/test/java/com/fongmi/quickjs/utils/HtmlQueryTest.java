@@ -14,4 +14,10 @@ public class HtmlQueryTest {
         assertThrows(IllegalArgumentException.class, () -> HtmlQuery.query("<p>one</p><p>two</p>",
                 "{\"queries\":{\"rows\":{\"selector\":\"p\",\"maxRows\":1,\"fields\":{\"text\":{}}}}}"));
     }
+
+    @Test public void shouldRejectLenientJsonPlans() {
+        for (String plan : new String[]{"{queries:{}}", "{'queries':{}}", "/* comment */ {\"queries\":{}}", "{\"queries\":{}} {}"}) {
+            assertThrows(plan, RuntimeException.class, () -> HtmlQuery.query("<p>one</p>", plan));
+        }
+    }
 }

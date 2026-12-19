@@ -8,7 +8,7 @@ import java.util.List;
 
 public class Class {
     private static final Gson GSON = new Gson();
-    private static final Type LIST_TYPE = TypeToken.getParameterized(List.class, (Type[])new Type[]{Class.class}).getType();
+    private static final Type LIST_TYPE = new TypeToken<List<Class>>() {}.getType();
     @SerializedName(value="type_id")
     private String typeId;
     @SerializedName(value="type_name")

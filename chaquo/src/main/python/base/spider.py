@@ -177,7 +177,7 @@ class Spider:
     @staticmethod
     def link(name, target):
         from java import jclass
-        value = jclass("com.google.gson.JsonParser").parseString(json.dumps(target, ensure_ascii=False))
+        value = jclass("com.github.catvod.utils.Json").parse(json.dumps(target, ensure_ascii=False))
         return str(jclass("com.github.catvod.utils.Json").link(name, value.getAsJsonObject()))
 
     def log(self, msg):
