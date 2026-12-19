@@ -8,7 +8,7 @@ import java.util.List;
 
 public class Danmaku {
     private static final Gson GSON = new Gson();
-    private static final Type LIST_TYPE = TypeToken.getParameterized(List.class, (Type[])new Type[]{Danmaku.class}).getType();
+    private static final Type LIST_TYPE = new TypeToken<List<Danmaku>>() {}.getType();
     @SerializedName(value="name")
     private String name;
     @SerializedName(value="url")

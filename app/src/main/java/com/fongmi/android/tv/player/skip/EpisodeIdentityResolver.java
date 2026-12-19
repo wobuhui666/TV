@@ -8,10 +8,10 @@ import com.fongmi.android.tv.source.EpisodeLabelParser;
 import com.fongmi.android.tv.utils.TmdbEndpoint;
 import com.fongmi.android.tv.utils.TmdbNetwork;
 import com.github.catvod.utils.Trans;
+import com.github.catvod.utils.Json;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 
 import java.io.IOException;
 import java.net.URLDecoder;
@@ -186,7 +186,7 @@ public final class EpisodeIdentityResolver {
         synchronized (CACHE) {
             CacheEntry cached = CACHE.get(cacheKey);
             if (cached != null && cached.expiresAt() > System.currentTimeMillis())
-                return new Metadata(cached.body().deepCopy(), cached.searchTitle());
+                return new Metadata(Json.copy(cached.body()), cached.searchTitle());
             CACHE.remove(cacheKey);
         }
         Call call = callFactory.apply(new Request.Builder().url(requestUrl).build());
@@ -208,7 +208,7 @@ public final class EpisodeIdentityResolver {
             String body = response.body().source().readUtf8();
             JsonElement element;
             try {
-                element = JsonParser.parseString(body);
+                element = Json.parse(body);
             } catch (RuntimeException error) {
                 throw new IOException("Invalid metadata", error);
             }
@@ -221,7 +221,7 @@ public final class EpisodeIdentityResolver {
             String searchTitle = selectedProxy && query != null
                     ? approvedSearchTitle(query, response.header("X-Tmdb-Query"), response.header("X-Title-Normalizer")) : null;
             synchronized (CACHE) {
-                CACHE.put(cacheKey, new CacheEntry(result.deepCopy(), searchTitle, System.currentTimeMillis() + CACHE_TTL_MS));
+                CACHE.put(cacheKey, new CacheEntry(Json.copy(result), searchTitle, System.currentTimeMillis() + CACHE_TTL_MS));
                 while (CACHE.size() > 64) CACHE.remove(CACHE.keySet().iterator().next());
             }
             return new Metadata(result, searchTitle);

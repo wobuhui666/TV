@@ -3,6 +3,7 @@ package com.fongmi.android.tv.player.skip;
 import com.github.catvod.net.OkHttp;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -161,7 +162,7 @@ public final class CommunitySkipApi {
             body.addProperty("episode_number", identity.episode());
         }
         JsonArray includes = new JsonArray();
-        for (String field : List.of("base_video_list", "base_video_season", "base_video_episode", "marker")) includes.add(field);
+        for (String field : List.of("base_video_list", "base_video_season", "base_video_episode", "marker")) includes.add(new JsonPrimitive(field));
         body.add("includes", includes);
         body.addProperty("page", 1);
         body.addProperty("page_size", 30);
