@@ -5,9 +5,10 @@ import com.github.catvod.bean.Danmaku;
 import com.github.catvod.bean.Filter;
 import com.github.catvod.bean.Sub;
 import com.github.catvod.bean.Vod;
+import com.github.catvod.utils.Json;
 import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
-import com.google.gson.JsonParser;
 import com.google.gson.annotations.SerializedName;
 import com.google.gson.reflect.TypeToken;
 import java.lang.reflect.Type;
@@ -21,8 +22,8 @@ import org.json.JSONObject;
 
 public class Result {
     private static final Gson GSON = new Gson();
-    private static final Gson OUTPUT = GSON.newBuilder().disableHtmlEscaping().create();
-    private static final Type FILTERS_TYPE = TypeToken.getParameterized(LinkedHashMap.class, (Type[])new Type[]{String.class, TypeToken.getParameterized(List.class, (Type[])new Type[]{Filter.class}).getType()}).getType();
+    private static final Gson OUTPUT = new GsonBuilder().disableHtmlEscaping().create();
+    private static final Type FILTERS_TYPE = new TypeToken<LinkedHashMap<String, List<Filter>>>() {}.getType();
     @SerializedName(value="class")
     private List<Class> classes;
     @SerializedName(value="list")
@@ -152,7 +153,7 @@ public class Result {
     }
 
     public Result filters(JSONObject object) {
-        return object == null ? this : this.filters(JsonParser.parseString((String)object.toString()));
+        return object == null ? this : this.filters(Json.parse((String)object.toString()));
     }
 
     public Result filters(JsonElement element) {

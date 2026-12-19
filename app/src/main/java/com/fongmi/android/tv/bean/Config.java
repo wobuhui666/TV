@@ -53,7 +53,7 @@ public class Config {
     private String logvar;
 
     public static List<Config> arrayFrom(String str) {
-        Type listType = TypeToken.getParameterized(List.class, Config.class).getType();
+        Type listType = new TypeToken<List<Config>>() {}.getType();
         List<Config> items = App.gson().fromJson(str, listType);
         return items == null ? Collections.emptyList() : items;
     }

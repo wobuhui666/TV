@@ -39,7 +39,7 @@ public class Rule {
     }
 
     public static List<Rule> arrayFrom(JsonElement element) {
-        Type listType = TypeToken.getParameterized(List.class, Rule.class).getType();
+        Type listType = new TypeToken<List<Rule>>() {}.getType();
         List<Rule> items = App.gson().fromJson(element, listType);
         return items == null ? Collections.emptyList() : items;
     }

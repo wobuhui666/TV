@@ -2,11 +2,9 @@ package com.fongmi.quickjs.utils;
 
 import androidx.annotation.NonNull;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
+import com.github.catvod.utils.Json;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.Strictness;
 import com.google.gson.stream.JsonWriter;
 
 import org.jsoup.Jsoup;
@@ -27,7 +25,6 @@ import java.util.stream.Stream;
 
 public final class HtmlQuery {
 
-    private static final Gson GSON = new GsonBuilder().setStrictness(Strictness.STRICT).create();
     private static final int MAX_INPUT = 2 * 1024 * 1024;
     private static final int MAX_PLAN = 16 * 1024;
     private static final int MAX_QUERIES = 16;
@@ -45,12 +42,12 @@ public final class HtmlQuery {
 
     private static List<Query> parseQueries(String json) {
         if (json == null || json.length() > MAX_PLAN) throw new IllegalArgumentException("HTML query plan exceeds 16384 characters");
-        JsonElement parsed = GSON.fromJson(json, JsonElement.class);
+        JsonElement parsed = Json.strict(json);
         if (parsed == null || !parsed.isJsonObject()) throw new IllegalArgumentException("HTML query plan must be a JSON object");
         JsonObject plan = parsed.getAsJsonObject();
         keys(plan, PLAN_KEYS);
         JsonElement value = plan.get("queries");
-        if (value == null || !value.isJsonObject() || value.getAsJsonObject().isEmpty() || value.getAsJsonObject().size() > MAX_QUERIES) throw new IllegalArgumentException("HTML query requires 1..16 queries");
+        if (value == null || !value.isJsonObject() || value.getAsJsonObject().entrySet().isEmpty() || value.getAsJsonObject().entrySet().size() > MAX_QUERIES) throw new IllegalArgumentException("HTML query requires 1..16 queries");
         return value.getAsJsonObject().entrySet().stream().map(entry -> parseQuery(entry.getKey(), entry.getValue())).toList();
     }
 
@@ -80,7 +77,7 @@ public final class HtmlQuery {
 
     private static List<Field> fields(JsonObject plan) {
         JsonElement value = plan.get("fields");
-        if (value == null || !value.isJsonObject() || value.getAsJsonObject().isEmpty() || value.getAsJsonObject().size() > MAX_FIELDS) throw new IllegalArgumentException("HTML query requires 1..32 fields");
+        if (value == null || !value.isJsonObject() || value.getAsJsonObject().entrySet().isEmpty() || value.getAsJsonObject().entrySet().size() > MAX_FIELDS) throw new IllegalArgumentException("HTML query requires 1..32 fields");
         return value.getAsJsonObject().entrySet().stream().map(entry -> parseField(entry.getKey(), entry.getValue())).toList();
     }
 
@@ -102,7 +99,7 @@ public final class HtmlQuery {
     }
 
     private static void keys(JsonObject object, Set<String> allowed) {
-        for (String key : object.keySet()) if (!allowed.contains(key)) throw new IllegalArgumentException("Unknown HTML query option: " + key);
+        for (var entry : object.entrySet()) if (!allowed.contains(entry.getKey())) throw new IllegalArgumentException("Unknown HTML query option: " + entry.getKey());
     }
 
     private static String string(JsonObject object, String key) {

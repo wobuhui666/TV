@@ -1,7 +1,7 @@
 package com.fongmi.android.tv.sync;
 
+import com.github.catvod.utils.Json;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -16,12 +16,12 @@ public final class SyncMerger {
         public long clock;
         public String encode() {
             JsonObject result = new JsonObject(); result.addProperty("version", 1); result.addProperty("clock", clock);
-            result.add("document", JsonParser.parseString(document.encode()));
+            result.add("document", Json.parse(document.encode()));
             JsonObject fingerprints = new JsonObject(); observed.forEach(fingerprints::addProperty); result.add("observed", fingerprints);
             return result.toString();
         }
         public static State decode(String input) {
-            JsonObject object = JsonParser.parseString(input).getAsJsonObject();
+            JsonObject object = Json.parse(input).getAsJsonObject();
             if (object.get("version").getAsInt() != 1) throw new IllegalArgumentException("UNSUPPORTED_SYNC_STATE");
             State result = new State(); result.clock = object.get("clock").getAsLong();
             result.document = SyncDocument.decode(object.get("document").toString());

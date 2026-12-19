@@ -11,6 +11,7 @@ import com.github.catvod.net.OkHttp;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -93,7 +94,7 @@ public final class DoubanBridgeClient {
 
     static JsonObject itemsBody(List<String> doubanIds) {
         JsonArray ids = new JsonArray();
-        for (String id : doubanIds) if (!RexJson.isEmpty(id)) ids.add(id.trim());
+        for (String id : doubanIds) if (!RexJson.isEmpty(id)) ids.add(new JsonPrimitive(id.trim()));
         JsonObject body = new JsonObject();
         body.add("ids", ids);
         return body;
