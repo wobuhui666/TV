@@ -8,7 +8,7 @@ import com.fongmi.android.tv.bean.LibraryMedia
 import com.fongmi.android.tv.bean.Vod
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
-import com.google.gson.JsonParser
+import com.github.catvod.utils.Json
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Request
@@ -48,7 +48,7 @@ internal object TraktCalendarApi {
     }
 
     internal fun parse(body: String, date: LocalDate): AiringCalendarPage {
-        val root = JsonParser.parseString(body)
+        val root = Json.parse(body)
         require(root.isJsonArray) { "Invalid Trakt calendar response" }
         val works = linkedMapOf<String, Work>()
         root.asJsonArray.forEach { row ->

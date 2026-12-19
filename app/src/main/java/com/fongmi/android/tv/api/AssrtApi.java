@@ -7,10 +7,10 @@ import com.fongmi.android.tv.BuildConfig;
 import com.fongmi.android.tv.bean.AssrtSubtitle;
 import com.fongmi.android.tv.bean.AssrtSubtitleFile;
 import com.github.catvod.net.OkHttp;
+import com.github.catvod.utils.Json;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 
 import java.io.IOException;
 import java.io.ByteArrayOutputStream;
@@ -356,7 +356,7 @@ public final class AssrtApi {
     private static JsonObject checkStatus(String body) throws IOException {
         JsonObject response;
         try {
-            JsonElement element = JsonParser.parseString(body);
+            JsonElement element = Json.parse(body);
             if (!element.isJsonObject()) throw new IOException("ASSRT response is invalid");
             response = element.getAsJsonObject();
             if (!response.has("status") || !response.get("status").isJsonPrimitive()) throw new IOException("ASSRT status unavailable");
