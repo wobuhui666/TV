@@ -5,6 +5,7 @@ import com.fongmi.android.tv.bean.Site;
 import com.github.catvod.utils.Prefers;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
 import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonToken;
 
@@ -171,7 +172,7 @@ public final class PosterSourcePrioritySetting {
             JsonObject object = new JsonObject();
             for (Map.Entry<String, List<String>> entry : values.entrySet()) {
                 JsonArray array = new JsonArray();
-                entry.getValue().forEach(array::add);
+                entry.getValue().forEach(key -> array.add(new JsonPrimitive(key)));
                 object.add(entry.getKey(), array);
             }
             String result = object.toString();

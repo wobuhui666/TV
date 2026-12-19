@@ -126,7 +126,7 @@ public class History implements Diffable<History> {
     }
 
     public static List<History> arrayFrom(String str) {
-        Type listType = TypeToken.getParameterized(List.class, History.class).getType();
+        Type listType = new TypeToken<List<History>>() {}.getType();
         List<History> items = App.gson().fromJson(str, listType);
         return items == null ? Collections.emptyList() : items;
     }

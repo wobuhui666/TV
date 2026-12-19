@@ -1,9 +1,9 @@
 package com.github.catvod.net;
 
+import com.github.catvod.utils.Json;
 import com.google.gson.Gson;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
 import com.google.gson.annotations.SerializedName;
 
@@ -72,7 +72,7 @@ public class NetOptions {
     static NetOptions text(String method, String body, Map<String, String> headers, int timeout) {
         NetOptions options = new NetOptions();
         JsonObject values = headers == null ? new JsonObject() : GSON.toJsonTree(headers).getAsJsonObject();
-        if (method.equals("POST") && values.keySet().stream().noneMatch(key -> key.equalsIgnoreCase("Content-Type"))) values.addProperty("Content-Type", "application/json; charset=utf-8");
+        if (method.equals("POST") && values.entrySet().stream().noneMatch(entry -> entry.getKey().equalsIgnoreCase("Content-Type"))) values.addProperty("Content-Type", "application/json; charset=utf-8");
         options.method = method;
         options.body = body == null ? null : new JsonPrimitive(body);
         options.headers = values;
@@ -168,7 +168,7 @@ public class NetOptions {
         Map<String, String> values = new HashMap<>();
         JsonObject object;
         try {
-            if (element != null && element.isJsonPrimitive()) element = JsonParser.parseString(element.getAsString());
+            if (element != null && element.isJsonPrimitive()) element = Json.parse(element.getAsString());
             object = element.getAsJsonObject();
         } catch (RuntimeException e) {
             return values;

@@ -2,9 +2,9 @@ package com.fongmi.android.tv.drive;
 
 import static com.fongmi.android.tv.drive.DriveCheckResult.Status.*;
 
+import com.github.catvod.utils.Json;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 
 import java.util.Arrays;
 import java.util.HashSet;
@@ -25,7 +25,7 @@ final class DriveResponseClassifier {
     static DriveCheckResult.Status classify(String provider, int httpCode, String body) {
         if (httpCode != 200 && httpCode != 400 && httpCode != 404) return UNCERTAIN;
         try {
-            JsonObject json = JsonParser.parseString(body).getAsJsonObject();
+            JsonObject json = Json.parse(body).getAsJsonObject();
             if ("夸克".equals(provider)) {
                 String code = string(json, "code");
                 if ("41008".equals(code)) return LOCKED;

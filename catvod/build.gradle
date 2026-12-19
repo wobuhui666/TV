@@ -36,6 +36,7 @@ dependencies {
     api libs.zxing.core
     coreLibraryDesugaring libs.desugar
     testImplementation libs.junit
+    testImplementation libs.json.test
     testImplementation "com.squareup.okhttp3:mockwebserver3:${libs.versions.okhttp.get()}"
     testImplementation "com.squareup.okhttp3:okhttp-tls:${libs.versions.okhttp.get()}"
 }

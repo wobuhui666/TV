@@ -17,10 +17,10 @@ import com.fongmi.android.tv.bean.Vod;
 import com.fongmi.android.tv.utils.TmdbEndpoint;
 import com.fongmi.android.tv.utils.TmdbNetwork;
 import com.github.catvod.net.OkHttp;
+import com.github.catvod.utils.Json;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -737,7 +737,7 @@ public class DiscoverApi {
         int minutes = getInt(object, "runtime");
         if (!movie && minutes <= 0) {
             JsonArray runtimes = getArray(object, "episode_run_time");
-            if (runtimes != null && !runtimes.isEmpty()) {
+            if (runtimes != null && runtimes.size() > 0) {
                 try { minutes = runtimes.get(0).getAsInt(); } catch (RuntimeException ignored) { }
             }
         }
@@ -805,7 +805,7 @@ public class DiscoverApi {
     @Nullable
     private static JsonObject parseObject(@Nullable String body) {
         try {
-            return getObject(JsonParser.parseString(body == null ? "" : body));
+            return getObject(Json.parse(body == null ? "" : body));
         } catch (RuntimeException e) {
             return null;
         }

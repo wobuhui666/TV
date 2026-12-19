@@ -11,6 +11,7 @@ import com.fongmi.android.tv.bean.History;
 import com.fongmi.android.tv.bean.Keep;
 import com.fongmi.android.tv.db.AppDatabase;
 import com.github.catvod.utils.Prefers;
+import com.github.catvod.utils.Json;
 import com.google.gson.Gson;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -72,7 +73,7 @@ final class WebDavSyncStore implements SyncCoordinator.Store {
         JsonObject full = GSON.toJsonTree(bean).getAsJsonObject(), result = new JsonObject();
         for (String name : names) if (full.has(name)) {
             if (name.equals("vodPic") && !SyncDocument.portableSubscription(full.get(name).getAsString())) continue;
-            result.add(name, full.get(name).deepCopy());
+            result.add(name, Json.copy(full.get(name)));
         }
         return result;
     }
@@ -194,7 +195,7 @@ final class WebDavSyncStore implements SyncCoordinator.Store {
                 Config config = config(entry.scope); if (config == null) return -1;
                 for (History other : db.getHistoryDao().findAll()) if (entry.key.equals(other.getKey()) && other.getCid() != config.getId()) return -1;
                 JsonObject raw = current == null ? GSON.toJsonTree(new History()).getAsJsonObject() : GSON.toJsonTree(current.bean).getAsJsonObject();
-                entry.value.entrySet().forEach(e -> raw.add(e.getKey(), e.getValue().deepCopy()));
+                entry.value.entrySet().forEach(e -> raw.add(e.getKey(), Json.copy(e.getValue())));
                 // Decoder, speed, scale and the old device's ephemeral episode URL never cross devices.
                 History history = GSON.fromJson(raw, History.class); history.setKey(entry.key); history.setCid(config.getId());
                 history.setEpisodeUrl(""); // Match the imported episode label and resolve a fresh local source URL.

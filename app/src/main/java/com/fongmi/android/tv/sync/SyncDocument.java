@@ -1,9 +1,9 @@
 package com.fongmi.android.tv.sync;
 
+import com.github.catvod.utils.Json;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -41,10 +41,10 @@ public final class SyncDocument {
                 throw new IllegalArgumentException("UNSUPPORTED_SYNC_PREFERENCE");
             this.kind = kind; this.scope = scope; this.key = key; this.revision = revision;
             this.device = device; this.deleted = deleted;
-            this.value = value == null ? new JsonObject() : value.deepCopy();
-            if (deleted && !this.value.isEmpty()) throw new IllegalArgumentException("INVALID_SYNC_TOMBSTONE");
-            for (String field : this.value.keySet())
-                if (!FIELDS.get(kind).contains(field)) throw new IllegalArgumentException("UNSUPPORTED_SYNC_FIELD");
+            this.value = value == null ? new JsonObject() : Json.copy(value);
+            if (deleted && !this.value.entrySet().isEmpty()) throw new IllegalArgumentException("INVALID_SYNC_TOMBSTONE");
+            for (var field : this.value.entrySet())
+                if (!FIELDS.get(kind).contains(field.getKey())) throw new IllegalArgumentException("UNSUPPORTED_SYNC_FIELD");
             if (canonical(this.value).length() > 64 * 1024) throw new IllegalArgumentException("SYNC_RECORD_TOO_LARGE");
             if (!deleted) validate(kind, scope, key, this.value);
         }
@@ -56,7 +56,7 @@ public final class SyncDocument {
         public JsonObject json() {
             JsonObject out = new JsonObject(); out.addProperty("kind", kind); out.addProperty("scope", scope);
             out.addProperty("key", key); out.addProperty("revision", revision); out.addProperty("device", device);
-            out.addProperty("deleted", deleted); out.add("value", value.deepCopy()); return out;
+            out.addProperty("deleted", deleted); out.add("value", Json.copy(value)); return out;
         }
     }
 
@@ -108,7 +108,7 @@ public final class SyncDocument {
     }
     public static SyncDocument decode(String text) {
         if (text.getBytes(StandardCharsets.UTF_8).length > MAX_BYTES) throw new IllegalArgumentException("SYNC_DOCUMENT_TOO_LARGE");
-        JsonObject json = JsonParser.parseString(text).getAsJsonObject();
+        JsonObject json = Json.parse(text).getAsJsonObject();
         if (!"tv-webdav-sync".equals(json.get("schema").getAsString()) || json.get("version").getAsInt() != 1)
             throw new IllegalArgumentException("UNSUPPORTED_SYNC_DOCUMENT");
         JsonArray rows = json.getAsJsonArray("records");
@@ -131,10 +131,12 @@ public final class SyncDocument {
     public static String scope(int type, String url) { return hash(type + "\n" + (url == null ? "" : url.trim())); }
     public static String canonical(JsonElement value) {
         if (value == null || value.isJsonNull()) return "null";
-        if (value.isJsonArray()) { JsonArray result = new JsonArray(); value.getAsJsonArray().forEach(e -> result.add(JsonParser.parseString(canonical(e)))); return result.toString(); }
+        if (value.isJsonArray()) { JsonArray result = new JsonArray(); value.getAsJsonArray().forEach(e -> result.add(Json.parse(canonical(e)))); return result.toString(); }
         if (!value.isJsonObject()) return value.toString();
         JsonObject result = new JsonObject();
-        new TreeMap<>(value.getAsJsonObject().asMap()).forEach((key, child) -> result.add(key, JsonParser.parseString(canonical(child))));
+        Map<String, JsonElement> sorted = new TreeMap<>();
+        for (var entry : value.getAsJsonObject().entrySet()) sorted.put(entry.getKey(), entry.getValue());
+        sorted.forEach((key, child) -> result.add(key, Json.parse(canonical(child))));
         return result.toString();
     }
     public static String hash(String input) {
