@@ -15,7 +15,11 @@ import androidx.test.filters.SdkSuppress;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.fongmi.android.tv.App;
+import com.fongmi.android.tv.bean.Drm;
+import com.fongmi.android.tv.bean.Result;
 import com.fongmi.android.tv.player.engine.PlayerEngine;
+import com.fongmi.android.tv.player.engine.PlayerEngineFactory;
+import com.fongmi.android.tv.player.engine.SoftwareEngineFallback;
 import com.fongmi.android.tv.player.media.PlaySpec;
 import com.fongmi.android.tv.player.mpv.MpvPlayerEngine;
 import com.fongmi.android.tv.setting.PlayerSetting;
@@ -55,12 +59,14 @@ public class PlayerRebuildStateTest {
                 PlaySpec first = PlaySpec.from("pending-first", "file:///pending-first.mp4", Map.of(), MediaMetadata.EMPTY);
                 manager.start(first, 37_000);
                 assertTrue(queue.hasCallbacks(timeout));
+                manager.setRepeatOne(true);
                 manager.pause();
                 assertFalse(queue.hasCallbacks(timeout));
                 Player previous = manager.getPlayer();
                 manager.rebuildAudioPipeline();
                 assertNotSame(previous, manager.getPlayer());
                 assertFalse(manager.getPlayer().getPlayWhenReady());
+                assertTrue(manager.isRepeatOne());
                 assertFalse(queue.hasCallbacks(timeout));
                 manager.play();
                 assertTrue(queue.hasCallbacks(timeout));
@@ -95,6 +101,41 @@ public class PlayerRebuildStateTest {
                 assertFalse(queue.hasCallbacks(timeout));
                 recheck.run();
                 timeout.run();
+            } catch (Throwable error) {
+                failure.set(error);
+            } finally {
+                if (manager != null) manager.release();
+                PlayerSetting.putEngine(originalEngine);
+            }
+        });
+        if (failure.get() != null) throw new AssertionError(failure.get());
+    }
+
+    @Test public void automaticRecoveryHonorsExoOnlySources() {
+        PlaySpec plain = PlaySpec.from("plain", "file:///pending.mp4", Map.of(), MediaMetadata.EMPTY);
+        assertFalse(PlayerEngineFactory.requiresExo(plain));
+        assertTrue(PlayerEngineFactory.requiresExo(plain.withSource("SMB://example.invalid/file", null, Map.of())));
+        String local = "content://example.invalid/video/1";
+        assertTrue(PlayerEngineFactory.requiresExo(plain.withSource(local, null, Map.of())));
+        Result drm = Result.empty();
+        drm.setUrl("https://example.invalid/movie.mpd");
+        drm.setDrm(Drm.create("", "widevine", Map.of(), false));
+        assertTrue(PlayerEngineFactory.requiresExo(PlaySpec.from(drm, "drm", MediaMetadata.EMPTY)));
+
+        int originalEngine = PlayerSetting.getEngine();
+        AtomicReference<Throwable> failure = new AtomicReference<>();
+        main(() -> {
+            try {
+                PlayerSetting.putEngine(PlayerSetting.ENGINE_EXO);
+                manager = new PlayerManager(new EmptyCallback());
+                manager.start(plain, 30_000);
+                Player before = manager.getPlayer();
+                SoftwareEngineFallback fallback = field(manager, "softwareEngineFallback");
+                assertTrue(fallback.tryFallback());
+                manager.applyTimeshift(local, null, Map.of());
+                assertSame(before, manager.getPlayer());
+                assertFalse(fallback.isActive());
+                assertFalse(fallback.canAttempt());
             } catch (Throwable error) {
                 failure.set(error);
             } finally {
@@ -179,6 +220,7 @@ public class PlayerRebuildStateTest {
             awaitReady();
             main(() -> {
                 manager.setSpeed(1.5f);
+                manager.setRepeatOne(true);
                 manager.getPlayer().pause();
                 Player previous = manager.getPlayer();
                 manager.rebuildAudioPipeline();
@@ -232,6 +274,7 @@ public class PlayerRebuildStateTest {
     private void assertPausedSpeed() {
         assertFalse("Rebuilding must not resume paused playback", manager.getPlayer().getPlayWhenReady());
         assertEquals(1.5f, manager.getSpeed(), 0.001f);
+        assertTrue("Rebuilding must preserve single-episode repeat", manager.isRepeatOne());
     }
 
     private void awaitReady() {

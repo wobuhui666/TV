@@ -23,7 +23,7 @@ class LibraryDetailView @JvmOverloads constructor(
     }
 
     private var listener: Listener? = null
-    private var state by mutableStateOf(LibraryDetailState())
+    private val state = mutableStateOf(LibraryDetailState())
     private var themeVersion by mutableIntStateOf(0)
     private var focusRequest by mutableStateOf(DetailFocusRequest("play", 0))
     private var lastFocusedKey = "play"
@@ -36,9 +36,9 @@ class LibraryDetailView @JvmOverloads constructor(
 
     fun setListener(value: Listener?) { listener = value }
     fun submit(value: LibraryDetailState.Builder) { submit(value.build()) }
-    fun submit(value: LibraryDetailState) { state = value }
+    fun submit(value: LibraryDetailState) { state.value = value }
     fun focusedKey(): String = lastFocusedKey
-    fun currentState(): LibraryDetailState = state
+    fun currentState(): LibraryDetailState = state.value
     fun refreshTheme() { themeVersion++ }
 
     fun focusKey(key: String) {
@@ -55,7 +55,7 @@ class LibraryDetailView @JvmOverloads constructor(
     @Composable
     override fun Content() {
         LibraryDetailScreen(
-            state = state,
+            currentState = state,
             focusRequest = focusRequest,
             themeVersion = themeVersion,
             onAction = { action, key -> listener?.onAction(action, key) },

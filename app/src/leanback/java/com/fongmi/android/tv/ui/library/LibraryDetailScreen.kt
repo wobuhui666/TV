@@ -36,6 +36,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -150,12 +152,13 @@ private class DetailBringIntoView(private val safePadding: Float) : BringIntoVie
 @OptIn(ExperimentalFoundationApi::class, ExperimentalComposeUiApi::class)
 @Composable
 internal fun LibraryDetailScreen(
-    state: LibraryDetailState,
+    currentState: State<LibraryDetailState>,
     focusRequest: DetailFocusRequest,
     themeVersion: Int,
     onAction: (String, String) -> Unit,
     onFocused: (String) -> Unit
 ) {
+    val state = currentState.value
     val hostView = LocalView.current
     val density = androidx.compose.ui.platform.LocalDensity.current
     val bringIntoView = remember(density) { with(density) { DetailBringIntoView(36.dp.toPx()) } }
@@ -186,13 +189,13 @@ internal fun LibraryDetailScreen(
     val registry = remember { DetailFocusRegistry() }
     val scope = rememberCoroutineScope()
     registry.topInsetPx = with(androidx.compose.ui.platform.LocalDensity.current) { 36.dp.roundToPx() }
-    val sections = remember(state) { detailSections(state) }
-    val currentState = rememberUpdatedState(state)
-    val currentSections = rememberUpdatedState(sections)
+    // Key events can follow a filter change before the old cards leave the composition.
+    val currentSections = remember(currentState) { derivedStateOf { detailSections(currentState.value) } }
+    val sections = currentSections.value
     val currentOnFocused = rememberUpdatedState(onFocused)
     // Source results update the page frequently. Keep each card's modifier/callback stable
     // and read the latest navigation data only when a focus or key event arrives.
-    val focusModifier: @Composable (String) -> Modifier = remember(registry, scope, hostView, listState) {
+    val focusModifier: @Composable (String) -> Modifier = remember(registry, scope, hostView, listState, currentState) {
         { key ->
             val requester = remember(key) { FocusRequester() }
             DisposableEffect(key) {

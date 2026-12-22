@@ -118,6 +118,7 @@ public final class LibraryDetailActivity extends BaseActivity implements Library
     private final ActivityResultLauncher<Intent> player = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
         if (isInactive()) return;
         playbackActive = false;
+        fallbackPending = fallbackSeasonChanged = false;
         History returned = result.getData() == null ? null : History.objectFrom(result.getData().getStringExtra("libraryHistory"));
         if (returned != null && reference.equals(returned.getMediaRef())) history = returned;
         else {
@@ -130,9 +131,11 @@ public final class LibraryDetailActivity extends BaseActivity implements Library
         if (previousSeason != selectedSeason) { clearVersions(false); cataloguePositioned = false; catalogPage = 0; episodes = List.of(); }
         configureResources();
         if (result.getResultCode() == VideoActivity.RESULT_LIBRARY_FAILURE) {
+            int message = VideoActivity.libraryFailure(result.getData());
+            resources.playbackFailed(playingSource, message);
             if (manualPlayback) {
                 pendingAutoplay = false;
-                Notify.show(R.string.library_playback_failed);
+                Notify.show(message);
                 updatePlay();
                 if (versions != null && restoreFocusKey.startsWith("versionFile:")) restorePlaybackFocus();
                 else focusResources();
@@ -160,7 +163,7 @@ public final class LibraryDetailActivity extends BaseActivity implements Library
             new ActivityResultContracts.StartActivityForResult(), result -> {
                 if (isInactive()) return;
                 playbackActive = false;
-                if (result.getResultCode() == VideoActivity.RESULT_LIBRARY_FAILURE) Notify.show(R.string.library_playback_failed);
+                if (result.getResultCode() == VideoActivity.RESULT_LIBRARY_FAILURE) Notify.show(VideoActivity.libraryFailure(result.getData()));
                 if (versionsUseSourceProgress && versionsSource != null && result.getData() != null) {
                     History returned = History.objectFrom(result.getData().getStringExtra("libraryHistory"));
                     if (returned != null && LibraryIdentity.reference(versionsSource, VodConfig.getCid()).equals(returned.getMediaRef())) {
@@ -264,7 +267,13 @@ public final class LibraryDetailActivity extends BaseActivity implements Library
             case "episodePicker" -> chooseEpisode();
             case "episode" -> chooseEpisode(itemKey);
             case "range" -> chooseRange(itemKey);
-            case "resourceFilter" -> { clearVersions(false); resourceFilter = itemKey.replace("filter:", ""); publishUi(); }
+            case "resourceFilter" -> {
+                clearVersions(false);
+                resourceFilter = itemKey.replace("filter:", "");
+                // The next Down event can arrive before a posted render runs.
+                if (renderQueued) binding.libraryRoot.removeCallbacks(renderFrame);
+                renderState();
+            }
             case "resource" -> {
                 Vod source = sourceForKey(itemKey);
                 if (source != null) {
@@ -617,6 +626,7 @@ public final class LibraryDetailActivity extends BaseActivity implements Library
         versionsLoading = false;
         if (single != null) {
             clearVersions(false);
+            resources.beginManualPlayback(loaded.getSource());
             manualPlayback = true; originalEpisodeSelection = false;
             onSelected(loaded.getSource(), single.flag(), single.episode());
             return;
@@ -636,7 +646,8 @@ public final class LibraryDetailActivity extends BaseActivity implements Library
     private void playVersion(String itemKey) {
         if (versions == null || versionLine == null || playbackActive) return;
         for (LibrarySourceVersions.File file : versionLine.getFiles()) if (file.getKey().equals(itemKey)) {
-            resources.cancelSelection(); App.removeCallbacks(warmSelection);
+            resources.beginManualPlayback(versions.getSource()); App.removeCallbacks(warmSelection);
+            pendingAutoplay = fallbackPending = fallbackSeasonChanged = false;
             versionFocus.put(versionLine.getKey(), itemKey);
             storePlaybackFocus(itemKey);
             if (versionsUseSourceProgress) playProviderEpisode(versions.getSource(), versionLine.getFlag(), file.getEpisode());
@@ -717,6 +728,8 @@ public final class LibraryDetailActivity extends BaseActivity implements Library
     }
 
     private void play(Vod manual, String focused) {
+        if (playbackActive) return;
+        fallbackPending = fallbackSeasonChanged = false;
         folders.dismiss(false);
         if (versionsLoading && !versionsUseSourceProgress && "play".equals(focused)) { clearVersions(true); return; }
         clearVersions(false);
@@ -785,10 +798,12 @@ public final class LibraryDetailActivity extends BaseActivity implements Library
     }
 
     private void chooseEpisode(String itemKey) {
+        if (playbackActive) return;
         clearVersions(false);
         if (itemKey.startsWith("original:") && originalSource != null) {
             for (Flag flag : originalSource.getFlags()) for (Episode episode : flag.getEpisodes()) if (originalKey(flag, episode).equals(itemKey)) {
-                storePlaybackFocus(itemKey); resources.cancelSelection();
+                storePlaybackFocus(itemKey); resources.beginManualPlayback(originalSource);
+                pendingAutoplay = fallbackPending = fallbackSeasonChanged = false;
                 originalEpisodeSelection = manualPlayback = identityLocked = true;
                 onSelected(originalSource, flag, episode); return;
             }
@@ -1060,10 +1075,11 @@ public final class LibraryDetailActivity extends BaseActivity implements Library
     }
 
     private void retryPendingPlayback() {
-        if (!fallbackPending || !hasWindowFocus() || isInactive()) return;
+        if (!fallbackPending || playbackActive || !hasWindowFocus() || isInactive()) return;
         fallbackPending = false;
         if (fallbackSeasonChanged) resources.start();
-        resources.retryAfterPlayback(playingSource, episodeTarget(true));
+        fallbackSeasonChanged = false;
+        resources.retryAfterPlayback(episodeTarget(true));
     }
 
     @Override public void onWindowFocusChanged(boolean focused) {
@@ -1076,9 +1092,9 @@ public final class LibraryDetailActivity extends BaseActivity implements Library
     }
 
     @Override public void onSelected(Vod source, Flag flag, Episode episode) {
-        if (isInactive()) return;
+        if (isInactive() || playbackActive) return;
         playingSource = source;
-        pendingAutoplay = false;
+        pendingAutoplay = fallbackPending = fallbackSeasonChanged = false;
         playbackActive = identityLocked = true;
         Integer playSeason = movie() ? null : selectedSeason;
         Integer playNumber = movie() ? null : selectedEpisode;
@@ -1104,15 +1120,15 @@ public final class LibraryDetailActivity extends BaseActivity implements Library
         updatePlay();
     }
 
-    @Override public void onSelectionFailed(Vod source) {
+    @Override public void onSelectionFailed(Vod source, int playbackMessage, int selectionMessage) {
         if (isInactive()) return;
-        pendingAutoplay = false;
+        pendingAutoplay = fallbackPending = fallbackSeasonChanged = false;
         updatePlay();
+        if (playbackMessage != 0) Notify.show(getString(R.string.library_fallback_failed, getString(playbackMessage), getString(selectionMessage)));
+        else if (selectionMessage != 0) Notify.show(selectionMessage);
         if (source != null && !source.getFlags().isEmpty()) {
             openVersions(source);
         } else {
-            if (source != null) Notify.show(R.string.library_playback_failed);
-            else if (!resources.snapshot().isEmpty()) Notify.show(movie() ? R.string.library_choose_version : R.string.library_episode_missing);
             focusResources();
         }
     }
