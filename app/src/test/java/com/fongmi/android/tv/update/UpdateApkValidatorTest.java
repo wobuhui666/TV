@@ -1,5 +1,7 @@
 package com.fongmi.android.tv.update;
 
+import android.content.pm.PackageManager;
+
 import com.fongmi.android.tv.update.UpdateApkValidator.Reason;
 import com.fongmi.android.tv.update.UpdateApkValidator.ValidationException;
 
@@ -20,6 +22,20 @@ import static org.junit.Assert.assertThrows;
 public class UpdateApkValidatorTest {
 
     @Rule public TemporaryFolder temporary = new TemporaryFolder();
+
+    @Test
+    @SuppressWarnings("deprecation")
+    public void preservesLegacyArchiveQueryBeforeApi28() {
+        assertEquals(PackageManager.GET_SIGNATURES,
+                UpdateApkValidator.archiveSigningFlags(PackageManager.GET_SIGNATURES));
+    }
+
+    @Test
+    @SuppressWarnings("deprecation")
+    public void triggersArchiveCertificateCollectionWhileRequestingCurrentSigners() {
+        assertEquals(PackageManager.GET_SIGNATURES | PackageManager.GET_SIGNING_CERTIFICATES,
+                UpdateApkValidator.archiveSigningFlags(PackageManager.GET_SIGNING_CERTIFICATES));
+    }
 
     @Test
     public void acceptsTheCompleteSignerSetRegardlessOfOrder() throws Exception {

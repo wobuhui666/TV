@@ -35,7 +35,7 @@ public final class UpdateApkValidator implements UpdateDownloader.Validator {
                     ? ((android.app.Application) context.getApplicationContext()).getBaseContext().getPackageManager()
                     : context.getPackageManager();
             int flags = Build.VERSION.SDK_INT >= 28 ? PackageManager.GET_SIGNING_CERTIFICATES : PackageManager.GET_SIGNATURES;
-            PackageInfo archive = manager.getPackageArchiveInfo(file.getAbsolutePath(), flags);
+            PackageInfo archive = manager.getPackageArchiveInfo(file.getAbsolutePath(), archiveSigningFlags(flags));
             if (archive == null) throw new ValidationException(Reason.PARSE, "Cannot parse update APK");
             if (!BuildConfig.APPLICATION_ID.equals(archive.packageName)) throw new ValidationException(Reason.PACKAGE, "Wrong update package");
             long code = Build.VERSION.SDK_INT >= 28 ? archive.getLongVersionCode() : archive.versionCode;
@@ -53,6 +53,12 @@ public final class UpdateApkValidator implements UpdateDownloader.Validator {
         } catch (Exception e) {
             throw new ValidationException(Reason.PARSE, "Cannot verify update APK", e);
         }
+    }
+
+    @SuppressWarnings("deprecation")
+    static int archiveSigningFlags(int installedFlags) {
+        // Some Android 9, 10 and 13 builds only collect archive certificates with GET_SIGNATURES.
+        return installedFlags | PackageManager.GET_SIGNATURES;
     }
 
     public enum Reason {
@@ -81,8 +87,9 @@ public final class UpdateApkValidator implements UpdateDownloader.Validator {
     private static Signature[] signers(PackageInfo info) {
         if (info == null) return null;
         try {
-            return Build.VERSION.SDK_INT >= 28 && info.signingInfo != null
-                    ? info.signingInfo.getApkContentsSigners() : info.signatures;
+            if (Build.VERSION.SDK_INT < 28) return info.signatures;
+            // The legacy field can contain the oldest signer after a key rotation.
+            return info.signingInfo == null ? null : info.signingInfo.getApkContentsSigners();
         } catch (RuntimeException unreadable) {
             return null;
         }

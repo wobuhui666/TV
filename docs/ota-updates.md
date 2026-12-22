@@ -14,6 +14,8 @@ https://github.com/wobuhui666/TV/releases/latest/download/leanback.json
 
 标准版（`com.fongmi.android.tv`）读取 `leanback.json`，共存版（`com.wobuhui666.android.tv`）读取 `leanback-coexist.json`，并只下载对应包名和 ABI 的安装包。
 
+部分 Android 9、10 和 13 系统需要 `GET_SIGNATURES` 才会读取下载包的证书。Android 9 及以上查询下载包时同时请求 `GET_SIGNATURES` 和 `GET_SIGNING_CERTIFICATES`，校验时只比较已装应用与下载包的完整当前签名集合。Android 7 和 8 继续使用 `GET_SIGNATURES`。
+
 签名校验分别报告“无法读取当前应用的签名”“无法读取下载的安装包签名”和“签名不同”。前两种表示系统未提供可用的证书，不能据此判断签名不同；三种情况都会停止更新。遇到签名错误，请保留已装应用，并记录当前版本、下载来源、设备型号、Android 版本及完整提示。
 
 ARMv7 共存版签名问题的正式包证书核验、回归与构建结果见 [#158 验证报告](testing/reports/2026-12-21-issue158-ota-signature/README.md)。
