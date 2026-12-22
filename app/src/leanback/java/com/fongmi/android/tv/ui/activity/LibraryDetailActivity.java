@@ -267,7 +267,13 @@ public final class LibraryDetailActivity extends BaseActivity implements Library
             case "episodePicker" -> chooseEpisode();
             case "episode" -> chooseEpisode(itemKey);
             case "range" -> chooseRange(itemKey);
-            case "resourceFilter" -> { clearVersions(false); resourceFilter = itemKey.replace("filter:", ""); publishUi(); }
+            case "resourceFilter" -> {
+                clearVersions(false);
+                resourceFilter = itemKey.replace("filter:", "");
+                // The next Down event can arrive before a posted render runs.
+                if (renderQueued) binding.libraryRoot.removeCallbacks(renderFrame);
+                renderState();
+            }
             case "resource" -> {
                 Vod source = sourceForKey(itemKey);
                 if (source != null) {
