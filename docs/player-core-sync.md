@@ -20,19 +20,25 @@ Timeout and missing-audio recovery share one automatic MPV attempt per playback
 request. If MPV creation falls back to Exo, that attempt remains spent when the
 same item is prepared or rebuilt again. An explicit engine choice clears the
 automatic target and takes priority for the remainder of that request. Rebuilds
-preserve position, pause state, speed and repeat mode; a new playback request
-resets recovery.
+preserve position, pause state, speed and repeat mode. A new playback request
+resets recovery. DRM media and SMB or content URIs require Exo. If a timeshift
+URL changes to one of these sources, the automatic MPV fallback ends.
 
 Repeat-one restarts the current episode at a configured credit boundary or at
 the natural end. Each repetition resets credit and community-skip state and
 applies the configured opening skip. Seeking before credits allows another
-natural crossing; seeks into credits retain the guard. Explicit replay ignores
-the source's suggested resume position and starts at zero when opening and credit
-boundaries overlap. Manual navigation selects the requested episode. TV and
-mobile use the shared VOD controller for these decisions.
+natural crossing. Seeks into credits retain the guard. For an idle or empty
+VOD player, the controller requests a fresh link even if the stopped player
+still has its old URL. Replay ignores the source's suggested resume position
+and starts at zero when opening and credit boundaries overlap. A prepared
+player seeks directly. Timeshift keeps its live-edge behavior. Manual
+navigation selects the requested episode. TV and mobile use the shared VOD
+controller for these decisions.
 
 The [2026-12-20 verification report](testing/reports/2026-12-20-playback-recovery/README.md)
 records the tested source, builds, regression checks and native playback limits.
+The [X20 follow-up](testing/reports/2026-12-22-playback-ota/README.md) compares
+native MPV and Exo on the same continuous local file.
 
 <a id="mpv-control-bar-spectrum"></a>
 

@@ -1,0 +1,394 @@
+{
+  "baseline": "884e6fe6ed4379476cfa782164b53b71ec5d1b11",
+  "tree": "6d15fd2a5496a7e059e913ddd51639298d6e5cdb",
+  "unitTests": {
+    "id": 51129666665,
+    "head_sha": "448c550ed83fade4430cf94fdf9c4cecd01daf96",
+    "conclusion": "success",
+    "html_url": "https://github.com/wobuhui666/TV/actions/runs/51129666665",
+    "modules": {
+      "quickjs": {
+        "tests": 29,
+        "errors": 0,
+        "failures": 0,
+        "skipped": 0
+      },
+      "catvod": {
+        "tests": 263,
+        "errors": 0,
+        "failures": 0,
+        "skipped": 0
+      },
+      "app": {
+        "tests": 1611,
+        "errors": 0,
+        "failures": 0,
+        "skipped": 0
+      }
+    },
+    "total": 1903,
+    "focus": {
+      "UpdateManifestTest": 11,
+      "AudioTrackRecoveryTest": 14,
+      "CommunitySkipRuntimeTest": 4,
+      "SoftwareEngineFallbackTest": 9,
+      "UpdatePolicyTest": 10,
+      "UpdateSourcesTest": 5,
+      "LibrarySelectionFailureTest": 17,
+      "UpdateRepositoryTest": 11,
+      "UpdateDownloaderTest": 27,
+      "UpdateApkValidatorTest": 9,
+      "VodEndingPolicyTest": 8,
+      "VodPlaybackControllerTest": 38
+    }
+  },
+  "debug": {
+    "tv": {
+      "id": 51125548622,
+      "head_sha": "de11264cfca4b14324ee8d4fa6193d66fc6f7207",
+      "conclusion": "success",
+      "html_url": "https://github.com/wobuhui666/TV/actions/runs/51125548622"
+    },
+    "mobile": {
+      "id": 51125549935,
+      "head_sha": "de11264cfca4b14324ee8d4fa6193d66fc6f7207",
+      "conclusion": "success",
+      "html_url": "https://github.com/wobuhui666/TV/actions/runs/51125549935"
+    },
+    "packages": {
+      "app-mobile-arm64_v8a-debug.apk": {
+        "applicationId": "com.fongmi.android.tv.agent",
+        "versionName": "5.8.7",
+        "versionCode": 587,
+        "abi": "arm64-v8a",
+        "v2": true,
+        "certificate": "7eb30d2079971bcd6b3aa3221accd16b5f47634c53d0ab4fe85573773eb851a2",
+        "sha256": "a0b4bf0b4bf2c4533d4becf512d17cb3141f6cb1d9b4717b5cf59f3e5d048fdc",
+        "bytes": 106287751
+      },
+      "app-leanback-arm64_v8a-debug.apk": {
+        "applicationId": "com.fongmi.android.tv.agent",
+        "versionName": "5.8.7",
+        "versionCode": 587,
+        "abi": "arm64-v8a",
+        "v2": true,
+        "certificate": "fcceff442be2027e8881e8baa2177f159298e6e81dc4f783695bc1c09d47621c",
+        "sha256": "cd246b585c9bb2954849fdf3668515a2b0ad6f135fc674a8f6e7c59d39c1c3a7",
+        "bytes": 119472878
+      }
+    }
+  },
+  "lint": {
+    "id": 51125549042,
+    "head_sha": "de11264cfca4b14324ee8d4fa6193d66fc6f7207",
+    "conclusion": "failure",
+    "html_url": "https://github.com/wobuhui666/TV/actions/runs/51125549042",
+    "baselineSha": "884e6fe6ed4379476cfa782164b53b71ec5d1b11",
+    "currentSha": "de11264cfca4b14324ee8d4fa6193d66fc6f7207",
+    "baselineCounts": {
+      "Error": 109,
+      "Warning": 414,
+      "Hint": 6
+    },
+    "currentCounts": {
+      "Error": 108,
+      "Warning": 413,
+      "Hint": 6
+    },
+    "newErrors": [],
+    "newWarnings": [],
+    "comparisonPassed": true
+  },
+  "signed": {
+    "id": 51129900220,
+    "head_sha": "448c550ed83fade4430cf94fdf9c4cecd01daf96",
+    "conclusion": "success",
+    "html_url": "https://github.com/wobuhui666/TV/actions/runs/51129900220",
+    "artifactOnly": true,
+    "packages": {
+      "leanback-arm64_v8a-coexist.apk": {
+        "applicationId": "com.wobuhui666.android.tv",
+        "versionName": "5.8.7+20261222.175924",
+        "versionCode": 221125564,
+        "abi": "arm64-v8a",
+        "v2": true,
+        "certificate": "d02c97644246b64be6d3971c7a6604f95b06232d7c33a4333f9b00660a8f7d28",
+        "sha256": "861955a66ab3b43a55f682311566dfa194e9a5899ec2f18fb6ce58d3b7961b61",
+        "bytes": 107201099
+      },
+      "leanback-arm64_v8a.apk": {
+        "applicationId": "com.fongmi.android.tv",
+        "versionName": "5.8.7+20261222.175924",
+        "versionCode": 221125564,
+        "abi": "arm64-v8a",
+        "v2": true,
+        "certificate": "d02c97644246b64be6d3971c7a6604f95b06232d7c33a4333f9b00660a8f7d28",
+        "sha256": "cef302b6b09d26089986121489324db378463f140f853370ad81fde38522d342",
+        "bytes": 107200943
+      },
+      "leanback-armeabi_v7a-coexist.apk": {
+        "applicationId": "com.wobuhui666.android.tv",
+        "versionName": "5.8.7+20261222.175924",
+        "versionCode": 221125564,
+        "abi": "armeabi-v7a",
+        "v2": true,
+        "certificate": "d02c97644246b64be6d3971c7a6604f95b06232d7c33a4333f9b00660a8f7d28",
+        "sha256": "304dd74acf1c0a0537ae47b52c7658b906744e79d5783feba8e7d3d0af16a259",
+        "bytes": 103520857
+      },
+      "leanback-armeabi_v7a.apk": {
+        "applicationId": "com.fongmi.android.tv",
+        "versionName": "5.8.7+20261222.175924",
+        "versionCode": 221125564,
+        "abi": "armeabi-v7a",
+        "v2": true,
+        "certificate": "d02c97644246b64be6d3971c7a6604f95b06232d7c33a4333f9b00660a8f7d28",
+        "sha256": "8ec600c804693453be104d96d97d6cf11e329c6aa8e60186b29299661dc032e8",
+        "bytes": 103520653
+      }
+    },
+    "steps": [
+      {
+        "conclusion": "skipped",
+        "name": "Stage OTA manifests"
+      },
+      {
+        "conclusion": "success",
+        "name": "Upload APK artifacts"
+      },
+      {
+        "conclusion": "skipped",
+        "name": "Upload complete release as draft"
+      },
+      {
+        "conclusion": "skipped",
+        "name": "Publish completed release"
+      }
+    ]
+  },
+  "otaChecks": {
+    "simulatedPackageManager": {
+      "24": 19,
+      "25": 19,
+      "27": 19,
+      "28": 24,
+      "29": 24,
+      "30": 24,
+      "31": 24,
+      "33": 24,
+      "34": 24
+    },
+    "updateUnitTests": 73
+  },
+  "x20": {
+    "id": 51107510901,
+    "head_sha": "77f828fa894de878f99c2749d85b7e045c5e36f6",
+    "conclusion": "success",
+    "html_url": "https://github.com/wobuhui666/TV/actions/runs/51107510901",
+    "abi": "arm64-v8a",
+    "androidApi": 33,
+    "media3": "342f6590e02ac390e0bd6b4488b8a1bff55747c1",
+    "fixtureSha256": "b2bc741e642d20ee4d2fd2f6095748d67852d88a1d8a79cef6f92e92aa9fabae",
+    "apks": {
+      "mpv119-app-arm64-debug.apk": "cdeb096e07f071bcb6918b773f31ac960253fbe667e5fadb55e6ac8f2bf501f9",
+      "mpv119-test-arm64-debug.apk": "b8f9b46c65122b726c617b0f08c2ca3be7afab41954fa408abd48a42b6b0be2b"
+    },
+    "initialTests": {
+      "PlayerRebuildStateTest": 2,
+      "UpdateArchiveAndroidTest": 1
+    },
+    "additionalTests": {
+      "PlayerRebuildStateTest": 2,
+      "TimeshiftPlaybackAndroidTest": 17
+    },
+    "playback": {
+      "mpv-1": {
+        "requestedEngine": "mpv",
+        "initialPlayerClass": "com.fongmi.android.tv.player.mpv.MpvPlayer",
+        "passed": true,
+        "firstReadyMs": 3191,
+        "observedMs": 60187,
+        "positionAdvanceMs": 60195,
+        "longRunComplete": false,
+        "crossed29Minutes": false,
+        "firstPlayerError": null,
+        "firstCallbackError": null,
+        "samples": 6,
+        "pssKiB": {
+          "min": 221586,
+          "max": 235153,
+          "last": 221586
+        },
+        "distinctFrames": 6,
+        "frameChanges": 5,
+        "playingSamples": 6,
+        "readySamples": 6,
+        "focusedSamples": 6
+      },
+      "mpv-35": {
+        "requestedEngine": "mpv",
+        "initialPlayerClass": "com.fongmi.android.tv.player.mpv.MpvPlayer",
+        "passed": true,
+        "firstReadyMs": 2876,
+        "observedMs": 2106784,
+        "positionAdvanceMs": 2106792,
+        "longRunComplete": true,
+        "crossed29Minutes": true,
+        "firstPlayerError": null,
+        "firstCallbackError": null,
+        "samples": 210,
+        "pssKiB": {
+          "min": 220629,
+          "max": 232528,
+          "last": 226371
+        },
+        "distinctFrames": 199,
+        "frameChanges": 209,
+        "playingSamples": 210,
+        "readySamples": 210,
+        "focusedSamples": 210,
+        "at29Minutes": [
+          {
+            "elapsedMs": 1735484,
+            "positionMs": 1736031,
+            "frameCrc32": 2680917900
+          },
+          {
+            "elapsedMs": 1745529,
+            "positionMs": 1746065,
+            "frameCrc32": 1527577620
+          }
+        ]
+      },
+      "exo-1": {
+        "requestedEngine": "exo",
+        "initialPlayerClass": "androidx.media3.exoplayer.ExoPlayerImpl",
+        "passed": true,
+        "firstReadyMs": 2737,
+        "observedMs": 60248,
+        "positionAdvanceMs": 60027,
+        "longRunComplete": false,
+        "crossed29Minutes": false,
+        "firstPlayerError": null,
+        "firstCallbackError": null,
+        "samples": 6,
+        "pssKiB": {
+          "min": 207322,
+          "max": 221094,
+          "last": 209061
+        },
+        "distinctFrames": 6,
+        "frameChanges": 5,
+        "playingSamples": 6,
+        "readySamples": 6,
+        "focusedSamples": 6
+      },
+      "exo-35": {
+        "requestedEngine": "exo",
+        "initialPlayerClass": "androidx.media3.exoplayer.ExoPlayerImpl",
+        "passed": true,
+        "firstReadyMs": 2773,
+        "observedMs": 2107504,
+        "positionAdvanceMs": 2107298,
+        "longRunComplete": true,
+        "crossed29Minutes": true,
+        "firstPlayerError": null,
+        "firstCallbackError": null,
+        "samples": 210,
+        "pssKiB": {
+          "min": 206344,
+          "max": 220331,
+          "last": 217428
+        },
+        "distinctFrames": 199,
+        "frameChanges": 209,
+        "playingSamples": 210,
+        "readySamples": 210,
+        "focusedSamples": 210,
+        "at29Minutes": [
+          {
+            "elapsedMs": 1736152,
+            "positionMs": 1736479,
+            "frameCrc32": 423675008
+          },
+          {
+            "elapsedMs": 1746182,
+            "positionMs": 1746514,
+            "frameCrc32": 523950849
+          }
+        ]
+      }
+    },
+    "incompleteAttempts": [
+      {
+        "test": "mpv-35",
+        "stage": "awaiting foreground window and texture",
+        "playerCreated": false
+      },
+      {
+        "test": "mpvRetryKeepsPauseAndNewItemAutoplays",
+        "stage": "MPV did not begin playback after display sleep",
+        "passedTests": 18,
+        "tests": 19,
+        "rerunPassed": 19
+      }
+    ]
+  },
+  "android": {
+    "id": 51132621994,
+    "head_sha": "448c550ed83fade4430cf94fdf9c4cecd01daf96",
+    "conclusion": "success",
+    "html_url": "https://github.com/wobuhui666/TV/actions/runs/51132621994",
+    "groups": [
+      {
+        "name": "core",
+        "completedTests": 35,
+        "passedTests": 35,
+        "failedOrSkipped": []
+      },
+      {
+        "name": "library",
+        "completedTests": 79,
+        "passedTests": 79,
+        "failedOrSkipped": []
+      },
+      {
+        "name": "upstream-features",
+        "passedTests": 11,
+        "classes": {
+          "FolderFilterNavigationTest": 6,
+          "SpiderDialogTest": 5
+        }
+      }
+    ],
+    "passedTests": 125
+  },
+  "stability": {
+    "id": 51133874227,
+    "head_sha": "448c550ed83fade4430cf94fdf9c4cecd01daf96",
+    "conclusion": "success",
+    "html_url": "https://github.com/wobuhui666/TV/actions/runs/51133874227",
+    "groups": [
+      {
+        "name": "fongmi-stability",
+        "passedTests": 95,
+        "classes": {
+          "ExplicitEpisodeSelectionAndroidTest": 7,
+          "FolderFilterNavigationTest": 6,
+          "SeekKeyOwnershipAndroidTest": 7,
+          "PlaybackOwnershipAndroidTest": 12,
+          "PausedDanmakuVisibilityTest": 2,
+          "DanmakuPlaybackOwnershipAndroidTest": 3,
+          "PlaybackSessionPlayerAndroidTest": 5,
+          "TimeshiftExoIntegrationTest": 2,
+          "AssrtSubtitleSearchAndroidTest": 11,
+          "EpisodeNavigationAndroidTest": 22,
+          "VodContentRatingParcelTest": 2,
+          "HistoryGeneratedLabelAndroidTest": 2,
+          "LogvarMatchingAndroidTest": 14
+        }
+      }
+    ],
+    "passedTests": 95
+  }
+}

@@ -46,6 +46,8 @@ Lint 基线为 `a9de1c049a6dd54644f94a212df753625c1029d0`，应用源码与上�
 
 ## #152 与 MPV 长播续测
 
+以下记录截至 12 月 20 日。随后在 X20 上进行的设备验证见 [12 月 22 日长播对照](../2026-12-22-playback-ota/README.md)。
+
 [#152 的现场描述](https://github.com/wobuhui666/TV/issues/152#issuecomment-7698422766)是观看约 29 分钟后退出，重新点海报提示找不到对应剧集。Issue 没有首次退出日志、设备型号、站源或影片信息；用户也无法提供这些信息。现有证据不能判断当时是播放页面退出、Java／原生进程崩溃，还是片源请求失败。
 
 本次增加 `NativePlaybackLongRunAndroidTest` 和 `tools/testing/native-playback-longplay.py`。测试默认连续观察 35 分钟，先用 1 分钟冒烟检查；支持 MPV 与 Exo 对照。只允许 ARM 设备上的独立 `p152native` 测试包，MPV 工厂回退至 Exo、引擎变化、首次播放器错误、失去前台焦点，或连续 30 秒进度／画面停滞都判失败。每 10 秒采集进度、播放状态、内存与真实 TextureView 画面校验值，结束后导出诊断日志；短时冒烟不计作长播完成。

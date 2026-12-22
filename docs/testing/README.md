@@ -4,6 +4,8 @@
 
 | 日期 | 报告 | 主要范围与限制 |
 | --- | --- | --- |
+| 2026-12-22 | [播放恢复、媒体库筛选与 OTA](reports/2026-12-22-playback-ota/README.md) | X20 的 MPV／Exo 长播对照、快速筛选与签名四包验证。#152 原始网络片源和 #158 报告者的系统安装路径仍待验证 |
+| 2026-12-21～22 | [ARMv7 共存版 OTA 签名校验](reports/2026-12-21-issue158-ota-signature/README.md) | 三个历史版本的签名、系统查询标志与升级模拟，含 #160 构建和验证记录 |
 | 2026-12-20 | [播放回退、媒体库反馈与单集循环](reports/2026-12-20-playback-recovery/README.md) | 同一 SHA 的 1,890 项 JVM、123 项 API 34 Android 检查与 TV／手机 ARM64 Debug 构建通过；lint 无新增错误，全量仍有 109 个旧错误；原生 MPV 与 #152 首次中断仍需真机日志 |
 | 2026-12-15 | [Agent GitHub Actions 远程验证](reports/2026-12-15-agent-gha/README.md) | 快照、fork 选择、运行核对和失败 JSON 通过本地测试。四个 Gradle 任务解析通过，真实触发被 GitHub 422 阻挡 |
 | 2026-12-15～16 | [TV 播放与解码验证续测](reports/2026-12-15-tv-playback-followup/README.md) | GHA TV APK、配对测试 APK 与 1,528 项单测通过；父提交 Lint 对照新增错误为 0，全量仍有 109 个错误；已有双设备回归通过，直播持续性未通过，ADB 中断后的最终包复测待完成 |
