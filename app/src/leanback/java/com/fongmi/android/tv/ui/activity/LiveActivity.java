@@ -84,7 +84,7 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 
-public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnClickListener, ChannelAdapter.OnClickListener, EpgDataAdapter.OnClickListener, CustomKeyDownLive.Listener, CustomLiveListView.Callback, TrackDialog.Listener, PassListener, ConfigListener, LiveListener, LivePlaybackHost {
+public class LiveActivity extends TvPlaybackActivity implements GroupAdapter.OnClickListener, ChannelAdapter.OnClickListener, EpgDataAdapter.OnClickListener, CustomKeyDownLive.Listener, CustomLiveListView.Callback, TrackDialog.Listener, PassListener, ConfigListener, LiveListener, LivePlaybackHost {
 
     private ActivityLiveBinding mBinding;
     private PlaybackSpecsController mSpecs;
@@ -1333,12 +1333,12 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     }
 
     @Override
-    public boolean dispatchKeyEvent(KeyEvent event) {
+    protected boolean dispatchPlaybackKeyEvent(KeyEvent event) {
         if (mBinding.control.jetstream.consumeSeekConfirmKey(event)) return true;
         if (isJetStreamControlVisible()) setR1Callback();
         if (isJetStreamControlVisible() && mBinding.control.getRoot().hasFocus()) mFocus2 = getCurrentFocus();
         if (mKeyDown.hasEvent(event) && isPlaybackReady()) mKeyDown.onKeyDown(event);
-        return super.dispatchKeyEvent(event);
+        return super.dispatchPlaybackKeyEvent(event);
     }
 
     @Override

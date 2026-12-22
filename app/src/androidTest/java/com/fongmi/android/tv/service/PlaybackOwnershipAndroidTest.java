@@ -418,7 +418,7 @@ public class PlaybackOwnershipAndroidTest {
         @Override protected String getPlaybackKey() { return null; }
         @Override protected void onPlaybackEnded() { ends++; }
         @Override protected void onSizeChanged(VideoSize size) { lastSize = size; }
-        @Override public void onIsPlayingChanged(boolean playing) { /* The unattached fixture has no Window. */ }
+        @Override protected void updatePlaybackScreen(Player current) { /* The unattached fixture has no Window. */ }
     }
 
     private static final class FixtureLifecycle extends Lifecycle {
