@@ -1,52 +1,52 @@
 {
-  "sourceCommit": "fc5166c54c40b33e10f3b184ee6d7d8e85cbd2de",
-  "sourceTree": "c0bd41b082945d966b25de648c89b8c19beed911",
+  "sourceCommit": "22c7a5f78bfb23b1e9227f8aaa18e24fd027034e",
+  "sourceTree": "6868b4c2ee05db147e711c07579392dc35e2392c",
   "baseCommit": "884e6fe6ed4379476cfa782164b53b71ec5d1b11",
   "runs": [
     {
       "task": "test",
-      "id": 51089505830,
-      "sha": "fc5166c54c40b33e10f3b184ee6d7d8e85cbd2de",
-      "ref": "verify/agent-test-2530dbe11095",
+      "id": 51105555319,
+      "sha": "22c7a5f78bfb23b1e9227f8aaa18e24fd027034e",
+      "ref": "fix/issue158-coexist-ota-signature",
       "status": "completed",
       "conclusion": "success",
-      "url": "https://github.com/wobuhui666/TV/actions/runs/51089505830"
+      "url": "https://github.com/wobuhui666/TV/actions/runs/51105555319"
     },
     {
       "task": "tv",
-      "id": 51089836397,
-      "sha": "fc5166c54c40b33e10f3b184ee6d7d8e85cbd2de",
-      "ref": "verify/agent-test-2530dbe11095",
+      "id": 51105730658,
+      "sha": "22c7a5f78bfb23b1e9227f8aaa18e24fd027034e",
+      "ref": "fix/issue158-coexist-ota-signature",
       "status": "completed",
       "conclusion": "success",
-      "url": "https://github.com/wobuhui666/TV/actions/runs/51089836397"
+      "url": "https://github.com/wobuhui666/TV/actions/runs/51105730658"
     },
     {
       "task": "mobile",
-      "id": 51089843300,
-      "sha": "fc5166c54c40b33e10f3b184ee6d7d8e85cbd2de",
-      "ref": "verify/agent-test-2530dbe11095",
+      "id": 51105744598,
+      "sha": "22c7a5f78bfb23b1e9227f8aaa18e24fd027034e",
+      "ref": "fix/issue158-coexist-ota-signature",
       "status": "completed",
       "conclusion": "success",
-      "url": "https://github.com/wobuhui666/TV/actions/runs/51089843300"
+      "url": "https://github.com/wobuhui666/TV/actions/runs/51105744598"
     },
     {
       "task": "lint",
-      "id": 51089847047,
-      "sha": "fc5166c54c40b33e10f3b184ee6d7d8e85cbd2de",
-      "ref": "verify/agent-test-2530dbe11095",
+      "id": 51105716650,
+      "sha": "22c7a5f78bfb23b1e9227f8aaa18e24fd027034e",
+      "ref": "fix/issue158-coexist-ota-signature",
       "status": "completed",
       "conclusion": "failure",
-      "url": "https://github.com/wobuhui666/TV/actions/runs/51089847047"
+      "url": "https://github.com/wobuhui666/TV/actions/runs/51105716650"
     },
     {
       "task": "signed",
-      "id": 51090374887,
-      "sha": "fc5166c54c40b33e10f3b184ee6d7d8e85cbd2de",
-      "ref": "verify/agent-test-2530dbe11095",
+      "id": 51105939938,
+      "sha": "22c7a5f78bfb23b1e9227f8aaa18e24fd027034e",
+      "ref": "fix/issue158-coexist-ota-signature",
       "status": "completed",
       "conclusion": "success",
-      "url": "https://github.com/wobuhui666/TV/actions/runs/51090374887"
+      "url": "https://github.com/wobuhui666/TV/actions/runs/51105939938"
     },
     {
       "task": "lint-baseline",
@@ -76,7 +76,7 @@
       },
       "app": {
         "suites": 198,
-        "tests": 1542,
+        "tests": 1544,
         "failures": 0,
         "errors": 0,
         "skipped": 0
@@ -120,7 +120,7 @@
       },
       {
         "name": "com.fongmi.android.tv.update.UpdateApkValidatorTest",
-        "tests": "7",
+        "tests": "9",
         "failures": "0",
         "errors": "0",
         "skipped": "0"
@@ -129,7 +129,7 @@
   },
   "lintComparison": {
     "baselineSha": "884e6fe6ed4379476cfa782164b53b71ec5d1b11",
-    "currentSha": "fc5166c54c40b33e10f3b184ee6d7d8e85cbd2de",
+    "currentSha": "22c7a5f78bfb23b1e9227f8aaa18e24fd027034e",
     "baselineCounts": {
       "Error": 109,
       "Warning": 414,
@@ -148,8 +148,8 @@
     {
       "kind": "tv",
       "file": "app-leanback-arm64_v8a-debug.apk",
-      "size": 119464026,
-      "sha256": "f6ac75f8f25ab987c5f92e172453cdfff02213e7acc40eb4cac0f8ed4801aa5b",
+      "size": 119463870,
+      "sha256": "d15175ace5f06e2cffc54a3000bccdeb70e50ee77d00958679d862bee263bea6",
       "package_name": "com.fongmi.android.tv.agent",
       "version_code": 587,
       "version_name": "5.8.7",
@@ -157,13 +157,13 @@
         "arm64-v8a"
       ],
       "signature_verified": true,
-      "run_id": 51089836397
+      "run_id": 51105730658
     },
     {
       "kind": "mobile",
       "file": "app-mobile-arm64_v8a-debug.apk",
-      "size": 106284067,
-      "sha256": "8aaec6de9048418c40e408bf25698b396cce6ca8f8db99a052fffa7cec5764fb",
+      "size": 106283987,
+      "sha256": "a90bc25f36de73f455dcc746c84f4a9c0a23a15fea0104bd7f12d5842418b1e4",
       "package_name": "com.fongmi.android.tv.agent",
       "version_code": 587,
       "version_name": "5.8.7",
@@ -171,63 +171,69 @@
         "arm64-v8a"
       ],
       "signature_verified": true,
-      "run_id": 51089843300
+      "run_id": 51105744598
     }
   ],
   "signedApks": {
-    "sourceCommit": "fc5166c54c40b33e10f3b184ee6d7d8e85cbd2de",
-    "runId": 51090374887,
-    "runUrl": "https://github.com/wobuhui666/TV/actions/runs/51090374887",
+    "sourceCommit": "22c7a5f78bfb23b1e9227f8aaa18e24fd027034e",
+    "runId": 51105939938,
+    "runUrl": "https://github.com/wobuhui666/TV/actions/runs/51105939938",
     "certificateMatchesPreviousOfficialRelease": true,
     "previousRelease": "build-50493792213-2",
+    "artifactUrl": "https://github.com/wobuhui666/TV/actions/runs/51105939938/artifacts/17567282006",
+    "artifactExpiresAt": "2026-12-23T16:11:56Z",
     "files": [
       {
         "file": "leanback-arm64_v8a-coexist.apk",
         "applicationId": "com.wobuhui666.android.tv",
         "abi": "arm64-v8a",
-        "versionCode": 221115067,
-        "versionName": "5.8.7+20261222.150427",
-        "size": 107194883,
-        "sha256": "a84cba2d211991f32bf71d73dea7b4d23b14f07cb91cb58a72abccc9b0165a3d",
+        "versionCode": 221119134,
+        "versionName": "5.8.7+20261222.161214",
+        "size": 107195175,
+        "sha256": "0948ae8562548b93ac01cda6396cb2ab8e9a7e1e246ba009e82d68a6469b08cc",
         "signingCertificateSha256": "d02c97644246b64be6d3971c7a6604f95b06232d7c33a4333f9b00660a8f7d28",
         "v2Verified": true,
-        "newSigningReasonsInDex": true
+        "newSigningReasonsInDex": true,
+        "archiveSigningFlagsInDex": true
       },
       {
         "file": "leanback-arm64_v8a.apk",
         "applicationId": "com.fongmi.android.tv",
         "abi": "arm64-v8a",
-        "versionCode": 221115067,
-        "versionName": "5.8.7+20261222.150427",
-        "size": 107195087,
-        "sha256": "04f4c6a252f81d62277c8465cce6c27cc0b0c54fd84195d48d12cc8869327753",
+        "versionCode": 221119134,
+        "versionName": "5.8.7+20261222.161214",
+        "size": 107195175,
+        "sha256": "db7dab2b7747fc85521143c58584201c8c7690a0f05ddd6b3356a4ff3d3aeaa9",
         "signingCertificateSha256": "d02c97644246b64be6d3971c7a6604f95b06232d7c33a4333f9b00660a8f7d28",
         "v2Verified": true,
-        "newSigningReasonsInDex": true
+        "newSigningReasonsInDex": true,
+        "archiveSigningFlagsInDex": true
       },
       {
         "file": "leanback-armeabi_v7a-coexist.apk",
         "applicationId": "com.wobuhui666.android.tv",
         "abi": "armeabi-v7a",
-        "versionCode": 221115067,
-        "versionName": "5.8.7+20261222.150427",
-        "size": 103514681,
-        "sha256": "56713da8d70387ff83978b0937a1b52f851f0086729ebd46d49cb58356f66b37",
+        "versionCode": 221119134,
+        "versionName": "5.8.7+20261222.161214",
+        "size": 103514777,
+        "sha256": "760d28d9855342c45d570c9d100582a54bc8860961a96a040a4075c9bc688d54",
         "signingCertificateSha256": "d02c97644246b64be6d3971c7a6604f95b06232d7c33a4333f9b00660a8f7d28",
         "v2Verified": true,
-        "newSigningReasonsInDex": true
+        "newSigningReasonsInDex": true,
+        "archiveSigningFlagsInDex": true
       },
       {
         "file": "leanback-armeabi_v7a.apk",
         "applicationId": "com.fongmi.android.tv",
         "abi": "armeabi-v7a",
-        "versionCode": 221115067,
-        "versionName": "5.8.7+20261222.150427",
-        "size": 103514853,
-        "sha256": "98578ca23267976768f8b23609a8f345bf15621d155eb07e5df540a3249b3de5",
+        "versionCode": 221119134,
+        "versionName": "5.8.7+20261222.161214",
+        "size": 103514729,
+        "sha256": "6bc83b29d7608823c2e2c4fb4acb8c5b01205cfdfa9668b13563b573ab0f6aee",
         "signingCertificateSha256": "d02c97644246b64be6d3971c7a6604f95b06232d7c33a4333f9b00660a8f7d28",
         "v2Verified": true,
-        "newSigningReasonsInDex": true
+        "newSigningReasonsInDex": true,
+        "archiveSigningFlagsInDex": true
       }
     ]
   },
@@ -246,14 +252,35 @@
   },
   "sourceSha256": {
     "app/src/main/java/com/fongmi/android/tv/Updater.java": "09c6fc5ca6e33fd2fc2d6d6ebb233c35766eb8a025fa60565625eceb0b7e9fda",
-    "app/src/main/java/com/fongmi/android/tv/update/UpdateApkValidator.java": "c83587f39de21b0cc0d90472f73692310f24eb7a4959e18a95f0cef8e75e468f",
-    "app/src/test/java/com/fongmi/android/tv/update/UpdateApkValidatorTest.java": "d3260b6464ff2a0e797ddbba5092e441cec67e5a35283af6f553a9153b390dc2",
+    "app/src/main/java/com/fongmi/android/tv/update/UpdateApkValidator.java": "bc89fb813dc0ff71cc1591c87b03223a67aa869e2044d65267fa80f23992164d",
+    "app/src/test/java/com/fongmi/android/tv/update/UpdateApkValidatorTest.java": "16736181e7807f0fa0308e8f5319642ed555cd4db4af7c1554d441ef50553c61",
     "app/src/test/java/com/fongmi/android/tv/update/UpdateDownloaderTest.java": "00ff6f4475352d68bfaf351cc87a89d669aadd32ddfb79e833220a06153a8fc4"
   },
   "coverageLimits": [
     "No physical Android device was connected.",
     "The reporter's installed APK and Android PackageManager signing data were not available.",
     "Lint still reports existing repository issues.",
-    "Signed APKs are build artifacts; this run did not update the production OTA release."
-  ]
+    "This build produced signed APKs only and left the production OTA release unchanged."
+  ],
+  "archiveQuerySimulation": {
+    "environment": "JVM with AOSP archive query and signer field logic, Android SDK apksig and stubbed Android services",
+    "comparedAgainst": "dc57de98d78331919b74c8f57a7b508ed351b776",
+    "armv7CoexistVersionCodes": [
+      220215462,
+      220772212,
+      220910261,
+      221119134
+    ],
+    "aospTags": [
+      "android-7.0.0_r1",
+      "android-8.1.0_r1",
+      "android-9.0.0_r61",
+      "android-10.0.0_r47",
+      "android-13.0.0_r1",
+      "android-13.0.0_r74"
+    ],
+    "validUpdates": 18,
+    "legacyOnlyRejectedOnApi28Plus": 12,
+    "differentCurrentSignerRejectedOnApi28Plus": 12
+  }
 }
