@@ -23,7 +23,7 @@ on:
         type: boolean
         default: false
       playback_clock:
-        description: Verify the persistent TV playback clock, settings and native screenshots
+        description: Verify the TV playback clock, pause screensaver, settings and native screenshots
         type: boolean
         default: false
       guarded_source:
@@ -488,8 +488,10 @@ jobs:
             adb shell wm size 1920x1080
             adb shell wm density 320
             adb shell settings put secure immersive_mode_confirmations confirmed
+            adb shell -T "run-as com.fongmi.android.tv.preview sh -c 'mkdir -p files/core-fixtures && cat > files/core-fixtures/base.mp4'" < .github/fixtures/media-library/drive-sample.mp4
             UPSTREAM_NATIVE_UI_EVIDENCE=true bash .github/scripts/verify-upstream-features.sh \
-              com.fongmi.android.tv.ui.PlaybackClockIntegrationTest artifacts/playback-clock '3'
+              com.fongmi.android.tv.ui.PlaybackClockIntegrationTest,com.fongmi.android.tv.ui.activity.PauseScreensaverAndroidTest \
+              artifacts/playback-clock '3,2'
           elif [ "$TV_VARIETY_EPISODES" = 'true' ]; then
             python3 - <<'PY'
           import json, pathlib, subprocess

@@ -115,6 +115,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
         if (mService == null || isFinishing() || isDestroyed()) return;
         mService.replaceBinding(bindingCallback);
         playbackReplaced = true;
+        updatePlaybackScreen(null);
         reclaimRequested = true;
         pendingResume = null;
         updateNavigationKey();
@@ -517,6 +518,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
     private void onBindingReplaced() {
         if (mService != null && Objects.equals(getPlaybackKey(), player().getKey())) replacedPositionMs = player().getPosition();
         playbackReplaced = true;
+        updatePlaybackScreen(null);
         reclaimRequested = false;
         pendingResume = null;
         onPlaybackOwnershipLost();
@@ -560,6 +562,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
         Player current = player().getPlayer();
         onPlaybackStateChanged(current.getPlaybackState());
         onIsPlayingChanged(current.isPlaying());
+        updatePlaybackScreen(current);
         onVideoSizeChanged(current.getVideoSize());
         mPlayerCallback.onTracksChanged();
         onDecodeChanged();
@@ -732,6 +735,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
                 attachSurface("onPrepare");
                 onVideoSizeChanged(player().getPlayer().getVideoSize());
                 PlaybackActivity.this.onPrepare();
+                updatePlaybackScreen(player().getPlayer());
                 if (shouldPausePlayback()) pausePlayback();
             }
         }
@@ -800,6 +804,9 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
     @Override
     public void onEvents(@NonNull Player player, @NonNull Player.Events events) {
         if (!isNativePlaybackCurrent()) return;
+        if (events.containsAny(Player.EVENT_IS_PLAYING_CHANGED, Player.EVENT_PLAY_WHEN_READY_CHANGED,
+                Player.EVENT_PLAYBACK_STATE_CHANGED, Player.EVENT_PLAYBACK_SUPPRESSION_REASON_CHANGED,
+                Player.EVENT_MEDIA_ITEM_TRANSITION)) updatePlaybackScreen(player().getPlayer());
         if (events.containsAny(Player.EVENT_TIMELINE_CHANGED, Player.EVENT_POSITION_DISCONTINUITY, Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_PLAYBACK_STATE_CHANGED, Player.EVENT_AVAILABLE_COMMANDS_CHANGED)) updateKeyIncrement();
         if (events.contains(Player.EVENT_POSITION_DISCONTINUITY)) {
             AiSubtitleRuntime.get().onPlaybackPositionDiscontinuity();
@@ -823,10 +830,12 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
     @Override
     public void onIsPlayingChanged(boolean isPlaying) {
         if (!isNativePlaybackCurrent()) return;
-        isPlaying = player().getPlayer().isPlaying();
-        if (isPlaying) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        else if (!isBuffering()) getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        onPlayingChanged(isPlaying);
+        onPlayingChanged(player().getPlayer().isPlaying());
+    }
+
+    protected void updatePlaybackScreen(@Nullable Player current) {
+        if (current != null && current.isPlaying()) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        else if (current == null || current.getPlaybackState() != Player.STATE_BUFFERING) getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
 
     @Override
@@ -855,6 +864,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
         mService = null;
         localPlaybackRequest = -1;
         playbackReplaced = true;
+        updatePlaybackScreen(null);
         reclaimRequested = false;
         pendingResume = null;
         releaseController();

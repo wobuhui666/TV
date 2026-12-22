@@ -35,6 +35,7 @@ import com.fongmi.android.tv.impl.SiteListener;
 import com.fongmi.android.tv.impl.SpeedListener;
 import com.fongmi.android.tv.impl.UaListener;
 import com.fongmi.android.tv.setting.DanmakuSetting;
+import com.fongmi.android.tv.setting.PauseScreensaver;
 import com.fongmi.android.tv.setting.PlayerSetting;
 import com.fongmi.android.tv.setting.PreloadSetting;
 import com.fongmi.android.tv.setting.Setting;
@@ -184,6 +185,7 @@ public class SettingActivity extends BaseActivity implements ConfigListener, Sit
         setRowValue(JetStreamSettingView.KEY_CAPTION, caption[PlayerSetting.isCaption() ? 1 : 0]);
         setRowValue(JetStreamSettingView.KEY_BACKGROUND, Setting.getSwitch(PlayerSetting.isBackgroundOn()));
         setRowValue(JetStreamSettingView.KEY_PLAYBACK_CLOCK, Setting.getSwitch(PlayerSetting.isPlaybackClock()));
+        setRowValue(JetStreamSettingView.KEY_PAUSE_SCREENSAVER, PauseScreensaver.get().label(this));
         setRowValue(JetStreamSettingView.KEY_PLAYBACK_SPECTRUM, Setting.getSwitch(PlayerSetting.isPlaybackSpectrum()));
         setRowValue(JetStreamSettingView.KEY_UA, getStatus(Setting.getUa()));
         setRowValue(JetStreamSettingView.KEY_COMMUNITY_SKIP, Setting.getSwitch(Setting.isCommunitySkipEnabled()));
@@ -413,6 +415,7 @@ public class SettingActivity extends BaseActivity implements ConfigListener, Sit
                 PlayerSetting.putPlaybackClock(!PlayerSetting.isPlaybackClock());
                 setRowValue(JetStreamSettingView.KEY_PLAYBACK_CLOCK, Setting.getSwitch(PlayerSetting.isPlaybackClock()));
             }
+            case JetStreamSettingView.KEY_PAUSE_SCREENSAVER -> onPauseScreensaver();
             case JetStreamSettingView.KEY_PLAYBACK_SPECTRUM -> {
                 PlayerSetting.putPlaybackSpectrum(!PlayerSetting.isPlaybackSpectrum());
                 setRowValue(JetStreamSettingView.KEY_PLAYBACK_SPECTRUM, Setting.getSwitch(PlayerSetting.isPlaybackSpectrum()));
@@ -739,6 +742,18 @@ public class SettingActivity extends BaseActivity implements ConfigListener, Sit
     private void onBackground() {
         PlayerSetting.putBackground(PlayerSetting.isBackgroundOn() ? 0 : 1);
         setRowValue(JetStreamSettingView.KEY_BACKGROUND, Setting.getSwitch(PlayerSetting.isBackgroundOn()));
+    }
+
+    private void onPauseScreensaver() {
+        PauseScreensaver[] options = PauseScreensaver.values();
+        String[] labels = new String[options.length];
+        for (int i = 0; i < options.length; i++) labels[i] = options[i].label(this);
+        new MaterialAlertDialogBuilder(this).setTitle(R.string.player_pause_screensaver)
+                .setSingleChoiceItems(labels, PauseScreensaver.get().ordinal(), (dialog, which) -> {
+                    options[which].save();
+                    setRowValue(JetStreamSettingView.KEY_PAUSE_SCREENSAVER, labels[which]);
+                    dialog.dismiss();
+                }).show();
     }
 
     private void onUa() {
