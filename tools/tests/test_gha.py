@@ -333,7 +333,11 @@ class GitHubActionsTest(unittest.TestCase):
     def test_workflow_single_tasks_match_local_gradle_commands(self):
         text = self.workflow.read_text()
         for name, task in dev.TASKS.items():
-            self.assertIn(f"{name}) task={task} ;;", text)
+            tasks = [task]
+            if name == "test":
+                tasks = [":catvod:testDebugUnitTest", ":quickjs:testDebugUnitTest", task]
+            self.assertIn(f"{name}) tasks=({' '.join(tasks)}) ;;", text)
+        self.assertIn('./gradlew -I "$RUNNER_TEMP/tv-validation.init.gradle" "${tasks[@]}"', text)
         self.assertIn("default: full", text)
         self.assertIn("github.sha != inputs.expected_sha", text)
         for name in ("TMDB_API_KEY", "ASSRT_API_TOKEN"):
