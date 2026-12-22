@@ -64,4 +64,28 @@ public class VodEndingPolicyTest {
         assertFalse(policy.update(ENDING_START_MS - 1_000, DURATION_MS, ENDING_MS));
         assertTrue(policy.update(ENDING_START_MS, DURATION_MS, ENDING_MS));
     }
+
+    @Test
+    public void shouldAllowAnotherCrossingAfterSeekingBackBeforeEnding() {
+        VodEndingPolicy policy = new VodEndingPolicy();
+        policy.update(ENDING_START_MS - 1_000, DURATION_MS, ENDING_MS);
+        assertTrue(policy.update(ENDING_START_MS, DURATION_MS, ENDING_MS));
+
+        policy.resetPosition();
+
+        assertFalse(policy.update(ENDING_START_MS - 1_000, DURATION_MS, ENDING_MS));
+        assertTrue(policy.update(ENDING_START_MS, DURATION_MS, ENDING_MS));
+    }
+
+    @Test
+    public void shouldNotRetriggerWhenSeekLandsInsideEnding() {
+        VodEndingPolicy policy = new VodEndingPolicy();
+        policy.update(ENDING_START_MS - 1_000, DURATION_MS, ENDING_MS);
+        assertTrue(policy.update(ENDING_START_MS, DURATION_MS, ENDING_MS));
+
+        policy.resetPosition();
+
+        assertFalse(policy.update(ENDING_START_MS + 1_000, DURATION_MS, ENDING_MS));
+        assertFalse(policy.update(ENDING_START_MS + 2_000, DURATION_MS, ENDING_MS));
+    }
 }

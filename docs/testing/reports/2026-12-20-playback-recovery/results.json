@@ -1,0 +1,303 @@
+{
+  "schema": "tv.playback-recovery-validation.v1",
+  "date": "2026-12-20",
+  "repository": "zhhshss/TV",
+  "testedCommit": "972d7ffac04b04508570c64959f0aba3020d1155",
+  "testedTree": "44464e7b07441e972dae98dd0cfbe82241fc3db2",
+  "testedRef": "verify/agent-test-7b9961822421",
+  "localCommit": "2577a68a2cbdc803cf813bdbf47473472a8bf00f",
+  "baseline": {
+    "sha": "a9de1c049a6dd54644f94a212df753625c1029d0",
+    "ref": "verify/playfix-lint-baseline-20261220",
+    "run_id": 50637907633,
+    "conclusion": "failure",
+    "lint": {
+      "Error": 109,
+      "Warning": 414,
+      "Hint": 6
+    }
+  },
+  "local": {
+    "focused_junit": 124,
+    "manager_harness": 18,
+    "baseline_manager_failures": 12,
+    "baseline_manager_tests": 15,
+    "before_repeat_fix_failures": 3,
+    "before_repeat_fix_tests": 18,
+    "android_expected": 112
+  },
+  "junit": {
+    "quickjs": {
+      "classes": 8,
+      "tests": 29,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "catvod": {
+      "classes": 32,
+      "tests": 263,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    },
+    "app": {
+      "classes": 200,
+      "tests": 1598,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0
+    }
+  },
+  "requiredTestClasses": {
+    "com.fongmi.android.tv.ui.activity.LibrarySelectionFailureTest": 17,
+    "com.fongmi.android.tv.player.engine.SoftwareEngineFallbackTest": 9,
+    "com.fongmi.android.tv.playback.vod.VodPlaybackControllerTest": 35,
+    "com.fongmi.android.tv.player.skip.CommunitySkipRuntimeTest": 4
+  },
+  "apks": {
+    "tv": {
+      "path": "build/gha/50643523221/agent-tv-50643523221/app-leanback-arm64_v8a-debug.apk",
+      "bytes": 119470018,
+      "sha256": "1b094e00973d912d2c5d8b3d4fdf98ca1726e31f6f212b4ff3c11ef7fbc45ca8",
+      "applicationId": "com.fongmi.android.tv.agent",
+      "abi": "arm64-v8a",
+      "signatureVerified": true
+    },
+    "mobile": {
+      "path": "build/gha/50643523349/agent-mobile-50643523349/app-mobile-arm64_v8a-debug.apk",
+      "bytes": 106284763,
+      "sha256": "cb6987f91e538334b0aa5b0d79a47b34a0203b99d1eed48eabf679233363d0fe",
+      "applicationId": "com.fongmi.android.tv.agent",
+      "abi": "arm64-v8a",
+      "signatureVerified": true
+    }
+  },
+  "runs": {
+    "test": {
+      "run_id": 50643319729,
+      "url": "https://github.com/zhhshss/TV/actions/runs/50643319729",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    "ui": {
+      "run_id": 50643522174,
+      "url": "https://github.com/zhhshss/TV/actions/runs/50643522174",
+      "input": "compact_home=true",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    "lint": {
+      "run_id": 50643523322,
+      "url": "https://github.com/zhhshss/TV/actions/runs/50643523322",
+      "status": "completed",
+      "conclusion": "failure"
+    },
+    "tv": {
+      "run_id": 50643523221,
+      "url": "https://github.com/zhhshss/TV/actions/runs/50643523221",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    "mobile": {
+      "run_id": 50643523349,
+      "url": "https://github.com/zhhshss/TV/actions/runs/50643523349",
+      "status": "completed",
+      "conclusion": "success"
+    }
+  },
+  "lint": {
+    "newErrors": 0,
+    "newWarnings": 0,
+    "existingErrors": 109,
+    "fullTaskConclusion": "failure",
+    "comparisonPassed": true
+  },
+  "coverageLimits": [
+    "No attached ARM device; native MPV loop and live long playback are not verified.",
+    "The original first interruption after about 29 minutes in issue #152 still needs device logs.",
+    "API 34 x86_64 UI and Exo checks do not replace ARM native playback validation."
+  ],
+  "android": {
+    "api": 34,
+    "abi": "x86_64",
+    "core": 112,
+    "supplemental": 11,
+    "total": 123,
+    "passed": true,
+    "sourceCommit": "972d7ffac04b04508570c64959f0aba3020d1155",
+    "groups": [
+      {
+        "name": "core",
+        "passed": true,
+        "instrumentationExitCode": 0,
+        "expectedTests": 33,
+        "completedTests": 33,
+        "classes": {
+          "com.fongmi.android.tv.test.HomeTouchScrollTest": 3,
+          "com.fongmi.android.tv.test.CompactHomeIntegrationTest": 11,
+          "com.fongmi.android.tv.test.ExperienceModePreviewTest": 3,
+          "com.fongmi.android.tv.ui.CompactDiscoveryIntegrationTest": 9,
+          "com.fongmi.android.tv.ui.TmdbConnectionSettingsIntegrationTest": 1,
+          "com.fongmi.android.tv.db.LibraryMigrationAndroidTest": 3,
+          "com.fongmi.android.tv.test.ConscryptLifecycleAndroidTest": 2,
+          "com.fongmi.android.tv.player.PlayerRebuildStateTest": 1
+        },
+        "passedTests": 33,
+        "failedOrSkipped": []
+      },
+      {
+        "name": "library",
+        "passed": true,
+        "instrumentationExitCode": 0,
+        "expectedTests": 79,
+        "completedTests": 79,
+        "classes": {
+          "com.fongmi.android.tv.ui.activity.LibraryExperienceAndroidTest": 69,
+          "com.fongmi.android.tv.ui.activity.LibraryResourcesControllerAndroidTest": 8,
+          "com.fongmi.android.tv.source.SourceReliabilityStoreAndroidTest": 2
+        },
+        "passedTests": 79,
+        "failedOrSkipped": []
+      }
+    ]
+  },
+  "nativeLongplayFollowup": {
+    "date": "2026-12-20",
+    "testedCommit": "3e57ddbf61be1403ace82caa166e48ea05ed5e24",
+    "testedTree": "4f65c87b15e950912751496e8e78d182530b4dae",
+    "testedRef": "verify/agent-native152-4f65c87b15e9",
+    "repository": "zhhshss/TV",
+    "build": {
+      "conclusion": "success",
+      "databaseId": 50656010809,
+      "event": "push",
+      "headSha": "3e57ddbf61be1403ace82caa166e48ea05ed5e24",
+      "name": "Build isolated MPV playback regression APKs",
+      "status": "completed",
+      "url": "https://github.com/zhhshss/TV/actions/runs/50656010809",
+      "workflowName": "Build isolated MPV playback regression APKs"
+    },
+    "hostChecks": {
+      "workflowYamlShellPython": true,
+      "actionlint": true,
+      "cliDryRun": true,
+      "preflight": [
+        {
+          "check": "reject-production-package",
+          "passed": true,
+          "exitCode": 1
+        },
+        {
+          "check": "reject-short-window",
+          "passed": true,
+          "exitCode": 1
+        },
+        {
+          "check": "reject-missing-paired-apk",
+          "passed": true,
+          "exitCode": 1
+        },
+        {
+          "check": "reject-disconnected-device",
+          "passed": true,
+          "exitCode": 1
+        }
+      ],
+      "decodedFixtureFrames": 18,
+      "movingFixtureWindowsMinutes": [
+        0,
+        29,
+        35
+      ],
+      "cliDryRunWithBuiltApks": true
+    },
+    "fixture": {
+      "file": "native-longplay.mp4",
+      "bytes": 17481054,
+      "sha256": "b2bc741e642d20ee4d2fd2f6095748d67852d88a1d8a79cef6f92e92aa9fabae",
+      "durationSeconds": 2700.011882,
+      "streams": [
+        {
+          "codec_type": "video",
+          "codec_name": "h264",
+          "width": 1920,
+          "height": 1080,
+          "r_frame_rate": "24/1",
+          "sample_rate": null
+        },
+        {
+          "codec_type": "audio",
+          "codec_name": "aac",
+          "width": null,
+          "height": null,
+          "r_frame_rate": "0/0",
+          "sample_rate": "48000"
+        }
+      ],
+      "scope": "45 minute continuous synthetic H.264/AAC file with silent audio"
+    },
+    "realDevice": {
+      "status": "blocked-no-connected-arm-device",
+      "instrumentationExecuted": false,
+      "smokeExecuted": false,
+      "longRunExecuted": false,
+      "observedMs": 0,
+      "longRunComplete": false
+    },
+    "issue152": {
+      "url": "https://github.com/wobuhui666/TV/issues/152",
+      "originalDeviceKnown": false,
+      "originalSourceKnown": false,
+      "originalFirstErrorLogAvailable": false,
+      "historicalRootCauseIdentified": false
+    },
+    "coverageLimits": [
+      "No connected ARM Android device; no native MPV or Exo long playback executed.",
+      "Host fixture decoding and APK compilation do not establish device playback stability.",
+      "Local synthetic MP4 does not cover the original source/network path, live playback, native looping, or audible A/V sync.",
+      "Debug playback host exercises production PlayerManager/MPV; the full VideoActivity and media-library source flow are outside this fixture."
+    ],
+    "deviceConnection": {
+      "sshGatewayReachable": true,
+      "knownDevice": "X20",
+      "adbTargetStatus": "connection-refused",
+      "connectedArmAndroidDevices": 0,
+      "temporaryTunnelClosed": true,
+      "adbOfflineTransportRemoved": true,
+      "apkInstallationAttempted": false
+    },
+    "apks": {
+      "passed": true,
+      "scope": "APK files, package/signature/native libraries and compiled test class; no device execution",
+      "applicationId": "com.fongmi.android.tv.p152native_50656010809_1",
+      "files": [
+        {
+          "file": "mpv119-app-arm64-debug.apk",
+          "applicationId": "com.fongmi.android.tv.p152native_50656010809_1",
+          "sha256": "5ffdbd16521190bbdcacd8ba334d5460cefa40267b843a4a69c1ec9deb390ae3",
+          "bytes": 119470246,
+          "signatureVerified": true
+        },
+        {
+          "file": "mpv119-test-arm64-debug.apk",
+          "applicationId": "com.fongmi.android.tv.p152native_50656010809_1.test",
+          "sha256": "739ccce412be0f7581be52a81a86a272a8a0fabe0c62dd96dc079ff7b7cf81b7",
+          "bytes": 1435115,
+          "signatureVerified": true
+        }
+      ],
+      "testClassPresent": true,
+      "nativeLibraryHashesVerified": true,
+      "signingCertificateSha256": "4a42e101c2d0e7d7d5c0296d462a6b0cec4ce686d61e354fb5c0e0b66d046905",
+      "instrumentationExecuted": false,
+      "artifactName": "mpv119-arm64-debug-50656010809",
+      "artifactId": 17378691890,
+      "serverArtifactDigest": "sha256:46f71fc64e25828a94c7dec848d1492e24bc8fc9f6bc24353b8fe5e3043d4e82",
+      "mpvNativeSha256": {
+        "lib/arm64-v8a/libmpv.so": "a06d27f3d69d2f610138af9bda52750c6657ab561eb0945295c26f817e994d21",
+        "lib/arm64-v8a/libplayer.so": "a8a4671106be329ffa75ba1e60afa143f2bbf3bf2df5e1568b399a83787b8948"
+      }
+    }
+  }
+}

@@ -33,6 +33,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.Future;
 
 /** Bounded resource search followed by one cancellable, explicit media selection. */
@@ -40,7 +41,7 @@ final class LibraryResourcesController {
     interface Listener {
         void onResources(List<Vod> resources, boolean running, boolean partialError);
         void onSelected(Vod source, Flag flag, Episode episode);
-        void onSelectionFailed(Vod source);
+        void onSelectionFailed(Vod source, int playbackMessage, int selectionMessage);
         default void onSourceDetail(Vod source) { }
         default void onPrepared(Vod source, Flag flag, Episode episode) { }
         default void onVersionsLoaded(LibrarySourceVersions versions, SmartSourceSelector.FlagSelection single) { }
@@ -55,13 +56,14 @@ final class LibraryResourcesController {
     private Set<Integer> catalogSeasons = Set.of();
     private final Map<String, Vod> hydrated = new LinkedHashMap<>();
     private final Set<String> attempted = new HashSet<>();
+    private final LibrarySelectionFailure failure = new LibrarySelectionFailure();
     private String title = "", year = "", previousSite = "", previousId = "", originalKey = "";
     private List<String> aliases = List.of();
     private LibrarySourceMatcher.PreparedWork work = LibrarySourceMatcher.prepareWork("", List.of(), "", false, null);
-    private boolean movie, running, error, closed, selecting;
+    private boolean movie, running, error, searchTimedOut, closed, selecting;
     private boolean preparing;
     private record Prepared(Vod source, Flag flag, Episode episode, EpisodeTarget target) { }
-    private record Resolved(Vod source, SmartSourceSelector.FlagSelection selection) { }
+    private record Resolved(Vod source, SmartSourceSelector.FlagSelection selection, boolean matchedWork) { }
     private record VersionsResolved(LibrarySourceVersions versions, SmartSourceSelector.FlagSelection single) { }
     private record Found(Vod source, LibrarySourceMatcher.PreparedSource summary) { }
     record SourceSeason(Vod source, int season) {
@@ -89,7 +91,8 @@ final class LibraryResourcesController {
 
     void metadata(String title, List<String> aliases, String year, boolean movie, Integer season, History history, Vod original,
                   Set<Integer> catalogSeasons) {
-        cancelSelection(); prepared = null;
+        // A player result can refine the season during the same automatic fallback chain.
+        cancelRequest(); prepared = null;
         boolean differentWork = !this.title.equals(title) || !this.year.equals(year) || !this.aliases.equals(aliases)
                 || this.movie != movie;
         boolean differentCatalog = !this.catalogSeasons.equals(catalogSeasons);
@@ -198,7 +201,7 @@ final class LibraryResourcesController {
         prepared = null;
         preparedAttemptAt = 0;
         search.stop();
-        running = true; error = false;
+        running = true; error = searchTimedOut = false;
         found.clear(); reusable = true;
         render();
         search.start(PosterSourcePrioritySetting.orderSites(VodConfig.get().getSites()), names(), PosterSourcePrioritySetting.getOrderedKeys(),
@@ -221,7 +224,7 @@ final class LibraryResourcesController {
             }
             @Override public void onComplete(boolean deadline) {
                 if (closed) return;
-                running = false; error |= deadline;
+                running = false; error |= deadline; searchTimedOut = deadline;
                 // Sources that never answered deserve a new attempt once the metadata is refined.
                 if (deadline) forget();
                 render();
@@ -300,6 +303,7 @@ final class LibraryResourcesController {
     }
 
     void choose(EpisodeTarget target, Vod manual) {
+        if (closed) return;
         cancelSelection();
         this.target = target;
         if (prepared != null && sameTarget(prepared.target(), target)
@@ -361,18 +365,37 @@ final class LibraryResourcesController {
         })), MoreExecutors.directExecutor());
     }
 
-    void retryAfterPlayback(Vod failed, EpisodeTarget current) {
+    void playbackFailed(Vod failed, int message) {
+        if (closed) return;
+        failure.playbackFailed(message);
+        // A later explicit retry should fetch fresh links, not replay the failed detail snapshot.
+        prepared = null;
+        if (failed == null) return;
+        String key = LibraryIdentity.sourceKey(failed);
+        attempted.add(key);
+        hydrated.remove(key);
+    }
+
+    /** Original-list playback bypasses choose(), but is still a new explicit play action. */
+    void beginManualPlayback(Vod source) {
+        if (closed) return;
         cancelSelection();
+        prepared = null;
+        if (source != null) attempted.add(LibraryIdentity.sourceKey(source));
+    }
+
+    void retryAfterPlayback(EpisodeTarget current) {
+        if (closed) return;
+        cancelRequest();
         selecting = true;
         beginDeadline(false);
         if (current != null) target = current;
-        if (failed != null) attempted.add(LibraryIdentity.sourceKey(failed));
         attemptNext();
     }
 
     private void attemptNext() {
         if (closed || !selecting || pending != null) return;
-        if (SystemClock.elapsedRealtime() >= selectionDeadline) { selectionFailed(null); return; }
+        if (SystemClock.elapsedRealtime() >= selectionDeadline) { selectionExpired(); return; }
         List<Vod> candidates = new ArrayList<>(sources.values());
         List<String> priorities = PosterSourcePrioritySetting.getOrderedKeys();
         Map<String, Integer> configuredOrder = new LinkedHashMap<>();
@@ -410,7 +433,7 @@ final class LibraryResourcesController {
         ListenableFuture<Resolved> request = Task.submit(() -> {
             Vod selected = cached == null ? hydrate(candidate) : cached;
             boolean valid = trusted || requestWork.match(selected).automatic();
-            return new Resolved(selected, valid ? find(selected, requestMovie, requestTarget, previous, requestHistory, requestSeason) : null);
+            return new Resolved(selected, valid ? find(selected, requestMovie, requestTarget, previous, requestHistory, requestSeason) : null, valid);
         }, timeout, manual);
         pending = request;
         Futures.addCallback(request, Task.callback(resolved -> App.post(() -> {
@@ -420,18 +443,27 @@ final class LibraryResourcesController {
             hydrated.put(LibraryIdentity.sourceKey(candidate), selected);
             SmartSourceSelector.FlagSelection selection = resolved.selection();
             if (selection == null) {
+                if (resolved.matchedWork() && !selected.getFlags().isEmpty()) failure.noMatchingFile();
                 if (manual) selectionFailed(selected);
                 else attemptNext();
             } else {
                 boolean preview = preparing;
                 finishSelection();
+                failure.selectionSucceeded();
                 prepared = new Prepared(selected, selection.flag(), selection.episode(), requestTarget);
                 if (preview) listener.onPrepared(selected, selection.flag(), selection.episode());
                 else listener.onSelected(selected, selection.flag(), selection.episode());
             }
         }), problem -> App.post(() -> {
-            if (closed || ticket != generation) return;
+            if (closed || !selecting || ticket != generation) return;
             pending = null;
+            if (problem instanceof CancellationException || problem instanceof InterruptedException) {
+                boolean preview = preparing;
+                cancelSelection();
+                if (!preview) listener.onSelectionFailed(null, 0, 0);
+                return;
+            }
+            failure.requestFailed(problem);
             if (manual) selectionFailed(candidate);
             else attemptNext();
         })), MoreExecutors.directExecutor());
@@ -480,19 +512,25 @@ final class LibraryResourcesController {
     private void selectionExpired() {
         if (!selecting || closed) return;
         boolean preview = preparing;
-        cancelSelection();
-        if (!preview) listener.onSelectionFailed(null);
+        cancelRequest();
+        if (!preview) listener.onSelectionFailed(null, failure.firstPlaybackMessage(), failure.selectionMessage(true, error, movie));
     }
 
     private void selectionFailed(Vod source) {
         boolean preview = preparing;
         finishSelection();
-        if (!preview) listener.onSelectionFailed(source);
+        if (!preview) listener.onSelectionFailed(source, failure.firstPlaybackMessage(), failure.selectionMessage(searchTimedOut, error, movie));
     }
 
     private void finishSelection() { selecting = preparing = false; App.removeCallbacks(selectionTimeout); }
 
     void cancelSelection() {
+        cancelRequest();
+        failure.reset();
+        attempted.clear();
+    }
+
+    private void cancelRequest() {
         finishSelection();
         generation++;
         if (pending != null) pending.cancel(true);

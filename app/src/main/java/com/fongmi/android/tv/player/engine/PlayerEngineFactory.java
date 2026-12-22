@@ -65,7 +65,7 @@ public final class PlayerEngineFactory {
         return isMpvReady() ? MPV : EXO;
     }
 
-    private static boolean requiresExo(PlaySpec spec) {
+    public static boolean requiresExo(PlaySpec spec) {
         String scheme = UrlUtil.scheme(spec.getUrl());
         return spec.getDrm() != null || "smb".equals(scheme) || "content".equals(scheme);
     }

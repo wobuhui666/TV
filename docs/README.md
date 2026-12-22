@@ -31,6 +31,7 @@
 
 | 主题 | 从这里开始 |
 | --- | --- |
+| 播放回退、媒体库反馈与单集循环 | [同一快照的单测、123 项 Android 检查、双端 APK 与 lint 对照](testing/reports/2026-12-20-playback-recovery/README.md) |
 | Agent 远程构建 | [快照、fork、失败重试与 GitHub 422 验证范围](testing/reports/2026-12-15-agent-gha/README.md) |
 | 网盘目录与指定文件 | [夸克、UC 的文件标识、分页回归及真机验证范围](testing/reports/2026-12-12-drive-folders/README.md) |
 | X20 Exo 1080p 卡顿 | [Android 13 硬解修正、夸克实播与真 4K 长播结果](testing/reports/2026-12-13-x20-exo/README.md) |

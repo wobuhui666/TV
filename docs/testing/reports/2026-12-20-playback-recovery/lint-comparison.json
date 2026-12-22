@@ -1,0 +1,17 @@
+{
+  "baselineSha": "a9de1c049a6dd54644f94a212df753625c1029d0",
+  "currentSha": "972d7ffac04b04508570c64959f0aba3020d1155",
+  "baselineCounts": {
+    "Error": 109,
+    "Warning": 414,
+    "Hint": 6
+  },
+  "currentCounts": {
+    "Error": 109,
+    "Warning": 413,
+    "Hint": 6
+  },
+  "newErrors": [],
+  "newWarnings": [],
+  "passed": true
+}
