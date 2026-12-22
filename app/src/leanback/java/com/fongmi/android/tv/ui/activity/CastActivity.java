@@ -47,7 +47,7 @@ import org.greenrobot.eventbus.Subscribe;
 import org.greenrobot.eventbus.ThreadMode;
 import org.jupnp.support.contentdirectory.DIDLParser;
 
-public class CastActivity extends PlaybackActivity implements CustomKeyDownVod.Listener, TrackDialog.Listener {
+public class CastActivity extends TvPlaybackActivity implements CustomKeyDownVod.Listener, TrackDialog.Listener {
 
     private ActivityCastBinding mBinding;
     private DLNARendererService mRenderer;
@@ -680,12 +680,12 @@ public class CastActivity extends PlaybackActivity implements CustomKeyDownVod.L
     }
 
     @Override
-    public boolean dispatchKeyEvent(KeyEvent event) {
+    protected boolean dispatchPlaybackKeyEvent(KeyEvent event) {
         if (mBinding.control.jetstream.consumeSeekConfirmKey(event)) return true;
         if (KeyUtil.isMenuKey(event)) onToggle();
         if (isJetStreamControlVisible()) setR1Callback();
         if (!isJetStreamControlVisible() && mKeyDown.hasEvent(event) && isPlaybackReady()) return mKeyDown.onKeyDown(event);
-        return super.dispatchKeyEvent(event);
+        return super.dispatchPlaybackKeyEvent(event);
     }
 
     @Override

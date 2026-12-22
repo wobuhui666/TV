@@ -174,6 +174,13 @@ public class PlaybackOwnershipAndroidTest {
             Harness harness = createHarness();
             FixturePlayer oldPlayer = new FixturePlayer();
             oldPlayer.state(Player.STATE_ENDED);
+            set(harness.service, PlaybackService.class, "sessionPlayer", harness.raw);
+            harness.service.addPlayerCallback(field(harness.activity, PlaybackActivity.class, "mPlayerCallback"));
+            Player.Listener listener = field(harness.service, PlaybackService.class, "listener");
+            listener.onEvents(oldPlayer, stateEvents());
+            assertEquals(0, harness.activity.screenUpdates);
+            listener.onEvents(harness.raw, new Player.Events(new FlagSet.Builder().add(Player.EVENT_PLAY_WHEN_READY_CHANGED).build()));
+            assertEquals(1, harness.activity.screenUpdates);
             harness.activity.onEvents(oldPlayer, stateEvents());
             assertEquals(0, harness.activity.ends);
             harness.raw.state(Player.STATE_ENDED);
@@ -384,6 +391,7 @@ public class PlaybackOwnershipAndroidTest {
         final PlayerSeekView seek;
         private FixtureLifecycle lifecycle;
         int ends;
+        int screenUpdates;
         VideoSize lastSize;
 
         FixtureActivity(Context context) {
@@ -418,7 +426,7 @@ public class PlaybackOwnershipAndroidTest {
         @Override protected String getPlaybackKey() { return null; }
         @Override protected void onPlaybackEnded() { ends++; }
         @Override protected void onSizeChanged(VideoSize size) { lastSize = size; }
-        @Override public void onIsPlayingChanged(boolean playing) { /* The unattached fixture has no Window. */ }
+        @Override protected void updatePlaybackScreen(Player current) { screenUpdates++; }
     }
 
     private static final class FixtureLifecycle extends Lifecycle {

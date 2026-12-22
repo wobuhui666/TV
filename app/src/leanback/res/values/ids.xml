@@ -1,4 +1,5 @@
 <resources>
     <item name="jetstream_touch_direct_bound" type="id" />
     <item name="jetstream_theme_bindings" type="id" />
+    <item name="pause_screensaver" type="id" />
 </resources>

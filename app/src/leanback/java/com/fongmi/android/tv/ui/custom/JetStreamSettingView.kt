@@ -60,6 +60,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fongmi.android.tv.R
+import com.fongmi.android.tv.setting.PauseScreensaver
 import com.fongmi.android.tv.setting.PlayerSetting
 import com.fongmi.android.tv.setting.Setting
 import com.fongmi.android.tv.setting.ThemeMode
@@ -549,6 +550,7 @@ class JetStreamSettingView @JvmOverloads constructor(
                     RowSpec(KEY_CAPTION, context.getString(R.string.player_caption)),
                     RowSpec(KEY_BACKGROUND, context.getString(R.string.player_background), toggle = true),
                     RowSpec(KEY_PLAYBACK_CLOCK, context.getString(R.string.player_clock), toggle = true),
+                    RowSpec(KEY_PAUSE_SCREENSAVER, context.getString(R.string.player_pause_screensaver)),
                     RowSpec(KEY_PLAYBACK_SPECTRUM, context.getString(R.string.player_spectrum), toggle = true),
                     RowSpec(KEY_UA, context.getString(R.string.player_ua)),
                     RowSpec(KEY_AI_SUBTITLE, context.getString(R.string.player_ai_subtitle)),
@@ -678,6 +680,7 @@ class JetStreamSettingView @JvmOverloads constructor(
         const val KEY_CAPTION = "caption"
         const val KEY_BACKGROUND = "background"
         const val KEY_PLAYBACK_CLOCK = "playback_clock"
+        const val KEY_PAUSE_SCREENSAVER = PauseScreensaver.KEY
         const val KEY_PLAYBACK_SPECTRUM = PlayerSetting.KEY_PLAYBACK_SPECTRUM
         const val KEY_UA = "ua"
         const val KEY_AI_SUBTITLE = "ai_subtitle"
