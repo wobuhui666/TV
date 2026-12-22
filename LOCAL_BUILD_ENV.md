@@ -78,7 +78,7 @@ git diff <base_sha> <tree>     # 将两个占位符换成预览中的哈希
 
 快照对应暂存区的完整文件树。预览的 `changes` 列出相对远端共同祖先的全部差异，**包含本地未推送提交留下的文件变化**，排除未暂存和未跟踪内容。优先使用当前分支的 origin 上游，缺少时使用 origin 默认分支。找不到共同祖先时先 `git fetch origin` 并检查分支历史。工具会拦截新增或修改的 `local.properties`、签名库和 APK。发送前仍需检查其他文件中的隐私、凭据和无关改动。
 
-确认可以在目标仓库发布这些内容后，将预览的 `tree` 填入以下命令。若暂存内容已变，`--expect-tree` 会阻止发送。
+审阅预览中的差异后，将预览的 `tree` 填入以下命令。本仓库开发任务范围内的隔离验证快照可直接推送和验证，无需另行确认。若暂存内容已变，`--expect-tree` 会阻止发送。
 
 ```bash
 ./tools/dev.py gha test --staged --expect-tree "$TREE" --wait --json

@@ -198,6 +198,8 @@ public class Updater implements UpdateListener, DefaultLifecycleObserver {
             switch (((UpdateApkValidator.ValidationException) error).getReason()) {
                 case PACKAGE: return R.string.update_download_wrong_package;
                 case VERSION: return R.string.update_download_wrong_version;
+                case INSTALLED_SIGNATURE_UNAVAILABLE: return R.string.update_installed_signature_unavailable;
+                case APK_SIGNATURE_UNAVAILABLE: return R.string.update_apk_signature_unavailable;
                 case SIGNATURE: return R.string.update_download_wrong_signature;
                 case ABI: return R.string.update_download_wrong_abi;
                 case PARSE: return R.string.update_download_invalid_apk;

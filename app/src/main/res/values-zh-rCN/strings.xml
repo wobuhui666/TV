@@ -285,6 +285,8 @@
     <string name="update_download_verifying">正在校验安装包…</string>
     <string name="update_download_wrong_package">下载的安装包属于其他应用，无法更新</string>
     <string name="update_download_wrong_version">下载的安装包与待更新版本不一致</string>
+    <string name="update_installed_signature_unavailable">无法读取当前应用的签名，已停止更新</string>
+    <string name="update_apk_signature_unavailable">无法读取下载的安装包签名，已停止更新</string>
     <string name="update_download_wrong_signature">安装包签名与当前应用不同，无法覆盖安装</string>
     <string name="update_download_wrong_abi">安装包不支持当前应用的处理器架构</string>
     <string name="update_download_invalid_apk">无法解析下载的安装包</string>
