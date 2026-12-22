@@ -286,6 +286,8 @@
     <string name="update_download_verifying">Verifying update…</string>
     <string name="update_download_wrong_package">This update belongs to a different app.</string>
     <string name="update_download_wrong_version">The downloaded update does not match the requested version.</string>
+    <string name="update_installed_signature_unavailable">Cannot read the signing certificate of the installed app. Update stopped.</string>
+    <string name="update_apk_signature_unavailable">Cannot read the signing certificate of the downloaded APK. Update stopped.</string>
     <string name="update_download_wrong_signature">This update has a different signing certificate and cannot replace this installation.</string>
     <string name="update_download_wrong_abi">This update does not support this installation\'s CPU architecture.</string>
     <string name="update_download_invalid_apk">Unable to read the downloaded update package.</string>

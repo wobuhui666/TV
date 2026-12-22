@@ -33,7 +33,7 @@ final class NextEpisodePreloader {
     }
 
     void prepare(Flag flag, Episode episode, int quality, History history) {
-        if (!PreloadSetting.isNextEpisode() || !host.canPreloadNext()) { clear(); return; }
+        if (!PreloadSetting.isNextEpisode() || host.isRepeatOne() || !host.canPreloadNext()) { clear(); return; }
         VodPlayRequest next = VodPlayRequest.create(host.getVodKey(), flag, episode);
         long now = SystemClock.elapsedRealtime();
         if (next.matches(request) && (future != null && !future.isDone() || result != null && now - completedAt <= MAX_AGE_MS)) return;
@@ -49,7 +49,7 @@ final class NextEpisodePreloader {
                 Constant.TIMEOUT_VOD, false);
         FluentFuture.from(future).addCallback(Task.callback(value -> App.post(() -> {
             if (ticket != generation || host.isHostFinishing()) return;
-            if (!PreloadSetting.isNextEpisode() || !host.canPreloadNext() || !isEligible(value)) {
+            if (!PreloadSetting.isNextEpisode() || host.isRepeatOne() || !host.canPreloadNext() || !isEligible(value)) {
                 clear();
                 return;
             }

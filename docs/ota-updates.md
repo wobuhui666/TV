@@ -12,6 +12,14 @@ https://github.com/wobuhui666/TV/releases/latest/download/leanback.json
 
 下载按当前应用的 mode、ABI 选择安装包。清单包含 APK 的大小和 SHA-256，每个 APK URL 固定到 `build-<run_id>-<run_attempt>`，避免检查完成后又下载到另一个版本。重新运行 workflow 使用新的 attempt tag，不覆盖已发布安装包。GitHub 镜像失败、超时或下载内容校验失败时，继续尝试其他候选，最后回退到 GitHub 官方地址。界面显示当前线路序号及该线路的下载进度，下载完成后显示正在校验。若 APK 已通过清单的 SHA-256 校验，但包名、版本、签名或 ABI 不兼容，则立即结束并提示具体原因；更换镜像仍会取得相同文件，不再重复下载。文件保存失败同样结束本次下载。验证通过后才交给 Android 安装器；取消下载不得触发安装。
 
+标准版（`com.fongmi.android.tv`）读取 `leanback.json`，共存版（`com.wobuhui666.android.tv`）读取 `leanback-coexist.json`，并只下载对应包名和 ABI 的安装包。
+
+部分 Android 9、10 和 13 系统需要 `GET_SIGNATURES` 才会读取下载包的证书。Android 9 及以上查询下载包时同时请求 `GET_SIGNATURES` 和 `GET_SIGNING_CERTIFICATES`，校验时只比较已装应用与下载包的完整当前签名集合。Android 7 和 8 继续使用 `GET_SIGNATURES`。
+
+签名校验分别报告“无法读取当前应用的签名”“无法读取下载的安装包签名”和“签名不同”。前两种表示系统未提供可用的证书，不能据此判断签名不同；三种情况都会停止更新。遇到签名错误，请保留已装应用，并记录当前版本、下载来源、设备型号、Android 版本及完整提示。
+
+ARMv7 共存版签名问题的正式包证书核验、回归与构建结果见 [#158 验证报告](testing/reports/2026-12-21-issue158-ota-signature/README.md)。
+
 清单示例（哈希及大小仅为字段说明）：
 
 ```json

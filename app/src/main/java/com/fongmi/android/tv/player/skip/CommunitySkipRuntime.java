@@ -49,10 +49,11 @@ public final class CommunitySkipRuntime {
         this.apiFactory = apiFactory;
     }
 
-    /** Replay creates a new consumption policy; normal preparation reuses the same episode lookup. */
+    /** Replay resets consumption while retaining the current episode's lookup and known ranges. */
     public void start(Vod media, History history, Episode episode) {
-        stop();
+        Session previous = active;
         prepare(media, history, episode);
+        if (active != null && active == previous && active.policy != null) active.policy.reset();
     }
 
     /** Start identity work while the source resolves its URL, without holding up playback. */

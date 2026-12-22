@@ -672,7 +672,8 @@ jobs:
             # Keep early Back/focus evidence even if later UI/system logs fill the device ring.
             adb logcat -v threadtime HomeTouchScrollTest:I TV-home-focus:D TV-home-back:D '*:S' > "$out/home-focus-logcat.txt" &
             home_focus_logger=$!
-            classes=com.fongmi.android.tv.test.HomeTouchScrollTest,com.fongmi.android.tv.test.CompactHomeIntegrationTest,com.fongmi.android.tv.test.ExperienceModePreviewTest,com.fongmi.android.tv.ui.CompactDiscoveryIntegrationTest,com.fongmi.android.tv.ui.TmdbConnectionSettingsIntegrationTest,com.fongmi.android.tv.db.LibraryMigrationAndroidTest,com.fongmi.android.tv.test.ConscryptLifecycleAndroidTest
+            classes=com.fongmi.android.tv.test.HomeTouchScrollTest,com.fongmi.android.tv.test.CompactHomeIntegrationTest,com.fongmi.android.tv.test.ExperienceModePreviewTest,com.fongmi.android.tv.ui.CompactDiscoveryIntegrationTest,com.fongmi.android.tv.ui.TmdbConnectionSettingsIntegrationTest,com.fongmi.android.tv.db.LibraryMigrationAndroidTest,com.fongmi.android.tv.test.ConscryptLifecycleAndroidTest,com.fongmi.android.tv.player.PlayerRebuildStateTest#pendingRecoveryFollowsThePreparingItemAndStopsOnRelease
+            classes="$classes,com.fongmi.android.tv.player.PlayerRebuildStateTest#automaticRecoveryHonorsExoOnlySources,com.fongmi.android.tv.update.UpdateArchiveAndroidTest"
             adb shell am instrument -w -r -e native_ui_evidence true -e class "$classes" \
               com.fongmi.android.tv.preview.test/androidx.test.runner.AndroidJUnitRunner | tee "$out/core-instrumentation.txt" || core_status=$?
             kill "$home_focus_logger" 2>/dev/null || true
@@ -696,9 +697,11 @@ jobs:
                        'com.fongmi.android.tv.ui.CompactDiscoveryIntegrationTest': 9,
                        'com.fongmi.android.tv.ui.TmdbConnectionSettingsIntegrationTest': 1,
                        'com.fongmi.android.tv.db.LibraryMigrationAndroidTest': 3,
-                       'com.fongmi.android.tv.test.ConscryptLifecycleAndroidTest': 2},
+                       'com.fongmi.android.tv.test.ConscryptLifecycleAndroidTest': 2,
+                       'com.fongmi.android.tv.player.PlayerRebuildStateTest': 2,
+                       'com.fongmi.android.tv.update.UpdateArchiveAndroidTest': 1},
               'library': {'com.fongmi.android.tv.ui.activity.LibraryExperienceAndroidTest': 69,
-                          'com.fongmi.android.tv.ui.activity.LibraryResourcesControllerAndroidTest': 3,
+                          'com.fongmi.android.tv.ui.activity.LibraryResourcesControllerAndroidTest': 8,
                           'com.fongmi.android.tv.source.SourceReliabilityStoreAndroidTest': 2},
           }
           expected_total = sum(sum(classes.values()) for classes in expected.values())
