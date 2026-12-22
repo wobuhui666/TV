@@ -110,7 +110,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 
-public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, CustomKeyDownVod.Listener, TrackDialog.Listener, ParseDialog.Listener, Clock.Callback, com.fongmi.android.tv.ui.dialog.BasePlaybackSideSheetDialog.Listener {
+public class VideoActivity extends TvPlaybackActivity implements VodPlaybackHost, CustomKeyDownVod.Listener, TrackDialog.Listener, ParseDialog.Listener, Clock.Callback, com.fongmi.android.tv.ui.dialog.BasePlaybackSideSheetDialog.Listener {
 
     private static final String HERO_TRANSITION = "jetstream_hero";
     public static final int RESULT_LIBRARY_FAILURE = RESULT_FIRST_USER + 7;
@@ -2345,12 +2345,18 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         return true;
     }
 
+    @Override
+    protected boolean supportsPauseScreensaver() {
+        return isFullscreen();
+    }
+
     private boolean isFullscreen() {
         return fullscreen;
     }
 
     private void setFullscreen(boolean fullscreen) {
         this.fullscreen = fullscreen;
+        resetPauseScreensaver();
     }
 
     public boolean isUseParse() {
@@ -2370,7 +2376,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     @Override
-    public boolean dispatchKeyEvent(KeyEvent event) {
+    protected boolean dispatchPlaybackKeyEvent(KeyEvent event) {
         if (mKeyDown != null && mKeyDown.finishSpeedKey(event)) return true;
         if (mBinding.control.jetstream.consumeSeekConfirmKey(event)) return true;
         if (event.getAction() == KeyEvent.ACTION_DOWN) {
@@ -2386,7 +2392,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
                 && (isPlaybackReady() || KeyUtil.isUpKey(event) || KeyUtil.isDownKey(event) || KeyUtil.isEnterKey(event))) return mKeyDown.onKeyDown(event);
         if (KeyUtil.isMediaFastForward(event)) return onSeekForward();
         if (KeyUtil.isMediaRewind(event)) return onSeekBack();
-        return super.dispatchKeyEvent(event);
+        return super.dispatchPlaybackKeyEvent(event);
     }
 
     @Override

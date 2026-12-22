@@ -632,6 +632,16 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
 
     private final Player.Listener listener = new Player.Listener() {
         @Override
+        public void onEvents(@NonNull Player current, @NonNull Player.Events events) {
+            // MediaController can report a local pause before the underlying player applies it.
+            if (current != sessionPlayer) return;
+            if (events.containsAny(Player.EVENT_IS_PLAYING_CHANGED, Player.EVENT_PLAY_WHEN_READY_CHANGED,
+                    Player.EVENT_PLAYBACK_STATE_CHANGED, Player.EVENT_PLAYBACK_SUPPRESSION_REASON_CHANGED)) {
+                playerCallbacks.forEach(PlayerCallback::onPlaybackStatusChanged);
+            }
+        }
+
+        @Override
         public void onPlaybackStateChanged(int state) {
             if (state == Player.STATE_ENDED && !player.getTimeshift().isActive() && !mediaResolutionGate.isPending() && !(hasNavigationCallback() && isNavigationOwner())) navigateItem(1);
         }
@@ -808,6 +818,9 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
     }
 
     public interface PlayerCallback {
+
+        default void onPlaybackStatusChanged() {
+        }
 
         default void onTimeshiftChanged() {
         }

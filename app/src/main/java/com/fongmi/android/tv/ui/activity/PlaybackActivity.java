@@ -115,6 +115,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
         if (mService == null || isFinishing() || isDestroyed()) return;
         mService.replaceBinding(bindingCallback);
         playbackReplaced = true;
+        updatePlaybackScreen(null);
         reclaimRequested = true;
         pendingResume = null;
         updateNavigationKey();
@@ -517,6 +518,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
     private void onBindingReplaced() {
         if (mService != null && Objects.equals(getPlaybackKey(), player().getKey())) replacedPositionMs = player().getPosition();
         playbackReplaced = true;
+        updatePlaybackScreen(null);
         reclaimRequested = false;
         pendingResume = null;
         onPlaybackOwnershipLost();
@@ -560,6 +562,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
         Player current = player().getPlayer();
         onPlaybackStateChanged(current.getPlaybackState());
         onIsPlayingChanged(current.isPlaying());
+        updatePlaybackScreen(current);
         onVideoSizeChanged(current.getVideoSize());
         mPlayerCallback.onTracksChanged();
         onDecodeChanged();
@@ -717,6 +720,11 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
     private final PlaybackService.PlayerCallback mPlayerCallback = new PlaybackService.PlayerCallback() {
 
         @Override
+        public void onPlaybackStatusChanged() {
+            if (isNativePlaybackCurrent()) updatePlaybackScreen(player().getPlayer());
+        }
+
+        @Override
         public void onTimeshiftChanged() {
             if (isOwner()) PlaybackActivity.this.onTimeshiftChanged();
         }
@@ -732,6 +740,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
                 attachSurface("onPrepare");
                 onVideoSizeChanged(player().getPlayer().getVideoSize());
                 PlaybackActivity.this.onPrepare();
+                updatePlaybackScreen(player().getPlayer());
                 if (shouldPausePlayback()) pausePlayback();
             }
         }
@@ -823,10 +832,12 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
     @Override
     public void onIsPlayingChanged(boolean isPlaying) {
         if (!isNativePlaybackCurrent()) return;
-        isPlaying = player().getPlayer().isPlaying();
-        if (isPlaying) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        else if (!isBuffering()) getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        onPlayingChanged(isPlaying);
+        onPlayingChanged(player().getPlayer().isPlaying());
+    }
+
+    protected void updatePlaybackScreen(@Nullable Player current) {
+        if (current != null && current.isPlaying()) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        else if (current == null || current.getPlaybackState() != Player.STATE_BUFFERING) getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
 
     @Override
@@ -855,6 +866,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
         mService = null;
         localPlaybackRequest = -1;
         playbackReplaced = true;
+        updatePlaybackScreen(null);
         reclaimRequested = false;
         pendingResume = null;
         releaseController();
