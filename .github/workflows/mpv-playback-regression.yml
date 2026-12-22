@@ -2,9 +2,14 @@ name: Build isolated MPV playback regression APKs
 
 on:
   push:
-    branches: [fix/issue119-mpv-replay-refresh-subtitle]
+    branches: [fix/issue119-mpv-replay-refresh-subtitle, 'verify/agent-native152-*']
   workflow_dispatch:
     inputs:
+      application_id:
+        description: Isolated package for MPV regression or issue 152 native long playback
+        type: choice
+        options: [com.fongmi.android.tv.mpv119, com.fongmi.android.tv.p152native]
+        default: com.fongmi.android.tv.mpv119
       application_ref:
         description: Optional application commit for a baseline build; blank uses this workflow commit
         type: string
@@ -36,11 +41,27 @@ jobs:
     timeout-minutes: 75
     env:
       MEDIA3_SOURCE_DIR: ${{ github.workspace }}/.media3
-      TV_APPLICATION_ID: com.fongmi.android.tv.mpv119
+      TV_APPLICATION_ID: ${{ inputs.application_id || (startsWith(github.ref_name, 'verify/agent-native152-') && 'com.fongmi.android.tv.p152native' || 'com.fongmi.android.tv.mpv119') }}
       LINT_BASELINE_SHA: 6d6a4a571ad8a6bd362cb05919bbfd8f0fd7a5ec
       PYTHONDONTWRITEBYTECODE: '1'
 
     steps:
+      - name: Check native long playback configuration
+        if: env.TV_APPLICATION_ID == 'com.fongmi.android.tv.p152native'
+        env:
+          APPLICATION_REF: ${{ inputs.application_ref }}
+          COMPARISON_REF: ${{ inputs.comparison_ref }}
+          SPLICE_SOURCE_RUN: ${{ inputs.splice_source_run }}
+          FULL_VALIDATION: ${{ inputs.full_validation }}
+        run: |
+          python3 - <<'PY'
+          import os
+          if any(os.environ.get(key) for key in ('APPLICATION_REF', 'COMPARISON_REF', 'SPLICE_SOURCE_RUN')):
+              raise SystemExit('Native long playback requires the current app and test fixture; legacy comparison and splice modes are unavailable')
+          if os.environ.get('FULL_VALIDATION') == 'true':
+              raise SystemExit('Use tv-ui-verify for full validation; the legacy lint baseline does not cover native long playback')
+          PY
+
       - name: Checkout application
         uses: actions/checkout@v4
         with:
@@ -76,6 +97,14 @@ jobs:
 
       - name: Configure isolated debug package and SDK 37.0
         run: |
+          python3 - <<'PY'
+          import os
+          assert os.environ['TV_APPLICATION_ID'] in ('com.fongmi.android.tv.mpv119', 'com.fongmi.android.tv.p152native')
+          if os.environ['TV_APPLICATION_ID'].endswith('.p152native'):
+              package = os.environ['TV_APPLICATION_ID'] + '_' + os.environ['GITHUB_RUN_ID'] + '_' + os.environ['GITHUB_RUN_ATTEMPT']
+              with open(os.environ['GITHUB_ENV'], 'a') as stream:
+                  stream.write('TV_APPLICATION_ID=' + package + '\n')
+          PY
           printf 'toolchainVersion=21\n' > gradle/gradle-daemon-jvm.properties
           test -d .media3/build-logic
           test -d .media3/build-logic-settings
@@ -93,8 +122,8 @@ jobs:
                       p.extensions.getByName('androidComponents').finalizeDsl { dsl ->
                           if (dsl.compileSdk == 37) dsl.compileSdkMinor = 0
                           if (p.path == ':app' && pluginId == 'com.android.application') {
-                              dsl.defaultConfig.applicationId = 'com.fongmi.android.tv.mpv119'
-                              dsl.defaultConfig.testApplicationId = 'com.fongmi.android.tv.mpv119.test'
+                              dsl.defaultConfig.applicationId = System.getenv('TV_APPLICATION_ID')
+                              dsl.defaultConfig.testApplicationId = System.getenv('TV_APPLICATION_ID') + '.test'
                               def debugSigning = dsl.signingConfigs.getByName('debug')
                               debugSigning.storeFile = new File(System.getenv('RUNNER_TEMP'), 'mpv119-debug.jks')
                               debugSigning.storePassword = 'android'
@@ -117,7 +146,7 @@ jobs:
               'app': list((root / 'app/build/outputs/apk/leanbackArm64_v8a/debug').glob('*.apk')),
               'test': list((root / 'app/build/outputs/apk/androidTest/leanbackArm64_v8a/debug').glob('*.apk')),
           }
-          app_id = 'com.fongmi.android.tv.mpv119'
+          app_id = os.environ['TV_APPLICATION_ID']
           tools = pathlib.Path(os.environ['ANDROID_HOME']) / 'build-tools/37.0.0'
           destination.mkdir(parents=True)
           metadata = {
@@ -318,7 +347,7 @@ jobs:
           retention-days: 7
 
       - name: Run focused MPV and VOD unit tests
-        if: inputs.full_validation || github.event_name == 'push'
+        if: inputs.full_validation || (github.event_name == 'push' && github.ref_name == 'fix/issue119-mpv-replay-refresh-subtitle')
         run: |
           ./gradlew -I "$RUNNER_TEMP/tv-mpv119.init.gradle" \
             :app:testLeanbackArm64_v8aDebugUnitTest \
@@ -329,7 +358,7 @@ jobs:
           cp -r app/build/test-results/testLeanbackArm64_v8aDebugUnitTest artifacts/focused-unit-tests
 
       - name: Run full app unit tests and compile mobile ARM64
-        if: inputs.full_validation || github.event_name == 'push'
+        if: inputs.full_validation || (github.event_name == 'push' && github.ref_name == 'fix/issue119-mpv-replay-refresh-subtitle')
         run: |
           ./gradlew -I "$RUNNER_TEMP/tv-mpv119.init.gradle" \
             :app:testLeanbackArm64_v8aDebugUnitTest \
@@ -338,7 +367,7 @@ jobs:
             | tee artifacts/commands/full-unit-tests-mobile.log
 
       - name: Compare full lint reports against the fixed baseline
-        if: inputs.full_validation || github.event_name == 'push'
+        if: inputs.full_validation || (github.event_name == 'push' && github.ref_name == 'fix/issue119-mpv-replay-refresh-subtitle')
         run: |
           git fetch --no-tags --depth=1 origin "$LINT_BASELINE_SHA"
           baseline_root="$RUNNER_TEMP/tv-mpv119-lint-baseline"

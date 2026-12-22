@@ -37,7 +37,11 @@
     <string name="library_episode">第 %1$d 集</string>
     <string name="library_episode_title">第 %1$d 集 · %2$s</string>
     <string name="library_episode_missing">未找到对应剧集，请从片源原始列表选择</string>
+    <string name="library_resource_timeout">片源请求超时，请重试或手动选择</string>
+    <string name="library_sources_exhausted">未找到可用片源，请重试或手动选择</string>
+    <string name="library_decode_failed">视频解码失败，请尝试其他资源</string>
     <string name="library_playback_failed">当前资源播放失败，请选择其他资源</string>
+    <string name="library_fallback_failed">播放失败：%1$s；自动换源失败：%2$s</string>
     <string name="library_original_episodes">片源原始剧集</string>
     <string name="library_choose_version">请选择片源版本</string>
     <string name="library_airing">尚未播出</string>

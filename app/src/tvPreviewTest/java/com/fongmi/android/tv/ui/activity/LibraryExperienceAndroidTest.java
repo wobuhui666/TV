@@ -10,6 +10,7 @@ import android.graphics.Color;
 import android.graphics.Rect;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.BitmapDrawable;
+import android.os.Build;
 import android.os.SystemClock;
 import android.view.KeyEvent;
 import android.view.View;
@@ -890,10 +891,27 @@ public final class LibraryExperienceAndroidTest {
                 .anyMatch(filter -> filter.getKey().equals("filter:4K") && filter.getSelected()));
         assertEquals("Changing quality only browses resources", 0, plays.get());
         instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN);
-        await("Down reaches the filtered 4K card", () -> fourK.equals(focused(detail)));
+        awaitFilteredCardFocus(detail, fourK, first);
         instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_UP);
         await("Up returns to the selected quality filter", () -> "filter:4K".equals(focused(detail)));
         assertFocused(detail, "filter:4K");
+
+        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_RIGHT);
+        await("Right reaches the 1080P quality filter", () -> "filter:1080P".equals(focused(detail)));
+        // Deliver both presses before the next frame, while the old 4K row is still composed.
+        main(() -> {
+            for (int code : new int[]{KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_DPAD_DOWN}) {
+                detail.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, code));
+                detail.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, code));
+            }
+        });
+        await("Fast selection replaces the 4K card with the 1080P card", () -> state(detail).getResources().size() == 1
+                && first.equals(state(detail).getResources().get(0).getKey()));
+        awaitFilteredCardFocus(detail, first, fourK);
+        NativeUiEvidence.capture("library-quality-filter-focus");
+        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_UP);
+        await("Up returns to the 1080P filter", () -> "filter:1080P".equals(focused(detail)));
+        assertFocused(detail, "filter:1080P");
         assertEquals("Resource navigation does not start playback", 0, plays.get());
     }
 
@@ -1985,6 +2003,16 @@ public final class LibraryExperienceAndroidTest {
     private void assertFocused(LibraryDetailActivity detail, String key) {
         assertEquals(key, focused(detail));
         assertTrue("TV focus is exposed to accessibility", detailNode(key).isFocused());
+    }
+    private void awaitFilteredCardFocus(LibraryDetailActivity detail, String expected, String removed) {
+        await("Down reaches only the visible filtered card " + expected, () -> {
+            if (!expected.equals(focused(detail))) return false;
+            // The LazyRow replaces an accessibility node at the same index when the filter changes.
+            if (Build.VERSION.SDK_INT >= 33) instrumentation.getUiAutomation().clearCache();
+            UiObject2 card = device.findObject(By.res(expected));
+            return card != null && card.isFocused() && device.findObject(By.res(removed)) == null;
+        });
+        assertFocused(detail, expected);
     }
     private void awaitRestoredPlaybackFocus(LibraryDetailActivity detail, String key) {
         await("Playback return finishes restoring actual focus to " + key, () -> {

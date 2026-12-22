@@ -1,0 +1,44 @@
+{
+  "api": 34,
+  "abi": "x86_64",
+  "core": 112,
+  "supplemental": 11,
+  "total": 123,
+  "passed": true,
+  "sourceCommit": "972d7ffac04b04508570c64959f0aba3020d1155",
+  "groups": [
+    {
+      "name": "core",
+      "passed": true,
+      "instrumentationExitCode": 0,
+      "expectedTests": 33,
+      "completedTests": 33,
+      "classes": {
+        "com.fongmi.android.tv.test.HomeTouchScrollTest": 3,
+        "com.fongmi.android.tv.test.CompactHomeIntegrationTest": 11,
+        "com.fongmi.android.tv.test.ExperienceModePreviewTest": 3,
+        "com.fongmi.android.tv.ui.CompactDiscoveryIntegrationTest": 9,
+        "com.fongmi.android.tv.ui.TmdbConnectionSettingsIntegrationTest": 1,
+        "com.fongmi.android.tv.db.LibraryMigrationAndroidTest": 3,
+        "com.fongmi.android.tv.test.ConscryptLifecycleAndroidTest": 2,
+        "com.fongmi.android.tv.player.PlayerRebuildStateTest": 1
+      },
+      "passedTests": 33,
+      "failedOrSkipped": []
+    },
+    {
+      "name": "library",
+      "passed": true,
+      "instrumentationExitCode": 0,
+      "expectedTests": 79,
+      "completedTests": 79,
+      "classes": {
+        "com.fongmi.android.tv.ui.activity.LibraryExperienceAndroidTest": 69,
+        "com.fongmi.android.tv.ui.activity.LibraryResourcesControllerAndroidTest": 8,
+        "com.fongmi.android.tv.source.SourceReliabilityStoreAndroidTest": 2
+      },
+      "passedTests": 79,
+      "failedOrSkipped": []
+    }
+  ]
+}

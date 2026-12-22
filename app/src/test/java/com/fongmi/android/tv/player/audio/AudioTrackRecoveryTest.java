@@ -6,6 +6,8 @@ import androidx.media3.common.MimeTypes;
 import androidx.media3.common.TrackGroup;
 import androidx.media3.common.Tracks;
 
+import com.fongmi.android.tv.player.engine.SoftwareEngineFallback;
+
 import org.junit.Test;
 
 import java.util.ArrayList;
@@ -89,6 +91,57 @@ public class AudioTrackRecoveryTest {
         assertFalse(AudioTrackRecovery.shouldRetryOnTimeout(true, true, true));
         assertFalse(AudioTrackRecovery.shouldRetryOnTimeout(true, false, false));
         assertFalse(AudioTrackRecovery.shouldRetryOnTimeout(false, true, false));
+    }
+
+    @Test
+    public void failedTimeoutFallbackDoesNotTriggerAnotherSwitchFromAudioRecovery() {
+        SoftwareEngineFallback fallback = new SoftwareEngineFallback();
+        assertTrue(AudioTrackRecovery.shouldRetryOnTimeout(true, true, !fallback.canAttempt()));
+        assertTrue(fallback.tryFallback());
+        fallback.onEngineCreated(false);
+        Tracks tracks = tracks(true, C.FORMAT_UNSUPPORTED_TYPE, false);
+
+        assertFalse(AudioTrackRecovery.shouldRetryOnTimeout(true, true, !fallback.canAttempt()));
+        assertEquals(AudioTrackRecovery.Action.NOTIFY_ONLY,
+                AudioTrackRecovery.decide(tracks, false, true, fallback.canAttempt(), 0));
+    }
+
+    @Test
+    public void spentEngineFallbackStillAllowsOneSupportedTrackReselection() {
+        SoftwareEngineFallback fallback = new SoftwareEngineFallback();
+        assertTrue(fallback.tryFallback());
+        fallback.onEngineCreated(false);
+        Tracks tracks = tracks(true, C.FORMAT_HANDLED, false);
+
+        assertEquals(AudioTrackRecovery.Action.RESELECT_TRACK,
+                AudioTrackRecovery.decide(tracks, false, true, fallback.canAttempt(), 0));
+        assertEquals(AudioTrackRecovery.Action.NOTIFY_ONLY,
+                AudioTrackRecovery.decide(tracks, false, true, fallback.canAttempt(), 1));
+    }
+
+    @Test
+    public void manualExoChoiceIsNotUndoneByAudioRecoveryOrTimeout() {
+        SoftwareEngineFallback fallback = new SoftwareEngineFallback();
+        assertTrue(fallback.tryFallback());
+        fallback.onEngineCreated(true);
+        fallback.stopAutomaticFallback();
+        Tracks tracks = tracks(true, C.FORMAT_UNSUPPORTED_TYPE, false);
+
+        assertEquals(AudioTrackRecovery.Action.NOTIFY_ONLY,
+                AudioTrackRecovery.decide(tracks, false, true, fallback.canAttempt(), 1));
+        assertFalse(AudioTrackRecovery.shouldRetryOnTimeout(true, true, !fallback.canAttempt()));
+    }
+
+    @Test
+    public void audioFallbackConsumesTheTimeoutAttemptEvenWhenMpvCreationFails() {
+        SoftwareEngineFallback fallback = new SoftwareEngineFallback();
+        Tracks tracks = tracks(true, C.FORMAT_UNSUPPORTED_TYPE, false);
+        assertEquals(AudioTrackRecovery.Action.SWITCH_ENGINE,
+                AudioTrackRecovery.decide(tracks, false, true, fallback.canAttempt(), 0));
+        assertTrue(fallback.tryFallback());
+        fallback.onEngineCreated(false);
+
+        assertFalse(AudioTrackRecovery.shouldRetryOnTimeout(true, true, !fallback.canAttempt()));
     }
 
     @Test

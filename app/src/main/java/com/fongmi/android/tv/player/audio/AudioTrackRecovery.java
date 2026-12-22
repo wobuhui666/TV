@@ -43,11 +43,12 @@ public final class AudioTrackRecovery {
     /**
      * Exo can also stall before it reports any track at all — a Matroska DTS stream did on the test
      * device — which ends in the play timeout instead of the unrendered-audio path. One retry on the
-     * software engine is allowed for that, and only once.
+     * software engine is allowed for that, and only once. A failed creation or manual engine choice
+     * must keep that fallback blocked for the rest of the current playback.
      */
     public static boolean shouldRetryOnTimeout(boolean engineIsExo, boolean softwareEngineUsable,
-            boolean alreadyUsingSoftwareEngine) {
-        return engineIsExo && softwareEngineUsable && !alreadyUsingSoftwareEngine;
+            boolean softwareEngineFallbackBlocked) {
+        return engineIsExo && softwareEngineUsable && !softwareEngineFallbackBlocked;
     }
 
     /**

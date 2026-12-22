@@ -257,7 +257,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
         if (view instanceof ViewGroup group) for (int i = 0; i < group.getChildCount(); i++) collectActionFocusViews(group.getChildAt(i), views, false);
     }
 
-    protected boolean isIdle() {
+    public boolean isIdle() {
         return isPlaybackState(Player.STATE_IDLE);
     }
 

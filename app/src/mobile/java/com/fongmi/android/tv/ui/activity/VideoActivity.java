@@ -564,6 +564,11 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, C
     }
 
     @Override
+    public boolean isRepeatOne() {
+        return isNativePlaybackCurrent() && player().isRepeatOne();
+    }
+
+    @Override
     public void usePushId(String id) {
         getIntent().putExtra("key", SiteApi.PUSH).putExtra("id", id);
     }
@@ -1046,6 +1051,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, C
 
     @Override
     public void onRepeatModeChanged(int repeatMode) {
+        if (mVod != null) mVod.clearPreload();
         mBinding.control.action.repeat.setSelected(player().isRepeatOne());
     }
 
@@ -1405,8 +1411,8 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, C
     }
 
     @Override
-    protected void onPlaybackPositionDiscontinuity() {
-        if (mVod != null) mVod.onSeek();
+    public void onPositionDiscontinuity(Player.PositionInfo oldPosition, Player.PositionInfo newPosition, int reason) {
+        if (isNativePlaybackCurrent() && mVod != null) mVod.onPositionDiscontinuity(oldPosition, newPosition, reason);
     }
 
     @Override
@@ -1432,6 +1438,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, C
     @Override
     protected void onPlaybackOwnershipLost() {
         mClock.setCallback(null);
+        if (mVod != null) mVod.stopCommunitySkip();
     }
 
     @Override

@@ -204,6 +204,28 @@ public class UpdateDownloaderTest {
         }
     }
 
+    @Test public void unreadableSignaturesStopVerifiedDownloadsAndPreserveTheReason() throws Exception {
+        for (UpdateApkValidator.Reason reason : new UpdateApkValidator.Reason[]{
+                UpdateApkValidator.Reason.INSTALLED_SIGNATURE_UNAVAILABLE,
+                UpdateApkValidator.Reason.APK_SIGNATURE_UNAVAILABLE}) {
+            try (MockWebServer server = new MockWebServer()) {
+                server.enqueue(response(APK)); server.enqueue(response(APK));
+                List<Integer> progress = new ArrayList<>();
+                UpdateApkValidator.ValidationException failure = assertThrows(UpdateApkValidator.ValidationException.class,
+                        () -> downloader().download(sources(server), target(), APK.length, hash(APK), file -> {
+                            String[] signers = {"release"};
+                            UpdateApkValidator.validateSigners(
+                                    reason == UpdateApkValidator.Reason.INSTALLED_SIGNATURE_UNAVAILABLE ? null : signers,
+                                    reason == UpdateApkValidator.Reason.APK_SIGNATURE_UNAVAILABLE ? null : signers);
+                        }, progress::add));
+                assertEquals(reason, failure.getReason());
+                assertEquals(1, server.getRequestCount());
+                assertFalse(progress.contains(100));
+                assertClean();
+            }
+        }
+    }
+
     @Test public void unverifiedApkValidationFailureStillFallsBack() throws Exception {
         try (MockWebServer server = new MockWebServer()) {
             server.enqueue(response(APK)); server.enqueue(response(APK));

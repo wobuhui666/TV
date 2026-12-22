@@ -14,6 +14,26 @@ Media3 source: `release-1.11.0-fongmi`, `3c2cbe8ac742c2fe15eff52f03eeb3b1b648848
 - Exo renders original ASS styles/animation with real libass, including Matroska font attachments and external ASS files. Primary and secondary text streams are independently selected; turning off the primary leaves the secondary active. Advanced subtitle settings offer native Material controls and SAF font import. MPV uses its native secondary-sid, style and font controls. Existing primary track preferences, subtitle offsets and AI overlays remain in place.
 - Audio track settings expose off/dialogue/night/music/custom profiles, five EQ bands, multichannel center gain, loudness normalization and a limiter. Exo processes PCM after the AI tap; enabling effects disables encoded passthrough for that sink, and disabling restores the configured behavior. MPV applies a named lavfi filter chain, preserving other filters and its previous passthrough setting. Settings changes preserve pause and position.
 
+## Playback recovery and repeat
+
+Timeout and missing-audio recovery share one automatic MPV attempt per playback
+request. If MPV creation falls back to Exo, that attempt remains spent when the
+same item is prepared or rebuilt again. An explicit engine choice clears the
+automatic target and takes priority for the remainder of that request. Rebuilds
+preserve position, pause state, speed and repeat mode; a new playback request
+resets recovery.
+
+Repeat-one restarts the current episode at a configured credit boundary or at
+the natural end. Each repetition resets credit and community-skip state and
+applies the configured opening skip. Seeking before credits allows another
+natural crossing; seeks into credits retain the guard. Explicit replay ignores
+the source's suggested resume position and starts at zero when opening and credit
+boundaries overlap. Manual navigation selects the requested episode. TV and
+mobile use the shared VOD controller for these decisions.
+
+The [2026-12-20 verification report](testing/reports/2026-12-20-playback-recovery/README.md)
+records the tested source, builds, regression checks and native playback limits.
+
 <a id="mpv-control-bar-spectrum"></a>
 
 ## Control-bar spectrum

@@ -17,7 +17,7 @@
     <string name="library_searching">正在查找资源…</string>
     <string name="library_resolving">正在选择播放资源…</string>
     <string name="library_no_resources">暂未找到相关资源</string>
-    <string name="library_resource_error">部分片源请求失败，可重试或手动选择</string>
+    <string name="library_resource_error">Some source requests failed. Retry or choose a source manually.</string>
     <string name="library_resources">播放资源</string>
     <string name="library_resource_count">找到 %1$d 个资源</string>
     <string name="library_source_supplement">片源补充</string>
@@ -36,10 +36,14 @@
     <string name="library_specials">特别篇</string>
     <string name="library_episode">第 %1$d 集</string>
     <string name="library_episode_title">第 %1$d 集 · %2$s</string>
-    <string name="library_episode_missing">未找到对应剧集，请从片源原始列表选择</string>
-    <string name="library_playback_failed">当前资源播放失败，请选择其他资源</string>
+    <string name="library_episode_missing">No matching episode found. Choose from the original source list.</string>
+    <string name="library_resource_timeout">Source request timed out. Retry or choose a source manually.</string>
+    <string name="library_sources_exhausted">No usable source found. Retry or choose a source manually.</string>
+    <string name="library_decode_failed">Video decoding failed. Try another source.</string>
+    <string name="library_playback_failed">This source failed to play. Choose another source.</string>
+    <string name="library_fallback_failed">Playback failed: %1$s. Automatic source switch failed: %2$s</string>
     <string name="library_original_episodes">片源原始剧集</string>
-    <string name="library_choose_version">请选择片源版本</string>
+    <string name="library_choose_version">Choose a source version</string>
     <string name="library_airing">尚未播出</string>
     <string name="library_cast">演职员</string>
     <string name="library_genres">分类</string>

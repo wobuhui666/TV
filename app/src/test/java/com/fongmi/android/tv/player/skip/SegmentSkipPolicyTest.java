@@ -44,6 +44,21 @@ public class SegmentSkipPolicyTest {
     }
 
     @Test
+    public void shouldReuseBothRangesForAnotherPlaybackPass() {
+        SkipSegment credits = new SkipSegment(SkipSegment.Type.CREDITS, 1_600_000, 1_750_000, "fixture");
+        SegmentSkipPolicy policy = new SegmentSkipPolicy(List.of(intro(), credits), DURATION);
+        assertEquals(170_000, policy.target(100_000, DURATION, false, false));
+        assertEquals(1_750_000, policy.target(1_610_000, DURATION, false, false));
+
+        policy.reset();
+
+        assertEquals(C.TIME_UNSET, policy.target(0, DURATION, false, false));
+        assertEquals(170_000, policy.target(100_000, DURATION, false, false));
+        assertEquals(C.TIME_UNSET, policy.target(100_000, DURATION, false, false));
+        assertEquals(1_750_000, policy.target(1_610_000, DURATION, false, false));
+    }
+
+    @Test
     public void shouldPreserveConsumedIntroWhenCreditsArriveLater() {
         SegmentSkipPolicy policy = new SegmentSkipPolicy(List.of(intro()), DURATION);
         assertEquals(170_000, policy.target(100_000, DURATION, false, false));
