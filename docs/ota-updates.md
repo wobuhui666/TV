@@ -16,6 +16,8 @@ https://github.com/wobuhui666/TV/releases/latest/download/leanback.json
 
 签名校验分别报告“无法读取当前应用的签名”“无法读取下载的安装包签名”和“签名不同”。前两种表示系统未提供可用的证书，不能据此判断签名不同；三种情况都会停止更新。遇到签名错误，请保留已装应用，并记录当前版本、下载来源、设备型号、Android 版本及完整提示。
 
+ARMv7 共存版签名问题的正式包证书核验、回归与构建结果见 [#158 验证报告](testing/reports/2026-12-21-issue158-ota-signature/README.md)。
+
 清单示例（哈希及大小仅为字段说明）：
 
 ```json
