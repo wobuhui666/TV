@@ -3,6 +3,7 @@ package com.fongmi.android.tv.ui.activity
 import android.os.Looper
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.fongmi.android.tv.R
 import com.fongmi.android.tv.bean.Episode
 import com.fongmi.android.tv.bean.Flag
 import com.fongmi.android.tv.bean.Site
@@ -18,10 +19,190 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicInteger
 
 @RunWith(AndroidJUnit4::class)
 class LibraryResourcesControllerAndroidTest {
+    @Test
+    fun exhaustedFallbackKeepsPlaybackFailureAndANewSelectionStartsClean() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val finished = CountDownLatch(1)
+        val source = Vod().apply {
+            name = "Fixture"; id = "playback"; site = Site.get("fixture-playback", "Fixture")
+            flags = listOf(Flag("one").apply { episodes.add(Episode.create("第1集", "one")) })
+        }
+        val failures = mutableListOf<Pair<Int, Int>>()
+        lateinit var controller: LibraryResourcesController
+        controller = LibraryResourcesController(object : LibraryResourcesController.Listener {
+            override fun onResources(resources: List<Vod>, running: Boolean, partialError: Boolean) = Unit
+            override fun onSelected(source: Vod, flag: Flag, episode: Episode) { throw AssertionError("Must not play") }
+            override fun onSelectionFailed(source: Vod?, playbackMessage: Int, selectionMessage: Int) {
+                assertTrue(Looper.myLooper() == Looper.getMainLooper())
+                assertFalse(controller.isSelecting)
+                failures.add(playbackMessage to selectionMessage)
+                if (failures.size == 2) finished.countDown()
+            }
+        })
+        try {
+            instrumentation.runOnMainSync {
+                controller.seed(listOf(source))
+                controller.metadata(source.name, emptyList(), "", false, 1, null, source, emptySet())
+                controller.playbackFailed(source, R.string.error_play_timeout)
+                controller.retryAfterPlayback(EpisodeTarget.coordinate(1, 1))
+                assertEquals(listOf(R.string.error_play_timeout to R.string.library_sources_exhausted), failures)
+                controller.seed(listOf(source))
+                controller.choose(EpisodeTarget.coordinate(1, 2), null)
+            }
+            assertTrue(finished.await(5, TimeUnit.SECONDS))
+            assertEquals(listOf(R.string.error_play_timeout to R.string.library_sources_exhausted, 0 to R.string.library_episode_missing), failures)
+        } finally { instrumentation.runOnMainSync { controller.close() } }
+    }
+
+    @Test
+    fun candidateRequestErrorsAreDeliveredOnMainAndDoNotReportMissingEpisodes() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        for ((problem, expected) in listOf(TimeoutException() to R.string.library_resource_timeout,
+            IllegalStateException() to R.string.library_resource_error)) {
+            val finished = CountDownLatch(1)
+            val source = fixture("request-error", object : Episode() {
+                override fun getName() = "第1集"
+                override fun getUrl() = "one"
+                override fun getLabel(): EpisodeLabel { throw problem }
+            })
+            lateinit var controller: LibraryResourcesController
+            controller = LibraryResourcesController(object : LibraryResourcesController.Listener {
+                override fun onResources(resources: List<Vod>, running: Boolean, partialError: Boolean) = Unit
+                override fun onSelected(source: Vod, flag: Flag, episode: Episode) { throw AssertionError("Must not play") }
+                override fun onSelectionFailed(source: Vod?, playbackMessage: Int, selectionMessage: Int) {
+                    assertTrue(Looper.myLooper() == Looper.getMainLooper())
+                    assertFalse(controller.isSelecting)
+                    assertEquals(0, playbackMessage)
+                    assertEquals(expected, selectionMessage)
+                    finished.countDown()
+                }
+            })
+            try {
+                instrumentation.runOnMainSync {
+                    controller.seed(listOf(source))
+                    controller.metadata(source.name, emptyList(), "", false, 1, null, source, emptySet())
+                    controller.choose(EpisodeTarget.coordinate(1, 1), null)
+                }
+                assertTrue(finished.await(5, TimeUnit.SECONDS))
+            } finally { instrumentation.runOnMainSync { controller.close() } }
+        }
+    }
+
+    @Test
+    fun canceledRequestCannotAttachItsTimeoutToANewManualSelection() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val completed = CountDownLatch(1)
+        val failures = AtomicInteger()
+        val old = fixture("old-request", object : Episode() {
+            override fun getName() = "第1集"
+            override fun getUrl() = "one"
+            override fun getLabel(): EpisodeLabel {
+                entered.countDown()
+                try { release.await(10, TimeUnit.SECONDS) } catch (_: InterruptedException) { }
+                throw TimeoutException()
+            }
+        })
+        val replacement = fixture("replacement", Episode.create("第9集", "nine"))
+        lateinit var controller: LibraryResourcesController
+        controller = LibraryResourcesController(object : LibraryResourcesController.Listener {
+            override fun onResources(resources: List<Vod>, running: Boolean, partialError: Boolean) = Unit
+            override fun onSelected(source: Vod, flag: Flag, episode: Episode) { throw AssertionError("Must not play") }
+            override fun onSelectionFailed(source: Vod?, playbackMessage: Int, selectionMessage: Int) {
+                assertEquals(replacement.id, source?.id)
+                assertEquals(0, playbackMessage)
+                assertEquals(R.string.library_episode_missing, selectionMessage)
+                assertFalse(controller.isSelecting)
+                failures.incrementAndGet()
+                completed.countDown()
+            }
+        })
+        try {
+            instrumentation.runOnMainSync {
+                controller.seed(listOf(old, replacement))
+                controller.metadata(old.name, emptyList(), "", false, 1, null, old, emptySet())
+                controller.choose(EpisodeTarget.coordinate(1, 1), old)
+            }
+            assertTrue(entered.await(5, TimeUnit.SECONDS))
+            instrumentation.runOnMainSync {
+                controller.cancelSelection()
+                controller.choose(EpisodeTarget.coordinate(1, 2), replacement)
+            }
+            release.countDown()
+            assertTrue(completed.await(5, TimeUnit.SECONDS))
+            instrumentation.waitForIdleSync()
+            assertEquals(1, failures.get())
+        } finally {
+            release.countDown()
+            instrumentation.runOnMainSync { controller.close() }
+        }
+    }
+
+    @Test
+    fun directOriginalListPlaybackClearsAnEarlierPlaybackFailure() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val source = fixture("manual-replay", Episode.create("第1集", "one"))
+        val failures = mutableListOf<Pair<Int, Int>>()
+        val controller = LibraryResourcesController(object : LibraryResourcesController.Listener {
+            override fun onResources(resources: List<Vod>, running: Boolean, partialError: Boolean) = Unit
+            override fun onSelected(source: Vod, flag: Flag, episode: Episode) { throw AssertionError("Must not play") }
+            override fun onSelectionFailed(source: Vod?, playbackMessage: Int, selectionMessage: Int) {
+                failures.add(playbackMessage to selectionMessage)
+            }
+        })
+        try {
+            instrumentation.runOnMainSync {
+                controller.seed(listOf(source))
+                controller.metadata(source.name, emptyList(), "", false, 1, null, source, emptySet())
+                controller.playbackFailed(source, R.string.error_play_timeout)
+                controller.beginManualPlayback(source)
+                controller.playbackFailed(source, R.string.library_decode_failed)
+                controller.retryAfterPlayback(EpisodeTarget.coordinate(1, 1))
+                assertEquals(listOf(R.string.library_decode_failed to R.string.library_sources_exhausted), failures)
+                controller.cancelSelection()
+                controller.playbackFailed(source, R.string.error_play_timeout)
+                controller.retryAfterPlayback(EpisodeTarget.coordinate(1, 2))
+                assertEquals(listOf(R.string.library_decode_failed to R.string.library_sources_exhausted,
+                    R.string.error_play_timeout to R.string.library_sources_exhausted), failures)
+            }
+        } finally { instrumentation.runOnMainSync { controller.close() } }
+    }
+
+    @Test
+    fun seasonMetadataRefreshPreservesTheAutomaticFallbackFailure() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val source = fixture("season-refresh", Episode.create("第1集", "one"))
+        val failures = mutableListOf<Pair<Int, Int>>()
+        val controller = LibraryResourcesController(object : LibraryResourcesController.Listener {
+            override fun onResources(resources: List<Vod>, running: Boolean, partialError: Boolean) = Unit
+            override fun onSelected(source: Vod, flag: Flag, episode: Episode) { throw AssertionError("Must not play") }
+            override fun onSelectionFailed(source: Vod?, playbackMessage: Int, selectionMessage: Int) {
+                failures.add(playbackMessage to selectionMessage)
+            }
+        })
+        try {
+            instrumentation.runOnMainSync {
+                controller.seed(listOf(source))
+                controller.metadata(source.name, emptyList(), "", false, 1, null, source, emptySet())
+                controller.playbackFailed(source, R.string.error_play_url)
+                controller.metadata(source.name, emptyList(), "", false, 2, null, source, emptySet())
+                controller.retryAfterPlayback(EpisodeTarget.coordinate(2, 1))
+                assertEquals(listOf(R.string.error_play_url to R.string.library_sources_exhausted), failures)
+            }
+        } finally { instrumentation.runOnMainSync { controller.close() } }
+    }
+
+    private fun fixture(id: String, episode: Episode) = Vod().apply {
+        name = "Fixture"; this.id = id; site = Site.get("fixture-$id", "Fixture")
+        flags = listOf(Flag("one").apply { episodes.add(episode) })
+    }
+
     @Test
     fun manualVersionsKeepChoicesAfterAutomaticPreparation() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -35,7 +216,7 @@ class LibraryResourcesControllerAndroidTest {
         }
         val controller = LibraryResourcesController(object : LibraryResourcesController.Listener {
             override fun onResources(resources: List<Vod>, running: Boolean, partialError: Boolean) = Unit
-            override fun onSelectionFailed(source: Vod?) { throw AssertionError("Unexpected failure") }
+            override fun onSelectionFailed(source: Vod?, playbackMessage: Int, selectionMessage: Int) { throw AssertionError("Unexpected failure") }
             override fun onSelected(source: Vod, flag: Flag, episode: Episode) { plays.incrementAndGet() }
             override fun onPrepared(source: Vod, flag: Flag, episode: Episode) { prepared.countDown() }
             override fun onVersionsLoaded(versions: LibrarySourceVersions, single: SmartSourceSelector.FlagSelection?) {
@@ -68,7 +249,7 @@ class LibraryResourcesControllerAndroidTest {
         }
         val controller = LibraryResourcesController(object : LibraryResourcesController.Listener {
             override fun onResources(resources: List<Vod>, running: Boolean, partialError: Boolean) = Unit
-            override fun onSelectionFailed(source: Vod?) { throw AssertionError("Unexpected failure") }
+            override fun onSelectionFailed(source: Vod?, playbackMessage: Int, selectionMessage: Int) { throw AssertionError("Unexpected failure") }
             override fun onSelected(source: Vod, flag: Flag, episode: Episode) { throw AssertionError("Must not play") }
             override fun onVersionsLoaded(versions: LibrarySourceVersions, single: SmartSourceSelector.FlagSelection?) {
                 assertEquals(1, versions.fileCount)
@@ -120,7 +301,7 @@ class LibraryResourcesControllerAndroidTest {
                 assertEquals("fixture-episode-2", selectedEpisode.url)
                 completed.countDown()
             }
-            override fun onSelectionFailed(source: Vod?) { failures.incrementAndGet(); completed.countDown() }
+            override fun onSelectionFailed(source: Vod?, playbackMessage: Int, selectionMessage: Int) { failures.incrementAndGet(); completed.countDown() }
         })
         try {
             instrumentation.runOnMainSync {

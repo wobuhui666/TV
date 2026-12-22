@@ -20,6 +20,11 @@ public final class SegmentSkipPolicy {
         this.matchedDurationMs = matchedDurationMs;
     }
 
+    /** A new playback pass may consume the same ranges again, without another provider lookup. */
+    public void reset() {
+        skipped.clear();
+    }
+
     /** Provider supplements must not make an already skipped range skip again after a rewind. */
     public void updateSegments(List<SkipSegment> segments) {
         this.segments = List.copyOf(segments);

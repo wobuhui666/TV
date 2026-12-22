@@ -1,0 +1,259 @@
+{
+  "sourceCommit": "fc5166c54c40b33e10f3b184ee6d7d8e85cbd2de",
+  "sourceTree": "c0bd41b082945d966b25de648c89b8c19beed911",
+  "baseCommit": "884e6fe6ed4379476cfa782164b53b71ec5d1b11",
+  "runs": [
+    {
+      "task": "test",
+      "id": 51089505830,
+      "sha": "fc5166c54c40b33e10f3b184ee6d7d8e85cbd2de",
+      "ref": "verify/agent-test-2530dbe11095",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/wobuhui666/TV/actions/runs/51089505830"
+    },
+    {
+      "task": "tv",
+      "id": 51089836397,
+      "sha": "fc5166c54c40b33e10f3b184ee6d7d8e85cbd2de",
+      "ref": "verify/agent-test-2530dbe11095",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/wobuhui666/TV/actions/runs/51089836397"
+    },
+    {
+      "task": "mobile",
+      "id": 51089843300,
+      "sha": "fc5166c54c40b33e10f3b184ee6d7d8e85cbd2de",
+      "ref": "verify/agent-test-2530dbe11095",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/wobuhui666/TV/actions/runs/51089843300"
+    },
+    {
+      "task": "lint",
+      "id": 51089847047,
+      "sha": "fc5166c54c40b33e10f3b184ee6d7d8e85cbd2de",
+      "ref": "verify/agent-test-2530dbe11095",
+      "status": "completed",
+      "conclusion": "failure",
+      "url": "https://github.com/wobuhui666/TV/actions/runs/51089847047"
+    },
+    {
+      "task": "signed",
+      "id": 51090374887,
+      "sha": "fc5166c54c40b33e10f3b184ee6d7d8e85cbd2de",
+      "ref": "verify/agent-test-2530dbe11095",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/wobuhui666/TV/actions/runs/51090374887"
+    },
+    {
+      "task": "lint-baseline",
+      "id": 51092203042,
+      "sha": "884e6fe6ed4379476cfa782164b53b71ec5d1b11",
+      "ref": "ui/apple-tv-redesign",
+      "status": "completed",
+      "conclusion": "failure",
+      "url": "https://github.com/wobuhui666/TV/actions/runs/51092203042"
+    }
+  ],
+  "junit": {
+    "modules": {
+      "quickjs": {
+        "suites": 8,
+        "tests": 29,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "catvod": {
+        "suites": 32,
+        "tests": 263,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      },
+      "app": {
+        "suites": 198,
+        "tests": 1542,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0
+      }
+    },
+    "update_suites": [
+      {
+        "name": "com.fongmi.android.tv.update.UpdateManifestTest",
+        "tests": "11",
+        "failures": "0",
+        "errors": "0",
+        "skipped": "0"
+      },
+      {
+        "name": "com.fongmi.android.tv.update.UpdatePolicyTest",
+        "tests": "10",
+        "failures": "0",
+        "errors": "0",
+        "skipped": "0"
+      },
+      {
+        "name": "com.fongmi.android.tv.update.UpdateSourcesTest",
+        "tests": "5",
+        "failures": "0",
+        "errors": "0",
+        "skipped": "0"
+      },
+      {
+        "name": "com.fongmi.android.tv.update.UpdateRepositoryTest",
+        "tests": "11",
+        "failures": "0",
+        "errors": "0",
+        "skipped": "0"
+      },
+      {
+        "name": "com.fongmi.android.tv.update.UpdateDownloaderTest",
+        "tests": "27",
+        "failures": "0",
+        "errors": "0",
+        "skipped": "0"
+      },
+      {
+        "name": "com.fongmi.android.tv.update.UpdateApkValidatorTest",
+        "tests": "7",
+        "failures": "0",
+        "errors": "0",
+        "skipped": "0"
+      }
+    ]
+  },
+  "lintComparison": {
+    "baselineSha": "884e6fe6ed4379476cfa782164b53b71ec5d1b11",
+    "currentSha": "fc5166c54c40b33e10f3b184ee6d7d8e85cbd2de",
+    "baselineCounts": {
+      "Error": 109,
+      "Warning": 414,
+      "Hint": 6
+    },
+    "currentCounts": {
+      "Error": 108,
+      "Warning": 414,
+      "Hint": 6
+    },
+    "newErrors": [],
+    "newWarnings": [],
+    "passed": true
+  },
+  "debugApks": [
+    {
+      "kind": "tv",
+      "file": "app-leanback-arm64_v8a-debug.apk",
+      "size": 119464026,
+      "sha256": "f6ac75f8f25ab987c5f92e172453cdfff02213e7acc40eb4cac0f8ed4801aa5b",
+      "package_name": "com.fongmi.android.tv.agent",
+      "version_code": 587,
+      "version_name": "5.8.7",
+      "abis": [
+        "arm64-v8a"
+      ],
+      "signature_verified": true,
+      "run_id": 51089836397
+    },
+    {
+      "kind": "mobile",
+      "file": "app-mobile-arm64_v8a-debug.apk",
+      "size": 106284067,
+      "sha256": "8aaec6de9048418c40e408bf25698b396cce6ca8f8db99a052fffa7cec5764fb",
+      "package_name": "com.fongmi.android.tv.agent",
+      "version_code": 587,
+      "version_name": "5.8.7",
+      "abis": [
+        "arm64-v8a"
+      ],
+      "signature_verified": true,
+      "run_id": 51089843300
+    }
+  ],
+  "signedApks": {
+    "sourceCommit": "fc5166c54c40b33e10f3b184ee6d7d8e85cbd2de",
+    "runId": 51090374887,
+    "runUrl": "https://github.com/wobuhui666/TV/actions/runs/51090374887",
+    "certificateMatchesPreviousOfficialRelease": true,
+    "previousRelease": "build-50493792213-2",
+    "files": [
+      {
+        "file": "leanback-arm64_v8a-coexist.apk",
+        "applicationId": "com.wobuhui666.android.tv",
+        "abi": "arm64-v8a",
+        "versionCode": 221115067,
+        "versionName": "5.8.7+20261222.150427",
+        "size": 107194883,
+        "sha256": "a84cba2d211991f32bf71d73dea7b4d23b14f07cb91cb58a72abccc9b0165a3d",
+        "signingCertificateSha256": "d02c97644246b64be6d3971c7a6604f95b06232d7c33a4333f9b00660a8f7d28",
+        "v2Verified": true,
+        "newSigningReasonsInDex": true
+      },
+      {
+        "file": "leanback-arm64_v8a.apk",
+        "applicationId": "com.fongmi.android.tv",
+        "abi": "arm64-v8a",
+        "versionCode": 221115067,
+        "versionName": "5.8.7+20261222.150427",
+        "size": 107195087,
+        "sha256": "04f4c6a252f81d62277c8465cce6c27cc0b0c54fd84195d48d12cc8869327753",
+        "signingCertificateSha256": "d02c97644246b64be6d3971c7a6604f95b06232d7c33a4333f9b00660a8f7d28",
+        "v2Verified": true,
+        "newSigningReasonsInDex": true
+      },
+      {
+        "file": "leanback-armeabi_v7a-coexist.apk",
+        "applicationId": "com.wobuhui666.android.tv",
+        "abi": "armeabi-v7a",
+        "versionCode": 221115067,
+        "versionName": "5.8.7+20261222.150427",
+        "size": 103514681,
+        "sha256": "56713da8d70387ff83978b0937a1b52f851f0086729ebd46d49cb58356f66b37",
+        "signingCertificateSha256": "d02c97644246b64be6d3971c7a6604f95b06232d7c33a4333f9b00660a8f7d28",
+        "v2Verified": true,
+        "newSigningReasonsInDex": true
+      },
+      {
+        "file": "leanback-armeabi_v7a.apk",
+        "applicationId": "com.fongmi.android.tv",
+        "abi": "armeabi-v7a",
+        "versionCode": 221115067,
+        "versionName": "5.8.7+20261222.150427",
+        "size": 103514853,
+        "sha256": "98578ca23267976768f8b23609a8f345bf15621d155eb07e5df540a3249b3de5",
+        "signingCertificateSha256": "d02c97644246b64be6d3971c7a6604f95b06232d7c33a4333f9b00660a8f7d28",
+        "v2Verified": true,
+        "newSigningReasonsInDex": true
+      }
+    ]
+  },
+  "additionalTests": {
+    "otaRelease": {
+      "tests": 14,
+      "passed": true
+    },
+    "gsonVersions": {
+      "2.2.4": 22,
+      "2.8.5": 22,
+      "2.14.0": 22
+    },
+    "gsonApiProductionClasses": 2303,
+    "pythonSpiderApiTests": 12
+  },
+  "sourceSha256": {
+    "app/src/main/java/com/fongmi/android/tv/Updater.java": "09c6fc5ca6e33fd2fc2d6d6ebb233c35766eb8a025fa60565625eceb0b7e9fda",
+    "app/src/main/java/com/fongmi/android/tv/update/UpdateApkValidator.java": "c83587f39de21b0cc0d90472f73692310f24eb7a4959e18a95f0cef8e75e468f",
+    "app/src/test/java/com/fongmi/android/tv/update/UpdateApkValidatorTest.java": "d3260b6464ff2a0e797ddbba5092e441cec67e5a35283af6f553a9153b390dc2",
+    "app/src/test/java/com/fongmi/android/tv/update/UpdateDownloaderTest.java": "00ff6f4475352d68bfaf351cc87a89d669aadd32ddfb79e833220a06153a8fc4"
+  },
+  "coverageLimits": [
+    "No physical Android device was connected.",
+    "The reporter's installed APK and Android PackageManager signing data were not available.",
+    "Lint still reports existing repository issues.",
+    "Signed APKs are build artifacts; this run did not update the production OTA release."
+  ]
+}

@@ -17,6 +17,8 @@ final class VodEndingPolicy {
     }
 
     public boolean update(long positionMs, long durationMs, long endingMs) {
+        // A rewind before the credits starts another traversal; landing inside them never skips.
+        if (positionMs >= 0 && isValidEnding(durationMs, endingMs) && positionMs < durationMs - endingMs) triggered = false;
         boolean shouldAdvance = !triggered && shouldAdvance(previousPositionMs, previousDurationMs, positionMs, durationMs, endingMs);
         previousPositionMs = positionMs;
         previousDurationMs = durationMs;
@@ -36,11 +38,15 @@ final class VodEndingPolicy {
 
     static boolean shouldAdvance(long previousPositionMs, long previousDurationMs, long positionMs, long durationMs, long endingMs) {
         if (previousPositionMs < 0 || previousDurationMs <= 0 || positionMs < 0 || durationMs <= 0) return false;
-        if (endingMs <= 0 || endingMs > Constant.getOpEdLimit(durationMs) || endingMs >= durationMs) return false;
+        if (!isValidEnding(durationMs, endingMs)) return false;
         if (Math.abs(durationMs - previousDurationMs) > MAX_DURATION_DRIFT_MS) return false;
         long positionStepMs = positionMs - previousPositionMs;
         if (positionStepMs <= 0 || positionStepMs >= Constant.INTERVAL_SEEK) return false;
         long endingStartMs = durationMs - endingMs;
         return previousPositionMs < endingStartMs && positionMs >= endingStartMs;
+    }
+
+    static boolean isValidEnding(long durationMs, long endingMs) {
+        return durationMs > 0 && endingMs > 0 && endingMs <= Constant.getOpEdLimit(durationMs) && endingMs < durationMs;
     }
 }

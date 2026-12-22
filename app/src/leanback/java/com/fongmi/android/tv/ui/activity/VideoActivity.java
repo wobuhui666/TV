@@ -24,6 +24,7 @@ import androidx.lifecycle.Observer;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.media3.common.C;
 import androidx.media3.common.MediaMetadata;
+import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
 import androidx.media3.common.VideoSize;
 import androidx.media3.ui.PlayerSeekView;
@@ -163,22 +164,24 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         return cached;
     }
 
-    private void libraryPlaybackFailed() {
+    private void libraryPlaybackFailed(String message) {
         if (!isLibraryPlayback() || isFinishing()) return;
+        Player current = isOwner() ? player().getPlayer() : null;
+        PlaybackException error = current == null ? null : current.getPlayerError();
+        int reason = LibrarySelectionFailure.playbackMessage(message, error == null ? 0 : error.errorCode, this::getString);
         saveHistory(true);
-        returnLibraryPlayback(RESULT_LIBRARY_FAILURE);
+        setResult(RESULT_LIBRARY_FAILURE, libraryResult(false).putExtra("libraryFailure", reason));
         finish();
     }
 
-    private void returnLibraryPlayback(int result) {
-        returnLibraryPlayback(result, false);
+    static int libraryFailure(Intent data) {
+        return LibrarySelectionFailure.knownPlaybackMessage(data == null ? 0 : data.getIntExtra("libraryFailure", 0));
     }
 
-    private void returnLibraryPlayback(int result, boolean selectResources) {
+    private Intent libraryResult(boolean selectResources) {
         Intent data = new Intent();
         if (mHistory != null) data.putExtra("libraryHistory", mHistory.copy().toString());
-        data.putExtra("librarySelectResources", selectResources);
-        setResult(result, data);
+        return data.putExtra("librarySelectResources", selectResources);
     }
 
     private ActivityVideoBinding mBinding;
@@ -787,6 +790,11 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     @Override
+    public boolean isRepeatOne() {
+        return isNativePlaybackCurrent() && player().isRepeatOne();
+    }
+
+    @Override
     public void usePushId(String id) {
         getIntent().putExtra("key", SiteApi.PUSH).putExtra("id", id);
     }
@@ -867,7 +875,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     @Override
     public void resetPlaybackForError(String msg) {
-        if (isLibraryPlayback()) { libraryPlaybackFailed(); return; }
+        if (isLibraryPlayback()) { libraryPlaybackFailed(msg); return; }
         PlaybackReset.afterError(player(), () -> mClock.setCallback(null));
         showError(msg);
     }
@@ -940,7 +948,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     @Override
     public void renderFallbackName(String name) {
-        if (isLibraryPlayback()) { libraryPlaybackFailed(); return; }
+        if (isLibraryPlayback()) { libraryPlaybackFailed(null); return; }
         showTitleText(name);
     }
 
@@ -1303,7 +1311,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     private void onChange() {
         if (isLibraryPlayback()) {
             saveHistory(true);
-            returnLibraryPlayback(RESULT_OK, true);
+            setResult(RESULT_OK, libraryResult(true));
             onPaused();
             finish();
         } else mVod.manualSwitchSource();
@@ -1317,6 +1325,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     @Override
     public void onRepeatModeChanged(int repeatMode) {
+        if (mVod != null) mVod.clearPreload();
         mBinding.control.action.repeat.setSelected(player().isRepeatOne());
         syncJetStreamControl();
     }
@@ -2165,8 +2174,8 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     @Override
-    protected void onPlaybackPositionDiscontinuity() {
-        if (mVod != null) mVod.onSeek();
+    public void onPositionDiscontinuity(Player.PositionInfo oldPosition, Player.PositionInfo newPosition, int reason) {
+        if (isNativePlaybackCurrent() && mVod != null) mVod.onPositionDiscontinuity(oldPosition, newPosition, reason);
     }
 
     @Override
@@ -2182,7 +2191,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     @Override
     protected void onError(String msg) {
-        if (isLibraryPlayback()) { libraryPlaybackFailed(); return; }
+        if (isLibraryPlayback()) { libraryPlaybackFailed(msg); return; }
         if (mSpecs != null) mSpecs.dismiss();
         mVod.playbackError(msg);
     }
@@ -2196,6 +2205,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     protected void onPlaybackOwnershipLost() {
         cancelPendingSeek();
         mClock.setCallback(null);
+        if (mVod != null) mVod.stopCommunitySkip();
     }
 
     @Override
@@ -2500,7 +2510,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         } else if (isFullscreen()) {
             if (isLibraryPlayback()) {
                 saveHistory(true);
-                returnLibraryPlayback(RESULT_OK);
+                setResult(RESULT_OK, libraryResult(false));
                 onPaused();
                 finish();
             } else exitFullscreen();

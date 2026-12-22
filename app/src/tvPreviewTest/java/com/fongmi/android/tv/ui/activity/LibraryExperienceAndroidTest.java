@@ -891,9 +891,27 @@ public final class LibraryExperienceAndroidTest {
         assertEquals("Changing quality only browses resources", 0, plays.get());
         instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN);
         await("Down reaches the filtered 4K card", () -> fourK.equals(focused(detail)));
+        assertFocused(detail, fourK);
         instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_UP);
         await("Up returns to the selected quality filter", () -> "filter:4K".equals(focused(detail)));
         assertFocused(detail, "filter:4K");
+
+        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_RIGHT);
+        await("Right reaches the 1080P quality filter", () -> "filter:1080P".equals(focused(detail)));
+        // Deliver both presses before the next frame, while the old 4K row is still composed.
+        main(() -> {
+            for (int code : new int[]{KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_DPAD_DOWN}) {
+                detail.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, code));
+                detail.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, code));
+            }
+        });
+        await("Fast selection replaces the 4K card with the 1080P card", () -> state(detail).getResources().size() == 1
+                && first.equals(state(detail).getResources().get(0).getKey()));
+        await("Immediate Down reaches the 1080P card", () -> first.equals(focused(detail)));
+        assertFocused(detail, first);
+        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_UP);
+        await("Up returns to the 1080P filter", () -> "filter:1080P".equals(focused(detail)));
+        assertFocused(detail, "filter:1080P");
         assertEquals("Resource navigation does not start playback", 0, plays.get());
     }
 
