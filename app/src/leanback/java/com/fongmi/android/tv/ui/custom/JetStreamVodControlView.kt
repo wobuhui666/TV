@@ -7,6 +7,7 @@ import android.util.AttributeSet
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -198,7 +199,7 @@ class JetStreamVodControlView @JvmOverloads constructor(
     private var infoSize by mutableStateOf("")
     private var infoClock by mutableStateOf("")
     private var persistentClockVisible by mutableStateOf(false)
-    private var infoAction by mutableStateOf(ACTION_PLAY)
+    private var seekPreview by mutableStateOf<SeekPreview?>(null)
     private var infoPosition by mutableStateOf("")
     private var infoDuration by mutableStateOf("")
     private var activeGroup by mutableStateOf<String?>(null)
@@ -326,7 +327,6 @@ class JetStreamVodControlView @JvmOverloads constructor(
         centerVisible: Boolean,
         size: CharSequence?,
         clock: CharSequence?,
-        action: String,
         position: CharSequence?,
         duration: CharSequence?
     ) {
@@ -334,23 +334,22 @@ class JetStreamVodControlView @JvmOverloads constructor(
         centerInfoVisible = centerVisible
         infoSize = size?.toString().orEmpty()
         infoClock = clock?.toString().orEmpty()
-        infoAction = action
+        seekPreview = null
         infoPosition = position?.toString().orEmpty()
         infoDuration = duration?.toString().orEmpty()
     }
 
-    fun isInfoVisible(): Boolean {
-        return topInfoVisible || centerInfoVisible
+    fun showSeekPreview(positionMs: Long, durationMs: Long, deltaMs: Long) {
+        topInfoVisible = false
+        centerInfoVisible = false
+        seekPreview = SeekPreview.offset(positionMs, durationMs, deltaMs)
     }
 
-    /** The action the visible info layer stands for, so callers can tell the paused card from a seek hint. */
-    fun currentInfoAction(): String {
-        return infoAction
-    }
+    fun isSeekPreviewVisible(): Boolean = seekPreview != null
 
-    fun isCenterInfoVisible(): Boolean {
-        return centerInfoVisible
-    }
+    fun isInfoVisible(): Boolean = topInfoVisible || isCenterInfoVisible()
+
+    fun isCenterInfoVisible(): Boolean = centerInfoVisible || isSeekPreviewVisible()
 
     fun setCommand(key: String, label: CharSequence?, visible: Boolean, selected: Boolean) {
         setCommand(key, null, label, visible, selected)
@@ -424,9 +423,9 @@ class JetStreamVodControlView @JvmOverloads constructor(
         var durationMs by remember(player) { mutableLongStateOf(normalize(player?.duration)) }
         var polledPlaying by remember(player, playing) { mutableStateOf(playing) }
 
-        // 仅在控制条或信息层可见时轮询，隐藏后停表避免常驻唤醒
-        LaunchedEffect(player, controlPanelVisible, topInfoVisible, centerInfoVisible) {
-            if (!controlPanelVisible && !isInfoVisible()) return@LaunchedEffect
+        // The pause and seek overlays use snapshots. Only the control panel needs a running clock.
+        LaunchedEffect(player, controlPanelVisible) {
+            if (!controlPanelVisible) return@LaunchedEffect
             while (isActive) {
                 positionMs = normalize(player?.currentPosition)
                 durationMs = normalize(player?.duration)
@@ -454,7 +453,7 @@ class JetStreamVodControlView @JvmOverloads constructor(
                     }
                 }
                 AnimatedVisibility(
-                    visible = !controlPanelVisible && isInfoVisible(),
+                    visible = !controlPanelVisible && (topInfoVisible || centerInfoVisible),
                     enter = fadeIn(tween(JetStreamAnimations.DurationShort)) + scaleIn(
                         animationSpec = tween(JetStreamAnimations.DurationShort),
                         initialScale = 0.98f
@@ -468,13 +467,42 @@ class JetStreamVodControlView @JvmOverloads constructor(
                         InfoOverlay()
                     }
                 }
+                if (!controlPanelVisible) QuickSeekFeedback()
                 SettingsDrawer()
             }
         }
     }
 
     @Composable
+    private fun BoxScope.QuickSeekFeedback() {
+        SeekFeedback(seekPreview)
+    }
+
+    @Composable
+    private fun BoxScope.SeekFeedback(preview: SeekPreview?) {
+        AnimatedVisibility(
+            visible = preview != null,
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = 28.dp),
+            enter = EnterTransition.None,
+            exit = fadeOut(tween(130)) + scaleOut(tween(130), targetScale = 0.94f)
+        ) {
+            AndroidView(
+                factory = { PlaybackFeedbackView(it) },
+                update = { view -> if (preview != null) view.showSeek(preview) }
+            )
+        }
+    }
+
+    @Composable
     private fun BoxScope.ControlPanel(isPlaying: Boolean, positionMs: Long, durationMs: Long) {
+        var seekActive by remember { mutableStateOf(false) }
+        var seekFraction by remember { mutableStateOf(0f) }
+        val preview = if (seekActive && durationMs > 0) {
+            val originMs = remember { positionMs }
+            val targetMs = (durationMs * seekFraction).roundToLong()
+            remember(durationMs, targetMs) { SeekPreview.scrub(originMs, durationMs, targetMs) }
+        } else null
+        SeekFeedback(preview)
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -487,7 +515,11 @@ class JetStreamVodControlView @JvmOverloads constructor(
             SeekerRow(
                 isPlaying = isPlaying,
                 positionMs = positionMs,
-                durationMs = durationMs
+                durationMs = durationMs,
+                seekActive = seekActive,
+                seekFraction = seekFraction,
+                onSelectedChange = { seekActive = it },
+                onSeekProgressChange = { seekFraction = it }
             )
             Spacer(Modifier.height(8.dp))
             HeaderRow(isPlaying)
@@ -562,61 +594,11 @@ class JetStreamVodControlView @JvmOverloads constructor(
 
     @Composable
     private fun BoxScope.CenterInfo() {
-        val colorScheme = MaterialTheme.colorScheme
-        Column(
-            modifier = Modifier
-                .align(Alignment.Center)
-                .clip(RoundedCornerShape(16.dp))
-                .background(colorScheme.surface.copy(alpha = 0.88f))
-                .padding(horizontal = 32.dp, vertical = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(56.dp)
-                    .clip(CircleShape)
-                    .background(colorScheme.primaryContainer),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    painter = painterResource(id = centerInfoIcon()),
-                    contentDescription = null,
-                    modifier = Modifier.size(32.dp),
-                    tint = colorScheme.onPrimaryContainer
-                )
-            }
-            Spacer(Modifier.height(12.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = infoPosition,
-                    color = colorScheme.onSurface,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1
-                )
-                Text(
-                    text = " / ",
-                    color = colorScheme.onSurfaceVariant.copy(alpha = 0.70f),
-                    fontSize = 18.sp,
-                    maxLines = 1
-                )
-                Text(
-                    text = infoDuration,
-                    color = colorScheme.onSurfaceVariant,
-                    fontSize = 18.sp,
-                    maxLines = 1
-                )
-            }
-        }
-    }
-
-    @DrawableRes
-    private fun centerInfoIcon(): Int {
-        return when (infoAction) {
-            ACTION_FORWARD -> R.drawable.msr_fast_forward
-            ACTION_REWIND -> R.drawable.msr_fast_rewind
-            else -> R.drawable.msr_play_arrow
-        }
+        AndroidView(
+            factory = { PlaybackFeedbackView(it) },
+            modifier = Modifier.align(Alignment.Center),
+            update = { it.showPaused(R.drawable.msr_play_arrow, infoPosition, infoDuration) }
+        )
     }
 
     @Composable
@@ -738,10 +720,16 @@ class JetStreamVodControlView @JvmOverloads constructor(
     }
 
     @Composable
-    private fun SeekerRow(isPlaying: Boolean, positionMs: Long, durationMs: Long) {
+    private fun SeekerRow(
+        isPlaying: Boolean,
+        positionMs: Long,
+        durationMs: Long,
+        seekActive: Boolean,
+        seekFraction: Float,
+        onSelectedChange: (Boolean) -> Unit,
+        onSeekProgressChange: (Float) -> Unit
+    ) {
         val playFocusRequester = remember { FocusRequester() }
-        var seekActive by remember { mutableStateOf(false) }
-        var seekFraction by remember { mutableStateOf(0f) }
         LaunchedEffect(controlPanelVisible, controlFocused, activeGroup) {
             if (controlPanelVisible && controlFocused && activeGroup == null && preferredControl != "episodes") runCatching { playFocusRequester.requestFocus() }
         }
@@ -777,8 +765,8 @@ class JetStreamVodControlView @JvmOverloads constructor(
                         durationMs = durationMs,
                         selected = seekActive,
                         seekProgress = seekFraction,
-                        onSelectedChange = { seekActive = it },
-                        onSeekProgressChange = { seekFraction = it },
+                        onSelectedChange = onSelectedChange,
+                        onSeekProgressChange = onSeekProgressChange,
                         modifier = Modifier.weight(1f)
                     )
                     ControllerText(formatTime(durationMs))
@@ -1364,9 +1352,6 @@ class JetStreamVodControlView @JvmOverloads constructor(
         const val GROUP_PLAYLIST = "playlist"
         const val GROUP_CAPTIONS = "captions"
         const val GROUP_SETTINGS = "settings"
-        const val ACTION_PLAY = "play"
-        const val ACTION_FORWARD = "forward"
-        const val ACTION_REWIND = "rewind"
 
         private val PLAYLIST_COMMANDS = listOf("episodes", "line", "quality", "prev", "next", "change", "parse", "replay", "reset")
         private val CAPTION_COMMANDS = listOf("subtitle", "text", "audio", "video", "ai", "ai_language", "danmaku")

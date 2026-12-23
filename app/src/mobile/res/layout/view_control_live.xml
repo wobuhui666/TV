@@ -116,17 +116,12 @@
         android:orientation="vertical"
         android:paddingBottom="8dp">
 
-        <com.google.android.material.textview.MaterialTextView
-            android:id="@+id/seek_preview"
-            android:layout_width="match_parent"
-            android:layout_height="24dp"
-            android:gravity="center"
-            android:includeFontPadding="false"
-            android:textColor="@color/white"
-            android:textSize="16sp"
-            android:visibility="gone"
-            tools:text="00:30 / 01:30"
-            tools:visibility="visible" />
+        <com.fongmi.android.tv.ui.custom.PlaybackFeedbackView
+            android:id="@id/seek_preview"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal"
+            android:visibility="gone" />
 
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/timeshift_live"
