@@ -1,12 +1,13 @@
 {
   "name": "tv-jetstream-x20-film",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "private": true,
   "type": "module",
   "scripts": {
     "studio": "remotion studio src/index.ts",
     "check": "tsc --noEmit",
-    "render": "remotion render src/index.ts JetStream out/TV-JetStream-X20-1080p60.mp4"
+    "render": "remotion render src/index.ts JetStream out/TV-JetStream-X20-1080p60.mp4",
+    "render:orbit": "remotion render src/index.ts Orbit out/TV-JetStream-Orbit-X20-1080p60.mp4"
   },
   "dependencies": {
     "@remotion/cli": "4.0.300",

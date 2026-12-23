@@ -1,6 +1,8 @@
 # X20 实机宣传片制作
 
-68 秒、1920×1080 逻辑画布、60 fps 合成。`src/video.tsx` 负责排版和转场，`scripts/score.py` 生成原创合成配乐。画面来自 X20 上未修改的正式共存版，原始录屏为 1920×1080 可变帧率；4K 输出放大实录画面，不做运动插帧。
+当前工程包含两支独立成片。`src/video.tsx` 是 68 秒的 v3.0 线性叙事，`src/orbit.tsx` 是本次新增的 64 秒 Orbit 版。Orbit 版用轨道节点、分屏卡片和连续动势串起发现、详情、播放、追更与深浅主题，保留 X20 上未修改的正式共存版画面。
+
+两支成片都使用 1920×1080 逻辑画布和 60 fps 合成。原始录屏为 1920×1080 可变帧率；4K 输出放大实录画面，不做运动插帧。
 
 ## 复现
 
@@ -11,6 +13,8 @@ npm ci
 python3 scripts/fetch_assets.py
 npm run check
 npm run render
+# Orbit 版的本机预览
+npm run render:orbit
 # 4K 输出
 npx remotion render src/index.ts JetStream out/TV-JetStream-X20-4K60.mp4 --scale=2 --codec=h264 --crf=16 --pixel-format=yuv420p --color-space=bt709
 ```
@@ -24,7 +28,7 @@ python3 scripts/score.py score-unmastered.wav
 ffmpeg -i score-unmastered.wav -af loudnorm=I=-16:TP=-1.5:LRA=9 -ar 48000 public/score.wav
 ```
 
-[渲染工作流](../../../.github/workflows/promo-x20-render.yml)分八段生成 4K 视频，合并后输出 1080p，并验证完整解码；不构建或发布 APK。最终文件通过 R2 发布，见[媒体入口](../README.md)。
+[v3.0 渲染工作流](../../../.github/workflows/promo-x20-render.yml)与 [Orbit 渲染工作流](../../../.github/workflows/promo-x20-orbit-render.yml)均分八段生成 4K 视频，合并后输出 1080p，并验证完整解码；不构建或发布 APK。最终文件通过 R2 发布，见[媒体入口](../README.md)。
 
 ## 录制约定
 
@@ -36,4 +40,4 @@ ffmpeg -i score-unmastered.wav -af loudnorm=I=-16:TP=-1.5:LRA=9 -ar 48000 public
 
 日历段使用实录中的完整画面定格；播放段剪掉原演示电影的黑场转场。两者不重绘应用界面。
 
-各段时长：开场 8 秒、片库 9 秒、详情 8 秒、播放 11 秒、日历 8 秒、外观 8 秒、片尾 16 秒。素材许可见[署名](../CREDITS.md)。
+v3.0 各段时长为开场 8 秒、片库 9 秒、详情 8 秒、播放 11 秒、日历 8 秒、外观 8 秒、片尾 16 秒。Orbit 版依次为开场 6 秒、发现 8 秒、详情 8 秒、播放 12 秒、追更 8 秒、主题 7 秒、片库轨道 7 秒、片尾 8 秒。素材许可见[署名](../CREDITS.md)。
