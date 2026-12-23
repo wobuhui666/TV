@@ -49,9 +49,10 @@ import com.fongmi.android.tv.service.PlaybackServiceConnection;
 import com.fongmi.android.tv.setting.DanmakuSetting;
 import com.fongmi.android.tv.setting.PlayerSetting;
 import com.fongmi.android.tv.ui.base.BaseActivity;
+import com.fongmi.android.tv.ui.custom.PlaybackFeedbackView;
+import com.fongmi.android.tv.ui.custom.SeekPreview;
 import com.fongmi.android.tv.utils.MpvLogCollector;
 import com.fongmi.android.tv.utils.ResUtil;
-import com.fongmi.android.tv.utils.Util;
 import com.github.catvod.net.OkHttp;
 import com.google.common.util.concurrent.ListenableFuture;
 
@@ -70,7 +71,8 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
     private PlaybackService mService;
     private PlaybackServiceConnection serviceConnection;
     private boolean restoringPlayback;
-    private TextView seekPreview;
+    private PlaybackFeedbackView seekPreview;
+    private long scrubOriginMs;
     private View returnLive;
     private boolean audioOnly;
     private boolean scrubbing;
@@ -418,6 +420,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
         getSeekView().getTimeBar().addListener(new TimeBar.OnScrubListener() {
             @Override
             public void onScrubStart(@NonNull TimeBar timeBar, long position) {
+                scrubOriginMs = mController == null ? position : mController.getCurrentPosition();
                 PlaybackActivity.this.showSeekPreview(position);
                 PlaybackActivity.this.setScrubbing(true);
             }
@@ -470,23 +473,11 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
     private void showSeekPreview(long positionMs) {
         if (seekPreview == null) return;
         long durationMs = mController == null ? C.TIME_UNSET : mController.getDuration();
-        long boundedPositionMs = getBoundedSeekPosition(positionMs, durationMs);
-        seekPreview.setText(getSeekPreviewText(boundedPositionMs, durationMs));
-        seekPreview.setVisibility(View.VISIBLE);
-    }
-
-    private long getBoundedSeekPosition(long positionMs, long durationMs) {
-        long boundedPositionMs = Math.max(0, positionMs);
-        return durationMs > 0 ? Math.min(boundedPositionMs, durationMs) : boundedPositionMs;
-    }
-
-    private String getSeekPreviewText(long positionMs, long durationMs) {
-        String position = Util.formatForHours(positionMs);
-        return durationMs > 0 ? position + " / " + Util.formatForHours(durationMs) : position;
+        seekPreview.showSeek(SeekPreview.scrub(scrubOriginMs, durationMs, positionMs), false);
     }
 
     private void hideSeekPreview() {
-        if (seekPreview != null) seekPreview.setVisibility(View.GONE);
+        if (seekPreview != null) seekPreview.dismiss();
     }
 
     private long getKeyTimeIncrementMs(long durationMs) {

@@ -330,13 +330,17 @@ public class CastActivity extends TvPlaybackActivity implements CustomKeyDownVod
 
     private void showInfo() {
         if (service() == null || isJetStreamControlVisible()) return;
-        showJetStreamInfo(true, true, JetStreamVodControlView.ACTION_PLAY, player().getPositionTime(0), player().getDurationTime());
+        syncJetStreamControl();
+        mBinding.widget.top.setVisibility(View.GONE);
+        mBinding.widget.center.setVisibility(View.GONE);
+        mBinding.control.jetstream.setInfoState(true, true, mBinding.widget.size.getText(), mBinding.widget.clock.getText(), player().getPosition(), player().getDuration());
+        updateJetStreamVisibility();
     }
 
     private void hideInfo() {
         mBinding.widget.top.setVisibility(View.GONE);
         mBinding.widget.center.setVisibility(View.GONE);
-        mBinding.control.jetstream.setInfoState(false, false, "", "", JetStreamVodControlView.ACTION_PLAY, "", "");
+        mBinding.control.jetstream.setInfoState(false, false, "", "", 0, 0);
         updateJetStreamVisibility();
     }
 
@@ -369,14 +373,6 @@ public class CastActivity extends TvPlaybackActivity implements CustomKeyDownVod
     private void hideCenter() {
         mBinding.widget.action.setImageResource(R.drawable.ic_widget_play);
         hideInfo();
-    }
-
-    private void showJetStreamInfo(boolean top, boolean center, String action, CharSequence position, CharSequence duration) {
-        syncJetStreamControl();
-        mBinding.widget.top.setVisibility(View.GONE);
-        mBinding.widget.center.setVisibility(View.GONE);
-        mBinding.control.jetstream.setInfoState(top, center, mBinding.widget.size.getText(), mBinding.widget.clock.getText(), action, position, duration);
-        updateJetStreamVisibility();
     }
 
     private void updateJetStreamVisibility() {
@@ -691,8 +687,11 @@ public class CastActivity extends TvPlaybackActivity implements CustomKeyDownVod
     @Override
     public void onSeeking(long time) {
         if (player().isEmpty()) return;
-        showJetStreamInfo(true, true, time > 0 ? JetStreamVodControlView.ACTION_FORWARD : JetStreamVodControlView.ACTION_REWIND, player().getPositionTime(time), player().getDurationTime());
-        hideProgress();
+        if (!mBinding.control.jetstream.isSeekPreviewVisible()) {
+            hideProgress();
+            setJetStreamOverlayVisible(true);
+        }
+        mBinding.control.jetstream.showSeekPreview(player().getPosition(), player().getDuration(), time);
     }
 
     @Override
@@ -700,6 +699,7 @@ public class CastActivity extends TvPlaybackActivity implements CustomKeyDownVod
         mKeyDown.reset();
         if (!isNativePlaybackCurrent() || player().isEmpty()) return;
         seekTo(time);
+        if (mBinding.control.jetstream.isSeekPreviewVisible()) hideCenter();
     }
 
     @Override
@@ -725,17 +725,15 @@ public class CastActivity extends TvPlaybackActivity implements CustomKeyDownVod
     @Override
     public boolean onSpeedUp() {
         if (!isPlaybackReady() || !player().isPlaying()) return false;
-        mBinding.widget.speed.setVisibility(View.VISIBLE);
-        mBinding.widget.speed.startAnimation(ResUtil.getAnim(R.anim.forward));
-        mBinding.control.action.speed.setText(player().setSpeed(PlayerSetting.getSpeed()));
+        float speed = PlaybackAction.setSpeed(player(), mBinding.control.action.speed, PlayerSetting.getSpeed());
+        mBinding.widget.feedback.showSpeed(speed);
         syncJetStreamControl();
         return true;
     }
 
     @Override
     public void onSpeedEnd() {
-        mBinding.widget.speed.clearAnimation();
-        mBinding.widget.speed.setVisibility(View.GONE);
+        mBinding.widget.feedback.dismiss();
         if (!isPlaybackReady()) return;
         mBinding.control.action.speed.setText(player().setSpeed(1.0f));
         syncJetStreamControl();

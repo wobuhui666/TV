@@ -773,7 +773,13 @@ public class LiveActivity extends TvPlaybackActivity implements GroupAdapter.OnC
         if (mChannel == null) return;
         setInfo();
         if (isJetStreamControlVisible()) return;
-        showJetStreamInfo(true, false, JetStreamVodControlView.ACTION_PLAY, "", "");
+        if (mSpecs != null) mSpecs.dismiss();
+        syncJetStreamControl();
+        mBinding.widget.top.setVisibility(View.GONE);
+        mBinding.widget.center.setVisibility(View.GONE);
+        mBinding.widget.bottom.setVisibility(View.GONE);
+        mBinding.control.jetstream.setInfoState(true, false, mBinding.widget.size.getText(), mBinding.widget.clock.getText(), 0, 0);
+        updateJetStreamVisibility();
         setR3Callback();
     }
 
@@ -781,19 +787,9 @@ public class LiveActivity extends TvPlaybackActivity implements GroupAdapter.OnC
         mBinding.widget.top.setVisibility(View.GONE);
         mBinding.widget.center.setVisibility(View.GONE);
         mBinding.widget.bottom.setVisibility(View.GONE);
-        mBinding.control.jetstream.setInfoState(false, false, "", "", JetStreamVodControlView.ACTION_PLAY, "", "");
+        mBinding.control.jetstream.setInfoState(false, false, "", "", 0, 0);
         updateJetStreamVisibility();
         App.removeCallbacks(mR3);
-    }
-
-    private void showJetStreamInfo(boolean top, boolean center, String action, CharSequence position, CharSequence duration) {
-        if (mSpecs != null) mSpecs.dismiss();
-        syncJetStreamControl();
-        mBinding.widget.top.setVisibility(View.GONE);
-        mBinding.widget.center.setVisibility(View.GONE);
-        mBinding.widget.bottom.setVisibility(View.GONE);
-        mBinding.control.jetstream.setInfoState(top, center, mBinding.widget.size.getText(), mBinding.widget.clock.getText(), action, position, duration);
-        updateJetStreamVisibility();
     }
 
     private void updateJetStreamVisibility() {
@@ -1315,6 +1311,7 @@ public class LiveActivity extends TvPlaybackActivity implements GroupAdapter.OnC
         if (!isPlaybackReady()) return;
         mKeyDown.reset();
         seekTo(time);
+        if (mBinding.control.jetstream.isSeekPreviewVisible()) hideCenter();
     }
 
     private void onPaused() {
@@ -1366,9 +1363,13 @@ public class LiveActivity extends TvPlaybackActivity implements GroupAdapter.OnC
     @Override
     public void onSeeking(long time) {
         if (!player().canSeek()) return;
-        showJetStreamInfo(false, true, time > 0 ? JetStreamVodControlView.ACTION_FORWARD : JetStreamVodControlView.ACTION_REWIND, player().getPositionTime(time), player().getDurationTime());
+        if (!mBinding.control.jetstream.isSeekPreviewVisible()) {
+            if (mSpecs != null) mSpecs.dismiss();
+            hideProgress();
+            setJetStreamOverlayVisible(true);
+        }
+        mBinding.control.jetstream.showSeekPreview(player().getPosition(), player().getDuration(), time);
         setR3Callback();
-        hideProgress();
     }
 
     @Override

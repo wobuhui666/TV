@@ -29,7 +29,13 @@ public final class PlaybackSpecsBackdrop {
         return thread;
     });
 
-    private final JetStreamPlaybackSpecsView capsule;
+    public interface Target {
+        boolean isActive();
+        void setBackdrop(Bitmap bitmap);
+    }
+
+    private final View capsule;
+    private final Target target;
     private final PlayerView player;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Runnable capture = this::capture;
@@ -40,35 +46,52 @@ public final class PlaybackSpecsBackdrop {
     private boolean running;
     private boolean inFlight;
 
-    public PlaybackSpecsBackdrop(JetStreamPlaybackSpecsView capsule, PlayerView player) {
+    private int sampleLimit;
+    private boolean feedback;
+
+    public <T extends View & Target> PlaybackSpecsBackdrop(T capsule, PlayerView player) {
         this.capsule = capsule;
+        this.target = capsule;
         this.player = player;
     }
 
     public void start() {
+        start(false, MAX_SAMPLES, 120);
+    }
+
+    // During input, reuse a much smaller crop. A TextureView readback runs on the UI
+    // thread, so wait for the entrance and take only one snapshot in that case.
+    public void startFeedback(boolean paused) {
+        boolean localCopy = player.getVideoSurfaceView() instanceof SurfaceView && Build.VERSION.SDK_INT >= 26;
+        start(true, localCopy && !paused ? 4 : 1, localCopy ? 56 : 180);
+    }
+
+    private void start(boolean feedback, int limit, long delay) {
         stop();
+        this.feedback = feedback;
+        sampleLimit = limit;
         running = true;
         samples = 0;
         failures = 0;
-        main.postDelayed(capture, 120);
+        main.postDelayed(capture, delay);
     }
 
     public void stop() {
         generation++;
         running = false;
         main.removeCallbacks(capture);
-        capsule.setBackdrop(null);
+        target.setBackdrop(null);
         // Let RenderThread release the previously recorded bitmap before it is collected.
         // Explicit recycling can race a hardware display list that is still being consumed.
         displayed = null;
     }
 
     private boolean visible() {
-        return running && capsule.isActive() && capsule.isShown() && capsule.isAttachedToWindow();
+        return running && target.isActive() && capsule.isShown() && capsule.isAttachedToWindow();
     }
 
     private void capture() {
-        if (!visible() || samples >= MAX_SAMPLES || failures >= 2) {
+        if (!visible() || samples >= sampleLimit || failures >= 2) {
             stop();
             return;
         }
@@ -94,8 +117,8 @@ public final class PlaybackSpecsBackdrop {
         Bitmap bitmap = null;
         try {
             if (surface instanceof SurfaceView surfaceView && Build.VERSION.SDK_INT >= 26) {
-                bitmap = Bitmap.createBitmap(Math.min(MAX_WIDTH, crop.width()),
-                        Math.min(MAX_HEIGHT, crop.height()), Bitmap.Config.ARGB_8888);
+                bitmap = Bitmap.createBitmap(Math.min(feedback ? 80 : MAX_WIDTH, crop.width()),
+                        Math.min(feedback ? 20 : MAX_HEIGHT, crop.height()), Bitmap.Config.ARGB_8888);
                 Bitmap target = bitmap;
                 Rect frame = surfaceView.getHolder().getSurfaceFrame();
                 if (frame.isEmpty()) throw new IllegalStateException("Video surface has no buffer");
@@ -108,7 +131,8 @@ public final class PlaybackSpecsBackdrop {
             } else if (surface instanceof SurfaceView || surface instanceof TextureView) {
                 // API 24/25 has no rectangular SurfaceView copy. TextureView.getBitmap also only
                 // captures its whole surface. Bound that temporary image to 320 x 180 pixels.
-                float scale = Math.min(1f, Math.min(320f / surface.getWidth(), 180f / surface.getHeight()));
+                float scale = Math.min(1f, Math.min((feedback ? 192f : 320f) / surface.getWidth(),
+                        (feedback ? 108f : 180f) / surface.getHeight()));
                 int width = Math.max(1, Math.round(surface.getWidth() * scale));
                 int height = Math.max(1, Math.round(surface.getHeight() * scale));
                 bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
@@ -154,8 +178,8 @@ public final class PlaybackSpecsBackdrop {
             Bitmap blurred = bitmap;
             try {
                 if (crop != null) {
-                    blurred = Bitmap.createBitmap(Math.max(1, Math.min(MAX_WIDTH, crop.width())),
-                            Math.max(1, Math.min(MAX_HEIGHT, crop.height())), Bitmap.Config.ARGB_8888);
+                    blurred = Bitmap.createBitmap(Math.max(1, Math.min(feedback ? 80 : MAX_WIDTH, crop.width())),
+                            Math.max(1, Math.min(feedback ? 20 : MAX_HEIGHT, crop.height())), Bitmap.Config.ARGB_8888);
                     new Canvas(blurred).drawBitmap(bitmap, crop,
                             new Rect(0, 0, blurred.getWidth(), blurred.getHeight()), new Paint(Paint.FILTER_BITMAP_FLAG));
                     bitmap.recycle();
@@ -170,8 +194,9 @@ public final class PlaybackSpecsBackdrop {
                     }
                     failures = 0;
                     displayed = ready;
-                    capsule.setBackdrop(displayed);
-                    main.postDelayed(capture, INTERVAL_MS);
+                    target.setBackdrop(displayed);
+                    // Hold the last sample without polling until the gesture or pause ends.
+                    if (!feedback || samples < sampleLimit) main.postDelayed(capture, INTERVAL_MS);
                 });
             } catch (RuntimeException failure) {
                 // Neither image has reached a display list yet, so both are safe to release here.
