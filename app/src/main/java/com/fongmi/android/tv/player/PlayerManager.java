@@ -11,6 +11,7 @@ import androidx.media3.common.MediaEdition;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.MediaMetadata;
 import androidx.media3.common.PlaybackException;
+import androidx.media3.common.PlaybackParameters;
 import androidx.media3.common.Player;
 import androidx.media3.common.TrackSelectionParameters;
 import androidx.media3.common.TrackSelectionOverride;
@@ -316,11 +317,13 @@ public class PlayerManager implements ParseCallback, TimeshiftPlayback.Host {
         PlayerSetting.putEngine(targetEngine);
         MpvLogCollector.log("PlayerManager", "切换播放器内核: " + engineName(oldEngine) + " -> " + engineName(targetEngine) + ", isEmpty=" + isEmpty());
         if (oldEngine == targetEngine || isEmpty()) return;
-        // Capture position before engine teardown; after ensureEngine the old player is gone.
-        long position = getPosition();
-        reset(); // cancel play-timeout so a slow MPV teardown cannot fire onPlayTimeout → fallback
+        // A live window position belongs to the old engine's timeline.
+        long position = resumePositionForRestart(false);
+        // A timeshift switch resolves asynchronously. The old prepare still owns its timeout.
+        retry = 0;
+        if (!timeshift.isActive()) cancelPlayTimeout();
         restartCurrent(position, false);
-        if (targetEngine == PlayerSetting.ENGINE_MPV && getEngine() != targetEngine) {
+        if (!timeshift.isActive() && targetEngine == PlayerSetting.ENGINE_MPV && getEngine() != targetEngine) {
             MpvPlayerEngine.notifyNativeUnavailable();
         }
     }
@@ -579,7 +582,8 @@ public class PlayerManager implements ParseCallback, TimeshiftPlayback.Host {
     }
 
     private long resumePositionForRestart(boolean forceResume) {
-        if (timeshift.isReplaying()) return getPosition();
+        // Even a paused live program can be behind the edge. Only the resolver sees this position.
+        if (timeshift.isActive()) return getPosition();
         if (player != null && player.isCurrentMediaItemLive()) return C.TIME_UNSET;
         if (forceResume || !isLive()) {
             long pos = getPosition();
@@ -605,7 +609,11 @@ public class PlayerManager implements ParseCallback, TimeshiftPlayback.Host {
         boolean rebuild = engine.setDecode(decode);
         MpvLogCollector.log("PlayerManager", "切换解码模式: " + (decode == PlayerEngine.HARD ? "硬解" : "软解") + ", rebuild=" + rebuild);
         callback.onDecodeChanged();
-        if (!rebuild) return;
+        if (!rebuild) {
+            // mpv reopens the source in place, bypassing setMediaItem.
+            if (!isEmpty() && player.getPlaybackState() == Player.STATE_BUFFERING) armPlayTimeout();
+            return;
+        }
         long position = resumePositionForRestart(false);
         restartCurrent(position, true);
     }
@@ -613,7 +621,7 @@ public class PlayerManager implements ParseCallback, TimeshiftPlayback.Host {
     /** Rebuilds the renderer/AudioSink so the AI PCM tap and lookahead buffer change immediately. */
     public void rebuildAudioPipeline() {
         if (engine == null || spec == null || player == null) return;
-        long position = player.isCurrentMediaItemLive() && !timeshift.isReplaying() ? C.TIME_UNSET : getPosition();
+        long position = resumePositionForRestart(false);
         restartCurrent(position, true);
     }
 
@@ -667,7 +675,7 @@ public class PlayerManager implements ParseCallback, TimeshiftPlayback.Host {
         builder.clearOverridesOfType(C.TRACK_TYPE_AUDIO);
         builder.setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false);
         player.setTrackSelectionParameters(builder.build());
-        Track.delete(getKey());
+        Track.delete(getKey(), C.TRACK_TYPE_AUDIO);
         Notify.show(R.string.error_audio_track_reselect);
         App.post(audioRecheck, 800);
     }
@@ -682,7 +690,7 @@ public class PlayerManager implements ParseCallback, TimeshiftPlayback.Host {
 
     private void switchToSoftwareEngine() {
         if (!softwareEngineFallback.tryFallback()) return;
-        long position = Math.max(0, getPosition());
+        long position = resumePositionForRestart(false);
         Notify.show(R.string.error_audio_track_fallback);
         reset();
         restartCurrent(position, false);
@@ -755,8 +763,7 @@ public class PlayerManager implements ParseCallback, TimeshiftPlayback.Host {
         if (!platform && softwareEngineFallback.isActive() && engine.getType() == PlayerEngine.Type.MPV) return;
         if (!platform && !softwareEngineFallback.isActive() && PlayerEngineFactory.matches(engine, spec)) return;
         PlayerEngine old = engine;
-        androidx.media3.common.PlaybackParameters parameters = player.getPlaybackParameters();
-        int repeatMode = player.getRepeatMode();
+        PlaybackSettings settings = playbackSettings();
         String targetEngine = forcePlatformEngine ? "EXO (Dolby Vision)"
                 : softwareEngineFallback.requiresPlatformEngine() ? "EXO (MPV 不可用)"
                 : softwareEngineFallback.isActive() ? "MPV (自动回退)" : engineName(PlayerSetting.getEngine());
@@ -780,7 +787,7 @@ public class PlayerManager implements ParseCallback, TimeshiftPlayback.Host {
         // A failed MPV creation consumes this item's attempt, even though the factory returns Exo.
         softwareEngineFallback.onEngineCreated(engine.getType() == PlayerEngine.Type.MPV);
         setPlayer(engine.getPlayer());
-        restorePlaybackSettings(parameters, repeatMode);
+        restorePlaybackSettings(settings);
     }
 
     private void restartCurrent(long positionMs, boolean rebuild) {
@@ -790,17 +797,28 @@ public class PlayerManager implements ParseCallback, TimeshiftPlayback.Host {
             timeshift.seekTo(positionMs);
             return;
         }
-        androidx.media3.common.PlaybackParameters parameters = player.getPlaybackParameters();
-        int repeatMode = player.getRepeatMode();
+        PlaybackSettings settings = playbackSettings();
         boolean playing = player.getPlayWhenReady();
         if (rebuild) setPlayer(engine.rebuild());
         setMediaItem(positionMs, playing);
-        restorePlaybackSettings(parameters, repeatMode);
+        restorePlaybackSettings(settings);
     }
 
-    private void restorePlaybackSettings(androidx.media3.common.PlaybackParameters parameters, @Player.RepeatMode int repeatMode) {
-        if (player.isCommandAvailable(Player.COMMAND_SET_SPEED_AND_PITCH)) player.setPlaybackParameters(parameters);
-        if (player.isCommandAvailable(Player.COMMAND_SET_REPEAT_MODE) && player.getRepeatMode() != repeatMode) player.setRepeatMode(repeatMode);
+    private record PlaybackSettings(PlaybackParameters parameters, @Player.RepeatMode int repeatMode,
+                                    long audioOffsetMs, long textOffsetMs) {
+    }
+
+    private PlaybackSettings playbackSettings() {
+        return new PlaybackSettings(player.getPlaybackParameters(), player.getRepeatMode(), getAudioOffsetMs(), getTextOffsetMs());
+    }
+
+    private void restorePlaybackSettings(PlaybackSettings settings) {
+        if (player.isCommandAvailable(Player.COMMAND_SET_SPEED_AND_PITCH)) player.setPlaybackParameters(settings.parameters());
+        if (player.isCommandAvailable(Player.COMMAND_SET_REPEAT_MODE) && player.getRepeatMode() != settings.repeatMode()) {
+            player.setRepeatMode(settings.repeatMode());
+        }
+        if (getAudioOffsetMs() != settings.audioOffsetMs()) setAudioOffsetMs(settings.audioOffsetMs());
+        if (getTextOffsetMs() != settings.textOffsetMs()) setTextOffsetMs(settings.textOffsetMs());
     }
 
     private void setPlayer(Player player) {
@@ -890,11 +908,13 @@ public class PlayerManager implements ParseCallback, TimeshiftPlayback.Host {
         ensureEngine(spec.checkUa());
         if (pendingDecodeFallbackReset) {
             pendingDecodeFallbackReset = false;
+            // Offsets belong to a single playback, even when the same player is reused.
+            if (getAudioOffsetMs() != 0) setAudioOffsetMs(0);
+            if (getTextOffsetMs() != 0) setTextOffsetMs(0);
             if (engine.resetDecodeFallback()) {
-                androidx.media3.common.PlaybackParameters parameters = player.getPlaybackParameters();
-                int repeatMode = player.getRepeatMode();
+                PlaybackSettings settings = playbackSettings();
                 setPlayer(engine.rebuild());
-                restorePlaybackSettings(parameters, repeatMode);
+                restorePlaybackSettings(settings);
             }
         }
         if (startPositionMs != C.TIME_UNSET) activeStartPositionMs = startPositionMs;
@@ -922,8 +942,7 @@ public class PlayerManager implements ParseCallback, TimeshiftPlayback.Host {
     public void applyTimeshift(String url, String format, Map<String, String> headers) {
         if (spec == null || player == null) return;
         boolean playing = player.getPlayWhenReady();
-        androidx.media3.common.PlaybackParameters parameters = player.getPlaybackParameters();
-        int repeatMode = player.getRepeatMode();
+        PlaybackSettings settings = playbackSettings();
         PlaySpec previous = spec;
         long position = player.getCurrentPosition();
         PlaySpec replacement = spec.withSource(url, format, new HashMap<>(headers)).checkUa();
@@ -948,7 +967,7 @@ public class PlayerManager implements ParseCallback, TimeshiftPlayback.Host {
             }
             throw failure;
         } finally {
-            restorePlaybackSettings(parameters, repeatMode);
+            restorePlaybackSettings(settings);
         }
     }
 
@@ -960,6 +979,14 @@ public class PlayerManager implements ParseCallback, TimeshiftPlayback.Host {
     @Override
     public void onTimeshiftError() {
         pendingTimeshiftRebuild = false;
+        // A failed resolver can leave the original Exo prepare running after its timeout
+        // was consumed. Keep the attempt spent and bound that wait, respecting pause.
+        if (softwareEngineFallback.isActive() && engine.getType() == PlayerEngine.Type.EXO) {
+            softwareEngineFallback.stopAutomaticFallback();
+            if (prepareTimeoutMs == C.TIME_UNSET && player.getPlaybackState() == Player.STATE_BUFFERING) {
+                armPlayTimeout();
+            }
+        }
         Notify.show(R.string.timeshift_resolve_failed);
     }
 

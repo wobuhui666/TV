@@ -5,10 +5,14 @@ import android.net.Uri;
 import android.os.Handler;
 import android.os.SystemClock;
 
+import androidx.media3.common.C;
+import androidx.media3.common.Format;
 import androidx.media3.common.MediaMetadata;
 import androidx.media3.common.MimeTypes;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
+import androidx.media3.common.TrackGroup;
+import androidx.media3.common.Tracks;
 import androidx.media3.ui.danmaku.DanmakuConfig;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SdkSuppress;
@@ -17,6 +21,8 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.bean.Drm;
 import com.fongmi.android.tv.bean.Result;
+import com.fongmi.android.tv.bean.Timeshift;
+import com.fongmi.android.tv.bean.Track;
 import com.fongmi.android.tv.player.engine.PlayerEngine;
 import com.fongmi.android.tv.player.engine.PlayerEngineFactory;
 import com.fongmi.android.tv.player.engine.SoftwareEngineFallback;
@@ -29,8 +35,10 @@ import com.fongmi.android.tv.test.CorePlaybackActivity;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
-import java.util.Map;
 import java.io.File;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
@@ -83,10 +91,14 @@ public class PlayerRebuildStateTest {
                 assertFalse(manager.getPlayer().getPlayWhenReady());
                 assertFalse(queue.hasCallbacks(timeout));
                 assertEquals(37_000L, (long) field(manager, "prepareTimeoutMs"));
+                manager.setAudioOffsetMs(-500);
+                manager.setTextOffsetMs(2000);
                 App.post(recheck, 800);
                 manager.start(PlaySpec.from("pending-second", "file:///pending-second.mp4", Map.of(), MediaMetadata.EMPTY), 15_000);
                 assertTrue(manager.getPlayer().getPlayWhenReady());
                 assertEquals(15_000L, (long) field(manager, "prepareTimeoutMs"));
+                assertEquals(0, manager.getAudioOffsetMs());
+                assertEquals(0, manager.getTextOffsetMs());
                 assertFalse(queue.hasCallbacks(recheck));
                 assertTrue(queue.hasCallbacks(timeout));
                 App.post(recheck, 800);
@@ -106,6 +118,87 @@ public class PlayerRebuildStateTest {
             } finally {
                 if (manager != null) manager.release();
                 PlayerSetting.putEngine(originalEngine);
+            }
+        });
+        if (failure.get() != null) throw new AssertionError(failure.get());
+    }
+
+    @Test public void audioRecoveryOnlyForgetsTheSavedAudioTrack() {
+        String key = "audio-reselect-" + UUID.randomUUID();
+        try {
+            for (int type : new int[]{C.TRACK_TYPE_AUDIO, C.TRACK_TYPE_VIDEO, C.TRACK_TYPE_TEXT}) {
+                new Track(type, "saved", "format-" + type).toggle().key(key).save();
+            }
+            assertEquals(3, Track.find(key).size());
+            withPreparingExo(PlaySpec.from(key, "file:///pending.mp4", Map.of(), MediaMetadata.EMPTY), () -> {
+                TrackGroup audio = new TrackGroup(new Format.Builder().setSampleMimeType(MimeTypes.AUDIO_AAC).build());
+                Player.Listener listener = field(manager, "listener");
+                listener.onTracksChanged(new Tracks(List.of(new Tracks.Group(audio, false,
+                        new int[]{C.FORMAT_HANDLED}, new boolean[]{false}))));
+            });
+            List<Track> remaining = Track.find(key);
+            assertEquals(2, remaining.size());
+            assertTrue(remaining.stream().anyMatch(t -> t.getType() == C.TRACK_TYPE_VIDEO && t.isSelected()));
+            assertTrue(remaining.stream().anyMatch(t -> t.getType() == C.TRACK_TYPE_TEXT && t.isSelected()));
+        } finally {
+            Track.delete(key);
+        }
+    }
+
+    @Test @SdkSuppress(minSdkVersion = 29)
+    public void failedTimeshiftFallbackRestoresOnlyTheConsumedPrepareTimeout() {
+        Result source = Result.empty();
+        source.setUrl("file:///pending.mp4");
+        source.setTimeshift(new Timeshift("http://127.0.0.1/resolve?time={time}", System.currentTimeMillis() - 120_000, 60_000));
+        withPreparingExo(PlaySpec.from(source, "pending-timeshift", MediaMetadata.EMPTY), () -> {
+            Handler queue = field(App.get(), "handler");
+            Runnable timeout = field(manager, "playTimeout");
+            SoftwareEngineFallback fallback = field(manager, "softwareEngineFallback");
+            assertTrue(manager.getTimeshift().isActive());
+            assertEquals(Player.STATE_BUFFERING, manager.getPlaybackState());
+            assertTrue(queue.hasCallbacks(timeout));
+
+            // A failed user seek alone must not start a new prepare deadline.
+            manager.reset();
+            manager.onTimeshiftError();
+            assertFalse(queue.hasCallbacks(timeout));
+            assertTrue(fallback.canAttempt());
+
+            // Simulate the spent Exo timeout while waiting for the replacement URL.
+            assertTrue(fallback.tryFallback());
+            manager.onTimeshiftError();
+            assertFalse(fallback.canAttempt());
+            assertFalse(fallback.isActive());
+            assertEquals(37_000L, (long) field(manager, "prepareTimeoutMs"));
+            assertTrue(queue.hasCallbacks(timeout));
+            manager.pause();
+            assertFalse(queue.hasCallbacks(timeout));
+            manager.play();
+            assertTrue(queue.hasCallbacks(timeout));
+            manager.release();
+            manager = null;
+            assertFalse(queue.hasCallbacks(timeout));
+        });
+    }
+
+    private interface PendingCheck {
+        void run() throws ReflectiveOperationException;
+    }
+
+    private void withPreparingExo(PlaySpec spec, PendingCheck check) {
+        int original = PlayerSetting.getEngine();
+        AtomicReference<Throwable> failure = new AtomicReference<>();
+        main(() -> {
+            try {
+                PlayerSetting.putEngine(PlayerSetting.ENGINE_EXO);
+                manager = new PlayerManager(new EmptyCallback());
+                manager.start(spec, 37_000);
+                check.run();
+            } catch (Throwable error) {
+                failure.set(error);
+            } finally {
+                if (manager != null) manager.release();
+                PlayerSetting.putEngine(original);
             }
         });
         if (failure.get() != null) throw new AssertionError(failure.get());
@@ -220,6 +313,8 @@ public class PlayerRebuildStateTest {
             awaitReady();
             main(() -> {
                 manager.setSpeed(1.5f);
+                manager.setAudioOffsetMs(-500);
+                manager.setTextOffsetMs(2000);
                 manager.setRepeatOne(true);
                 manager.getPlayer().pause();
                 Player previous = manager.getPlayer();
@@ -275,6 +370,8 @@ public class PlayerRebuildStateTest {
         assertFalse("Rebuilding must not resume paused playback", manager.getPlayer().getPlayWhenReady());
         assertEquals(1.5f, manager.getSpeed(), 0.001f);
         assertTrue("Rebuilding must preserve single-episode repeat", manager.isRepeatOne());
+        assertEquals(-500, manager.getAudioOffsetMs());
+        assertEquals(2000, manager.getTextOffsetMs());
     }
 
     private void awaitReady() {

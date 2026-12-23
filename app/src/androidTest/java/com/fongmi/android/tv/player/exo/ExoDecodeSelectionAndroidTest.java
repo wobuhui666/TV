@@ -31,6 +31,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.fongmi.android.tv.player.engine.PlayerEngine;
+import com.fongmi.android.tv.player.engine.SoftwareEngineFallback;
 import com.fongmi.android.tv.player.PlayerManager;
 import com.fongmi.android.tv.player.media.PlaySpec;
 import com.fongmi.android.tv.player.parse.ParseJob;
@@ -341,9 +342,12 @@ public final class ExoDecodeSelectionAndroidTest {
                 assertEquals(PlayerEngine.HARD, (int) field(manager, "decode"));
 
                 // Stop the parser before its queued WebView work runs, then deliver its result.
-                fieldSet(manager, "softwareEngineFallback", true);
+                SoftwareEngineFallback fallback = field(manager, "softwareEngineFallback");
+                assertTrue(fallback.tryFallback());
+                assertTrue(fallback.isActive());
                 manager.parse("third", Result.empty(), false, MediaMetadata.EMPTY);
-                assertFalse((boolean) field(manager, "softwareEngineFallback"));
+                assertFalse(fallback.isActive());
+                assertTrue(fallback.canAttempt());
                 ((ParseJob) field(manager, "parseJob")).stop();
                 manager.onParseSuccess(Map.of(), "file:///decoder-recovery-third.mp4", "");
                 assertEquals(PlayerEngine.ErrorAction.DECODE_TRACK, engine.handleError(error));
@@ -379,12 +383,6 @@ public final class ExoDecodeSelectionAndroidTest {
                 com.fongmi.android.tv.ai.subtitle.AiSubtitleSettings.setEnabled(savedAi);
             }
         });
-    }
-
-    private static void fieldSet(Object target, String name, Object value) throws ReflectiveOperationException {
-        Field field = target.getClass().getDeclaredField(name);
-        field.setAccessible(true);
-        field.set(target, value);
     }
 
     @SuppressWarnings("unchecked")
