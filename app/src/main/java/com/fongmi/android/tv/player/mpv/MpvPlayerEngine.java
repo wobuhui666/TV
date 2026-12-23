@@ -154,7 +154,7 @@ public class MpvPlayerEngine implements PlayerEngine {
 
     private ErrorAction retryCurrent() {
         if (spec == null || recoverAttempts >= MAX_RECOVER_ATTEMPTS) return ErrorAction.FATAL;
-        long positionMs = Math.max(0, player.getCurrentPosition());
+        long positionMs = player.isCurrentMediaItemLive() ? 0 : Math.max(0, player.getCurrentPosition());
         recoverAttempts++;
         MpvLogCollector.logError("MpvPlayerEngine", "触发MPV恢复重试: position=" + positionMs + "ms");
         player.start(spec, positionMs, decode, player.getPlayWhenReady());

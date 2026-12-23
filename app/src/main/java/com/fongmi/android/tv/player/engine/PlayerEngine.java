@@ -8,6 +8,8 @@ import com.fongmi.android.tv.player.PlaybackSpecs;
 import com.fongmi.android.tv.player.audio.AudioSpectrumSource;
 import com.fongmi.android.tv.player.media.PlaySpec;
 
+import java.util.concurrent.TimeUnit;
+
 public interface PlayerEngine {
 
     int SOFT = 0;
@@ -52,6 +54,11 @@ public interface PlayerEngine {
 
     default void stop() {
         getPlayer().stop();
+    }
+
+    /** Only use the duration heuristic when the source cannot confirm full seeking. */
+    static boolean hasVodDuration(long durationMs, boolean seekable) {
+        return durationMs > 0 && (seekable || durationMs >= TimeUnit.MINUTES.toMillis(1));
     }
 
     boolean isLive();

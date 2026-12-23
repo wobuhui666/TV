@@ -5,6 +5,7 @@ import androidx.media3.common.C;
 import androidx.media3.common.MimeTypes;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
+import androidx.media3.common.Timeline;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.ExoPlaybackException;
 
@@ -21,7 +22,6 @@ import com.github.catvod.crawler.diagnostics.DiagnosticLog;
 import java.util.HashSet;
 import java.util.Locale;
 import java.util.Set;
-import java.util.concurrent.TimeUnit;
 
 public class ExoPlayerEngine implements PlayerEngine {
 
@@ -40,10 +40,38 @@ public class ExoPlayerEngine implements PlayerEngine {
     private Locale subtitleLocale;
     private int decode;
     private int formatRetries;
+    private long requestedStartMs = C.TIME_UNSET;
+    private boolean awaitingHlsTimeline;
     private int behindLiveWindowRetries;
     private long lastBehindLiveWindowMs;
     private NextMediaPreload next;
     private com.fongmi.android.tv.player.subtitle.AdvancedSubtitleController subtitles;
+
+    private final Player.Listener formatListener = new Player.Listener() {
+        @Override
+        public void onTimelineChanged(Timeline timeline, int reason) {
+            if (!awaitingHlsTimeline || reason != Player.TIMELINE_CHANGE_REASON_SOURCE_UPDATE || timeline.isEmpty()) return;
+            Timeline.Window window = timeline.getWindow(player.getCurrentMediaItemIndex(), new Timeline.Window());
+            if (window.isPlaceholder) return;
+            awaitingHlsTimeline = false;
+            if (canResumeHls(requestedStartMs, window.getDurationMs(), window.isLive(), window.isDynamic, window.isSeekable)) {
+                player.seekTo(requestedStartMs);
+            }
+        }
+
+        @Override
+        public void onPositionDiscontinuity(Player.PositionInfo oldPosition, Player.PositionInfo newPosition, int reason) {
+            if (reason == Player.DISCONTINUITY_REASON_SEEK) awaitingHlsTimeline = false;
+        }
+
+        @Override
+        public void onPlaybackStateChanged(int state) {
+            if (state == Player.STATE_READY || state == Player.STATE_ENDED) {
+                requestedStartMs = C.TIME_UNSET;
+                awaitingHlsTimeline = false;
+            }
+        }
+    };
 
     public ExoPlayerEngine(int decode, Player.Listener listener) {
         this.subtitles = new com.fongmi.android.tv.player.subtitle.AdvancedSubtitleController();
@@ -52,6 +80,7 @@ public class ExoPlayerEngine implements PlayerEngine {
         this.next = new NextMediaPreload(decode, decode, listener, subtitles, preloadCoordinator);
         this.subtitleLocale = LangUtil.getLocale();
         this.player = next.player;
+        player.addListener(formatListener);
         this.provider = new ErrorMsgProvider();
         this.preCache = new PreCache(preloadCoordinator);
         this.listener = listener;
@@ -84,6 +113,7 @@ public class ExoPlayerEngine implements PlayerEngine {
         preCache.release();
         next.release();
         preloadCoordinator.detach();
+        player.removeListener(formatListener);
         player.release();
         subtitles.release();
     }
@@ -96,6 +126,7 @@ public class ExoPlayerEngine implements PlayerEngine {
         // Exo may synchronously report a renderer-release timeout before clearing listeners.
         // That error belongs to the retired player, not the replacement being constructed.
         player.removeListener(listener);
+        player.removeListener(formatListener);
         player.release();
         subtitles.release();
         subtitles = new com.fongmi.android.tv.player.subtitle.AdvancedSubtitleController();
@@ -103,6 +134,7 @@ public class ExoPlayerEngine implements PlayerEngine {
                 listener, subtitles, preloadCoordinator);
         subtitleLocale = LangUtil.getLocale();
         player = next.player;
+        player.addListener(formatListener);
         return player;
     }
 
@@ -122,6 +154,7 @@ public class ExoPlayerEngine implements PlayerEngine {
     public void start(PlaySpec spec, long startPositionMs, boolean playWhenReady) {
         this.spec = spec;
         resetRecoveryState(spec == null ? null : spec.getFormat());
+        requestedStartMs = startPositionMs;
         AiSubtitleRuntime.get().startSession(player);
         startInternal(startPositionMs, playWhenReady);
     }
@@ -137,6 +170,8 @@ public class ExoPlayerEngine implements PlayerEngine {
     }
 
     private void resetRecoveryState(String initialFormat) {
+        requestedStartMs = C.TIME_UNSET;
+        awaitingHlsTimeline = false;
         attemptedFormats.clear();
         if (initialFormat != null && !initialFormat.isEmpty()) attemptedFormats.add(initialFormat);
         formatRetries = 0;
@@ -146,12 +181,13 @@ public class ExoPlayerEngine implements PlayerEngine {
 
     @Override
     public boolean isLive() {
-        return player.getDuration() < TimeUnit.MINUTES.toMillis(1) || player.isCurrentMediaItemLive();
+        return !isVod();
     }
 
     @Override
     public boolean isVod() {
-        return player.getDuration() >= TimeUnit.MINUTES.toMillis(1) && !player.isCurrentMediaItemLive();
+        return !player.isCurrentMediaItemLive() && !player.isCurrentMediaItemDynamic()
+                && PlayerEngine.hasVodDuration(player.getDuration(), player.isCurrentMediaItemSeekable());
     }
 
     @Override
@@ -268,11 +304,16 @@ public class ExoPlayerEngine implements PlayerEngine {
         String format = nextRetryFormat(errorCode);
         if (format == null) return ErrorAction.FATAL;
         spec.setFormat(format);
-        // An extension-less HLS URL may first be opened as progressive media.  Reusing that
-        // attempt's synthetic/end position pins a live playlist at its trailing edge forever.
-        startInternal(MimeTypes.APPLICATION_M3U8.equals(format) ? C.TIME_UNSET : player.getCurrentPosition(),
-                player.getPlayWhenReady());
+        // The progressive probe's position may pin live HLS to the trailing edge.
+        // Wait for the manifest before applying an explicit VOD resume request.
+        boolean hls = MimeTypes.APPLICATION_M3U8.equals(format);
+        awaitingHlsTimeline = hls && requestedStartMs > 0;
+        startInternal(hls ? C.TIME_UNSET : player.getCurrentPosition(), player.getPlayWhenReady());
         return ErrorAction.RECOVERED;
+    }
+
+    static boolean canResumeHls(long positionMs, long durationMs, boolean live, boolean dynamic, boolean seekable) {
+        return !live && !dynamic && seekable && positionMs > 0 && positionMs < durationMs;
     }
 
     String nextRetryFormat(int errorCode) {
