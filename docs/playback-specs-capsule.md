@@ -26,6 +26,10 @@ Exo 使用当前输入 Format，MPV 使用选中的输入轨道和解码器输�
 - 连续两次采样失败即停止；视频黑边、无可复制表面或受保护画面保留半透明深色背景。
 - 世代标记丢弃旧媒体结果；结束后移除回调和图片引用。已交给 RenderThread 的图片不立即 recycle，避免显示列表引用失效。
 
+## 操作提示
+
+电视与手机上的快进、快退、临时倍速、电视暂停和手机亮度、音量提示共用局部模糊。模糊图最大 80×20。SurfaceView 在后台请求像素复制，支持局部采样时每次展示最多取 4 次，间隔至少 350ms，暂停只取一次。TextureView 和 Android 7 的临时图最大 192×108，每次展示只取一次。开始退场时停止取样，提示消失后释放图片引用。快进、快退时，顶部胶囊上排居中显示目标时间与总时长，中间的细进度条按目标位置填充，下排居中显示带正负号的跳转秒数。时长未知时省略总时长和进度条。系统关闭动画时跳过进出动效。
+
 ## 验证
 
 `PlaybackSpecsTest` 和 `VodContentRatingTest` 覆盖格式规则、未知值、明确分级和序列化。Android 的 `PlaybackSpecsCapsuleTest`、`PlaybackSpecsBackdropTest`、`PlaybackSpecsControllerTest`、`VodContentRatingParcelTest` 覆盖动效、裁切、焦点、系统动画关闭、SurfaceView/TextureView 真实采样、取消、实际 Exo PCM 播放和 Parcel。

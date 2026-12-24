@@ -36,7 +36,8 @@ public class CustomKeyDown extends GestureDetector.SimpleOnGestureListener imple
     private boolean touch;
     private boolean lock;
     private float bright;
-    private float volume;
+    private int volume;
+    private int lastVolume;
     private float scale;
     private long time;
 
@@ -61,7 +62,10 @@ public class CustomKeyDown extends GestureDetector.SimpleOnGestureListener imple
         if (action == MotionEvent.ACTION_POINTER_DOWN) multiTouch = true;
         if (action == MotionEvent.ACTION_UP) listener.onTouchEnd();
         if (changeSpeed && action == MotionEvent.ACTION_UP) endSpeed();
-        if (changeTime && action == MotionEvent.ACTION_UP) listener.onSeekEnd(time);
+        if (changeTime && action == MotionEvent.ACTION_UP) {
+            changeTime = false;
+            listener.onSeekEnd(time);
+        }
         return e.getPointerCount() == 2 ? scaleDetector.onTouchEvent(e) : detector.onTouchEvent(e);
     }
 
@@ -120,6 +124,7 @@ public class CustomKeyDown extends GestureDetector.SimpleOnGestureListener imple
         changeVolume = false;
         bright = Util.getBrightness(activity);
         volume = manager.getStreamVolume(AudioManager.STREAM_MUSIC);
+        lastVolume = -1;
     }
 
     @Override
@@ -207,12 +212,12 @@ public class CustomKeyDown extends GestureDetector.SimpleOnGestureListener imple
     private void setVolume(float deltaY) {
         int height = videoView.getMeasuredHeight();
         int maxVolume = manager.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
-        float deltaV = deltaY * 2.0f / height * maxVolume;
-        float index = volume + deltaV;
-        if (index > maxVolume) index = maxVolume;
-        if (index < 0) index = 0;
-        manager.setStreamVolume(AudioManager.STREAM_MUSIC, (int) index, 0);
-        listener.onVolume((int) (index / maxVolume * 100.0f));
+        if (height <= 0 || maxVolume <= 0) return;
+        int index = Math.max(0, Math.min(maxVolume, (int) (volume + deltaY * 2.0f / height * maxVolume)));
+        if (lastVolume == index) return;
+        lastVolume = index;
+        manager.setStreamVolume(AudioManager.STREAM_MUSIC, index, 0);
+        listener.onVolume(Math.round(index * 100f / maxVolume));
     }
 
     @Override
