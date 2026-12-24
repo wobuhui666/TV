@@ -58,7 +58,6 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -193,14 +192,14 @@ class JetStreamVodControlView @JvmOverloads constructor(
     private var danmakuEnabled by mutableStateOf(false)
     private var controlPanelVisible by mutableStateOf(false)
     private var topInfoVisible by mutableStateOf(false)
-    private var centerInfoVisible by mutableStateOf(false)
+    private var pauseInfoVisible by mutableStateOf(false)
     private var showTopInfoSubtitle by mutableStateOf(false)
     private var infoSize by mutableStateOf("")
     private var infoClock by mutableStateOf("")
     private var persistentClockVisible by mutableStateOf(false)
-    private var infoAction by mutableStateOf(ACTION_PLAY)
-    private var infoPosition by mutableStateOf("")
-    private var infoDuration by mutableStateOf("")
+    private var seekFeedback: PlaybackFeedbackView? = null
+    private val pending = mutableStateOf<SeekPreview?>(null)
+    private var pausedAt by mutableStateOf(SeekPreview.offset(0, 0, 0))
     private var activeGroup by mutableStateOf<String?>(null)
     private var playerEngineMenu by mutableStateOf<PlayerEngineMenu?>(null)
     private var controlFocused by mutableStateOf(false)
@@ -245,6 +244,7 @@ class JetStreamVodControlView @JvmOverloads constructor(
     }
 
     fun setPlayer(player: Player?) {
+        if (mediaPlayer !== player) clearPendingSeek()
         mediaPlayer = player
     }
 
@@ -296,7 +296,11 @@ class JetStreamVodControlView @JvmOverloads constructor(
 
     fun setControlsVisible(visible: Boolean) {
         controlPanelVisible = visible
-        if (!visible) {
+        if (visible) {
+            seekFeedback?.hideSeek()
+            seekFeedback = null
+        } else {
+            clearPendingSeek()
             preferredControl = null
             playerEngineMenu = null
         }
@@ -323,34 +327,39 @@ class JetStreamVodControlView @JvmOverloads constructor(
 
     fun setInfoState(
         topVisible: Boolean,
-        centerVisible: Boolean,
+        pauseVisible: Boolean,
         size: CharSequence?,
         clock: CharSequence?,
-        action: String,
-        position: CharSequence?,
-        duration: CharSequence?
+        positionMs: Long,
+        durationMs: Long
     ) {
         topInfoVisible = topVisible
-        centerInfoVisible = centerVisible
+        pauseInfoVisible = pauseVisible
         infoSize = size?.toString().orEmpty()
         infoClock = clock?.toString().orEmpty()
-        infoAction = action
-        infoPosition = position?.toString().orEmpty()
-        infoDuration = duration?.toString().orEmpty()
+        seekFeedback?.dismissSeek()
+        seekFeedback = null
+        if (pauseVisible) pausedAt = SeekPreview.offset(positionMs, durationMs, 0)
     }
 
-    fun isInfoVisible(): Boolean {
-        return topInfoVisible || centerInfoVisible
+    // Remote seeks reuse the small widget without starting or animating the full control panel.
+    fun showSeekPreview(feedback: PlaybackFeedbackView, positionMs: Long, durationMs: Long, deltaMs: Long) {
+        if (controlPanelVisible) return
+        topInfoVisible = false
+        pauseInfoVisible = false
+        seekFeedback = feedback
+        feedback.showSeek(SeekPreview.offset(positionMs, durationMs, deltaMs))
     }
 
-    /** The action the visible info layer stands for, so callers can tell the paused card from a seek hint. */
-    fun currentInfoAction(): String {
-        return infoAction
+    fun isSeekPreviewVisible(): Boolean = seekFeedback != null
+
+    fun clearPendingSeek() {
+        pending.value = null
     }
 
-    fun isCenterInfoVisible(): Boolean {
-        return centerInfoVisible
-    }
+    fun isInfoVisible(): Boolean = topInfoVisible || isCenterInfoVisible()
+
+    fun isCenterInfoVisible(): Boolean = pauseInfoVisible || isSeekPreviewVisible()
 
     fun setCommand(key: String, label: CharSequence?, visible: Boolean, selected: Boolean) {
         setCommand(key, null, label, visible, selected)
@@ -424,12 +433,13 @@ class JetStreamVodControlView @JvmOverloads constructor(
         var durationMs by remember(player) { mutableLongStateOf(normalize(player?.duration)) }
         var polledPlaying by remember(player, playing) { mutableStateOf(playing) }
 
-        // 仅在控制条或信息层可见时轮询，隐藏后停表避免常驻唤醒
-        LaunchedEffect(player, controlPanelVisible, topInfoVisible, centerInfoVisible) {
-            if (!controlPanelVisible && !isInfoVisible()) return@LaunchedEffect
+        // The pause and seek overlays use snapshots. Only the control panel needs a running clock.
+        LaunchedEffect(player, controlPanelVisible) {
+            if (!controlPanelVisible) return@LaunchedEffect
             while (isActive) {
                 positionMs = normalize(player?.currentPosition)
                 durationMs = normalize(player?.duration)
+                if (durationMs == 0L) clearPendingSeek()
                 polledPlaying = player?.isPlaying ?: playing
                 delay(300)
             }
@@ -449,12 +459,12 @@ class JetStreamVodControlView @JvmOverloads constructor(
                     )
                 ) {
                     JetStreamControlScrim(modifier = Modifier.fillMaxSize()) {
-                        InfoOverlay()
+                        if (topInfoVisible) TopInfo()
                         ControlPanel(polledPlaying, positionMs, durationMs)
                     }
                 }
                 AnimatedVisibility(
-                    visible = !controlPanelVisible && isInfoVisible(),
+                    visible = !controlPanelVisible && (topInfoVisible || pauseInfoVisible),
                     enter = fadeIn(tween(JetStreamAnimations.DurationShort)) + scaleIn(
                         animationSpec = tween(JetStreamAnimations.DurationShort),
                         initialScale = 0.98f
@@ -465,7 +475,7 @@ class JetStreamVodControlView @JvmOverloads constructor(
                     )
                 ) {
                     JetStreamInfoScrim(modifier = Modifier.fillMaxSize()) {
-                        InfoOverlay()
+                        if (topInfoVisible) TopInfo()
                     }
                 }
                 SettingsDrawer()
@@ -484,138 +494,64 @@ class JetStreamVodControlView @JvmOverloads constructor(
         ) {
             MediaTitle(Modifier.fillMaxWidth(), isPlaying)
             Spacer(Modifier.height(16.dp))
-            SeekerRow(
-                isPlaying = isPlaying,
-                positionMs = positionMs,
-                durationMs = durationMs
-            )
+            SeekerRow(isPlaying, positionMs, durationMs)
             Spacer(Modifier.height(8.dp))
             HeaderRow(isPlaying)
         }
     }
 
     @Composable
-    private fun BoxScope.InfoOverlay() {
-        if (topInfoVisible) TopInfo()
-        if (centerInfoVisible) CenterInfo()
-    }
-
-    @Composable
     private fun BoxScope.TopInfo() {
-        val colorScheme = MaterialTheme.colorScheme
-        val subtitle = subtitleText()
+        val subtitle = subtitleText().takeIf { showTopInfoSubtitle }.orEmpty()
         Row(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .fillMaxWidth()
-                .padding(horizontal = 48.dp, vertical = 28.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Top
+            modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(horizontal = 48.dp, vertical = 28.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(end = 32.dp)
-            ) {
-                Text(
-                    text = mediaTitle,
-                    color = colorScheme.onSurface,
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+            if (pauseInfoVisible) {
+                val description = stringResource(R.string.pause)
+                AndroidView(
+                    modifier = Modifier.size(40.dp),
+                    factory = { PlaybackFeedbackView(it).apply { showPauseIcon(R.drawable.msr_pause) } },
+                    update = { it.contentDescription = description }
                 )
-                if (showTopInfoSubtitle && subtitle.isNotEmpty()) {
-                    Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.width(13.dp))
+            }
+            Column(Modifier.weight(1f).padding(end = 32.dp)) {
+                if (mediaTitle.isNotBlank()) {
                     Text(
-                        text = subtitle,
-                        color = colorScheme.onSurfaceVariant,
-                        fontSize = 16.sp,
+                        text = mediaTitle,
+                        color = Color.White,
+                        fontSize = 21.sp,
+                        fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                if (infoSize.isNotEmpty()) {
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = infoSize,
-                        color = colorScheme.onSurfaceVariant,
-                        fontSize = 15.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (pauseInfoVisible) {
+                        val size = if (mediaTitle.isBlank()) 18.sp else 15.sp
+                        Text(formatTime(pausedAt.positionMs), color = Color.White, fontSize = size, fontWeight = FontWeight.Medium)
+                        if (pausedAt.durationMs > 0) {
+                            Text("  /  ${formatTime(pausedAt.durationMs)}", color = Color.White.copy(alpha = 0.76f), fontSize = size)
+                        }
+                    }
+                    val details = listOf(subtitle, infoSize).filter { it.isNotBlank() }.joinToString("  ·  ")
+                    if (details.isNotEmpty()) {
+                        Text(
+                            text = if (pauseInfoVisible) "   ·   $details" else details,
+                            color = Color.White.copy(alpha = 0.7f),
+                            fontSize = 14.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
             if (persistentClockVisible) {
                 Spacer(Modifier.width(88.dp))
             } else if (infoClock.isNotEmpty()) {
-                Text(
-                    text = infoClock,
-                    color = colorScheme.onSurface,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1
-                )
+                Text(infoClock, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Medium, maxLines = 1)
             }
-        }
-    }
-
-    @Composable
-    private fun BoxScope.CenterInfo() {
-        val colorScheme = MaterialTheme.colorScheme
-        Column(
-            modifier = Modifier
-                .align(Alignment.Center)
-                .clip(RoundedCornerShape(16.dp))
-                .background(colorScheme.surface.copy(alpha = 0.88f))
-                .padding(horizontal = 32.dp, vertical = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(56.dp)
-                    .clip(CircleShape)
-                    .background(colorScheme.primaryContainer),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    painter = painterResource(id = centerInfoIcon()),
-                    contentDescription = null,
-                    modifier = Modifier.size(32.dp),
-                    tint = colorScheme.onPrimaryContainer
-                )
-            }
-            Spacer(Modifier.height(12.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = infoPosition,
-                    color = colorScheme.onSurface,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1
-                )
-                Text(
-                    text = " / ",
-                    color = colorScheme.onSurfaceVariant.copy(alpha = 0.70f),
-                    fontSize = 18.sp,
-                    maxLines = 1
-                )
-                Text(
-                    text = infoDuration,
-                    color = colorScheme.onSurfaceVariant,
-                    fontSize = 18.sp,
-                    maxLines = 1
-                )
-            }
-        }
-    }
-
-    @DrawableRes
-    private fun centerInfoIcon(): Int {
-        return when (infoAction) {
-            ACTION_FORWARD -> R.drawable.msr_fast_forward
-            ACTION_REWIND -> R.drawable.msr_fast_rewind
-            else -> R.drawable.msr_play_arrow
         }
     }
 
@@ -740,8 +676,6 @@ class JetStreamVodControlView @JvmOverloads constructor(
     @Composable
     private fun SeekerRow(isPlaying: Boolean, positionMs: Long, durationMs: Long) {
         val playFocusRequester = remember { FocusRequester() }
-        var seekActive by remember { mutableStateOf(false) }
-        var seekFraction by remember { mutableStateOf(0f) }
         LaunchedEffect(controlPanelVisible, controlFocused, activeGroup) {
             if (controlPanelVisible && controlFocused && activeGroup == null && preferredControl != "episodes") runCatching { playFocusRequester.requestFocus() }
         }
@@ -771,14 +705,10 @@ class JetStreamVodControlView @JvmOverloads constructor(
                     )
                     Spacer(Modifier.weight(1f))
                 } else {
-                    ControllerText(formatTime(if (seekActive) (durationMs * seekFraction).roundToLong() else positionMs))
+                    ControllerText(formatTime(pending.value?.positionMs ?: positionMs))
                     ControllerIndicator(
                         progress = progress(positionMs, durationMs),
                         durationMs = durationMs,
-                        selected = seekActive,
-                        seekProgress = seekFraction,
-                        onSelectedChange = { seekActive = it },
-                        onSeekProgressChange = { seekFraction = it },
                         modifier = Modifier.weight(1f)
                     )
                     ControllerText(formatTime(durationMs))
@@ -797,9 +727,9 @@ class JetStreamVodControlView @JvmOverloads constructor(
             }
             // Hidden seek guidance must not reserve an empty row between controls.
             // Let visible text measure its full line height (including translations).
-            if (seekActive) {
+            pending.value?.let { preview ->
                 Text(
-                    text = stringResource(R.string.playback_seek_hint),
+                    text = "${preview.jumpLabel}    ${stringResource(R.string.playback_seek_hint)}",
                     modifier = Modifier.padding(start = 56.dp, top = 4.dp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.labelMedium.copy(
@@ -1158,78 +1088,60 @@ class JetStreamVodControlView @JvmOverloads constructor(
     private fun ControllerIndicator(
         progress: Float,
         durationMs: Long,
-        selected: Boolean,
-        seekProgress: Float,
-        onSelectedChange: (Boolean) -> Unit,
-        onSeekProgressChange: (Float) -> Unit,
         modifier: Modifier
     ) {
         val interactionSource = remember { MutableInteractionSource() }
         val focused by interactionSource.collectIsFocusedAsState()
         val touchFocusRequester = remember { FocusRequester() }
-        val currentProgress by rememberUpdatedState(progress)
+        // The next key can arrive before recomposition or the next playback poll.
+        var target by pending
         val height by animateDpAsState(if (focused) 8.dp else 4.dp, animationSpec = tween(JetStreamAnimations.DurationFocus), label = "indicatorHeight")
         val colorScheme = MaterialTheme.colorScheme
-        val progressColor = if (selected) colorScheme.primary else colorScheme.onSurface.copy(alpha = 0.92f)
+        val progressColor = if (target != null) colorScheme.primary else colorScheme.onSurface.copy(alpha = 0.92f)
         val trackColor = colorScheme.outlineVariant.copy(alpha = 0.72f)
-        val displayProgress = if (selected) seekProgress else progress
-
-        LaunchedEffect(progress, selected) {
-            if (!selected) onSeekProgressChange(progress)
-        }
-        LaunchedEffect(selected) {
-            if (selected) listener?.onShowControls()
-        }
-        // 焦点移开时丢弃未确认的拖动值，避免进度条冻结在待定位置
-        LaunchedEffect(focused) {
-            if (!focused && selected) {
-                onSelectedChange(false)
-                onSeekProgressChange(progress)
-            }
-        }
+        val displayProgress = target?.fraction ?: progress
 
         Canvas(
             modifier = modifier
                 .height(32.dp)
                 .padding(horizontal = 4.dp)
                 .focusRequester(touchFocusRequester)
-                .pointerInput(durationMs) {
+                .onFocusChanged { if (!it.isFocused) target = null }
+                .pointerInput(durationMs, pending) {
                     if (durationMs <= 0L) return@pointerInput
                     detectTapGestures(onTap = { offset ->
                         touchFocusRequester.requestFocus()
                         val fraction = (offset.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
-                        onSeekProgressChange(fraction)
-                        onSelectedChange(false)
+                        target = null
                         listener?.onSeekTo((durationMs * fraction).roundToLong())
                         listener?.onShowControls()
                     })
                 }
-                .pointerInput(durationMs) {
+                .pointerInput(durationMs, pending) {
                     if (durationMs <= 0L) return@pointerInput
-                    var fraction = currentProgress
+                    var originMs = 0L
+                    fun update(x: Float) {
+                        val fraction = (x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
+                        target = SeekPreview.scrub(originMs, durationMs, (durationMs * fraction).roundToLong())
+                        listener?.onShowControls()
+                    }
                     detectDragGestures(
                         onDragStart = { offset ->
                             touchFocusRequester.requestFocus()
-                            fraction = (offset.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
-                            onSeekProgressChange(fraction)
-                            onSelectedChange(true)
-                            listener?.onShowControls()
+                            originMs = normalize(mediaPlayer?.currentPosition)
+                            update(offset.x)
                         },
                         onDrag = { change, _ ->
                             change.consume()
-                            fraction = (change.position.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
-                            onSeekProgressChange(fraction)
-                            listener?.onShowControls()
+                            update(change.position.x)
                         },
                         onDragEnd = {
-                            onSelectedChange(false)
-                            listener?.onSeekTo((durationMs * fraction).roundToLong())
+                            val commit = target
+                            target = null
+                            if (commit != null) listener?.onSeekTo(commit.positionMs)
                             listener?.onShowControls()
                         },
-                        onDragCancel = {
-                            onSelectedChange(false)
-                            onSeekProgressChange(currentProgress)
-                        }
+                        onDragCancel = { target = null }
                     )
                 }
                 .onPreviewKeyEvent { event ->
@@ -1239,36 +1151,29 @@ class JetStreamVodControlView @JvmOverloads constructor(
                         Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.Spacebar -> {
                             seekConfirmKeys.claim(event.nativeKeyEvent.keyCode, event.nativeKeyEvent.downTime)
                             if (event.nativeKeyEvent.repeatCount != 0) return@onPreviewKeyEvent true
-                            if (selected) listener?.onSeekTo((durationMs * seekProgress).roundToLong())
-                            else onSeekProgressChange(progress)
-                            onSelectedChange(!selected)
+                            val commit = target
+                            if (commit == null) {
+                                target = SeekPreview.offset(normalize(mediaPlayer?.currentPosition), durationMs, 0)
+                            } else {
+                                target = null
+                                listener?.onSeekTo(commit.positionMs)
+                            }
                             listener?.onShowControls()
                             true
                         }
 
-                        Key.DirectionLeft -> {
-                            onSelectedChange(true)
-                            onSeekProgressChange((seekProgress - seekStepFraction(event, durationMs)).coerceAtLeast(0f))
-                            listener?.onShowControls()
-                            true
-                        }
-
-                        Key.DirectionRight -> {
-                            onSelectedChange(true)
-                            onSeekProgressChange((seekProgress + seekStepFraction(event, durationMs)).coerceAtMost(1f))
+                        Key.DirectionLeft, Key.DirectionRight -> {
+                            val step = if (event.nativeKeyEvent.repeatCount < 5) 10_000L else 30_000L
+                            val from = target ?: SeekPreview.offset(normalize(mediaPlayer?.currentPosition), durationMs, 0)
+                            target = from.stepBy(if (event.key == Key.DirectionLeft) -step else step, durationMs)
                             listener?.onShowControls()
                             true
                         }
 
                         Key.Back -> {
-                            // 拖动中按返回：只取消待定 seek，不关闭控制条
-                            if (selected) {
-                                onSelectedChange(false)
-                                onSeekProgressChange(progress)
-                                true
-                            } else {
-                                false
-                            }
+                            if (target == null) return@onPreviewKeyEvent false
+                            target = null
+                            true
                         }
 
                         else -> false
@@ -1297,15 +1202,6 @@ class JetStreamVodControlView @JvmOverloads constructor(
     private fun toggleGroup(group: String) {
         showGroup(group.takeUnless { it == activeGroup })
         listener?.onShowControls()
-    }
-
-    /**
-     * 进度条步进：单击跳转 10 秒，按住连发后跳转 30 秒。
-     */
-    private fun seekStepFraction(event: androidx.compose.ui.input.key.KeyEvent, durationMs: Long): Float {
-        if (durationMs <= 0) return 0f
-        val stepMs = if (event.nativeKeyEvent.repeatCount < 5) 10_000L else 30_000L
-        return stepMs.toFloat() / durationMs.toFloat()
     }
 
     private fun setCommandGroupVisibility(key: String, visible: Boolean) {
@@ -1364,9 +1260,6 @@ class JetStreamVodControlView @JvmOverloads constructor(
         const val GROUP_PLAYLIST = "playlist"
         const val GROUP_CAPTIONS = "captions"
         const val GROUP_SETTINGS = "settings"
-        const val ACTION_PLAY = "play"
-        const val ACTION_FORWARD = "forward"
-        const val ACTION_REWIND = "rewind"
 
         private val PLAYLIST_COMMANDS = listOf("episodes", "line", "quality", "prev", "next", "change", "parse", "replay", "reset")
         private val CAPTION_COMMANDS = listOf("subtitle", "text", "audio", "video", "ai", "ai_language", "danmaku")

@@ -54,6 +54,7 @@ import com.fongmi.android.tv.ui.adapter.ChannelAdapter;
 import com.fongmi.android.tv.ui.adapter.EpgDataAdapter;
 import com.fongmi.android.tv.ui.adapter.GroupAdapter;
 import com.fongmi.android.tv.ui.custom.CustomKeyDown;
+import com.fongmi.android.tv.ui.custom.SeekPreview;
 import com.fongmi.android.tv.ui.dialog.CastDialog;
 import com.fongmi.android.tv.ui.dialog.HistoryDialog;
 import com.fongmi.android.tv.ui.dialog.InfoDialog;
@@ -98,6 +99,7 @@ public class LiveActivity extends PlaybackActivity implements CustomKeyDown.List
     private Observer<Epg> mObserveEpg;
     private LiveViewModel mViewModel;
     private CustomKeyDown mKeyDown;
+    private final com.fongmi.android.tv.playback.TemporaryPlaybackSpeed temporarySpeed = new com.fongmi.android.tv.playback.TemporaryPlaybackSpeed();
     private String mPlaybackKey;
     private List<Group> mHides;
     private Channel mChannel;
@@ -574,7 +576,13 @@ public class LiveActivity extends PlaybackActivity implements CustomKeyDown.List
     }
 
     private void setR1Callback() {
-        App.post(mR1, Constant.INTERVAL_HIDE);
+        if (!isScrubbing()) App.post(mR1, Constant.INTERVAL_HIDE);
+    }
+
+    @Override
+    protected void onScrubbingChanged(boolean scrubbing) {
+        if (scrubbing) App.removeCallbacks(mR1);
+        else if (isVisible(mBinding.control.getRoot())) setR1Callback();
     }
 
     private void setR3Callback() {
@@ -1040,35 +1048,26 @@ public class LiveActivity extends PlaybackActivity implements CustomKeyDown.List
 
     @Override
     public void onSpeedUp() {
-        if (player().isLive()) return;
-        if (!player().isPlaying()) return;
-        mBinding.widget.speed.setVisibility(View.VISIBLE);
-        mBinding.widget.speed.startAnimation(ResUtil.getAnim(R.anim.forward));
-        PlaybackAction.setSpeed(player(), mBinding.control.action.speed, PlayerSetting.getSpeed());
+        if (!isPlaybackReady() || player().isLive() || !player().isPlaying() || !temporarySpeed.begin(player().getSpeed())) return;
+        float speed = PlaybackAction.setSpeed(player(), mBinding.control.action.speed, PlayerSetting.getSpeed());
+        mBinding.widget.feedback.showSpeed(speed);
     }
 
     @Override
     public void onSpeedEnd() {
-        mBinding.widget.speed.clearAnimation();
-        PlaybackAction.setSpeed(player(), mBinding.control.action.speed, 1.0f);
+        Float previousSpeed = temporarySpeed.end();
+        mBinding.widget.feedback.dismissSpeed();
+        if (isPlaybackReady() && previousSpeed != null) PlaybackAction.setSpeed(player(), mBinding.control.action.speed, previousSpeed);
     }
 
     @Override
     public void onBright(int progress) {
-        mBinding.widget.bright.setVisibility(View.VISIBLE);
-        mBinding.widget.brightProgress.setProgress(progress);
-        if (progress < 35) mBinding.widget.brightIcon.setImageResource(R.drawable.ic_widget_bright_low);
-        else if (progress < 70) mBinding.widget.brightIcon.setImageResource(R.drawable.ic_widget_bright_medium);
-        else mBinding.widget.brightIcon.setImageResource(R.drawable.ic_widget_bright_high);
+        mBinding.widget.feedback.showBrightness(progress);
     }
 
     @Override
     public void onVolume(int progress) {
-        mBinding.widget.volume.setVisibility(View.VISIBLE);
-        mBinding.widget.volumeProgress.setProgress(progress);
-        if (progress < 35) mBinding.widget.volumeIcon.setImageResource(R.drawable.ic_widget_volume_low);
-        else if (progress < 70) mBinding.widget.volumeIcon.setImageResource(R.drawable.ic_widget_volume_medium);
-        else mBinding.widget.volumeIcon.setImageResource(R.drawable.ic_widget_volume_high);
+        mBinding.widget.feedback.showVolume(progress);
     }
 
     @Override
@@ -1085,16 +1084,15 @@ public class LiveActivity extends PlaybackActivity implements CustomKeyDown.List
 
     @Override
     public void onSeeking(long time) {
-        if (!player().canSeek()) return;
-        mBinding.widget.action.setImageResource(time > 0 ? R.drawable.ic_widget_forward : R.drawable.ic_widget_rewind);
-        mBinding.widget.time.setText(player().getPositionTime(time));
-        mBinding.widget.seek.setVisibility(View.VISIBLE);
+        if (!isPlaybackReady() || !player().canSeek()) return;
+        if (isVisible(mBinding.control.getRoot())) hideControl();
+        mBinding.widget.feedback.showSeek(SeekPreview.offset(player().getPosition(), player().getDuration(), time));
         hideProgress();
     }
 
     @Override
     public void onSeekEnd(long time) {
-        if (!player().canSeek()) return;
+        if (!isPlaybackReady() || !player().canSeek()) return;
         seekTo(time);
     }
 
@@ -1112,10 +1110,7 @@ public class LiveActivity extends PlaybackActivity implements CustomKeyDown.List
 
     @Override
     public void onTouchEnd() {
-        mBinding.widget.seek.setVisibility(View.GONE);
-        mBinding.widget.speed.setVisibility(View.GONE);
-        mBinding.widget.bright.setVisibility(View.GONE);
-        mBinding.widget.volume.setVisibility(View.GONE);
+        mBinding.widget.feedback.dismiss();
     }
 
     @Override
@@ -1167,6 +1162,7 @@ public class LiveActivity extends PlaybackActivity implements CustomKeyDown.List
 
     @Override
     protected void onStop() {
+        if (mKeyDown != null) mKeyDown.cancelGesture();
         super.onStop();
         if (!isAudioOnly()) setStop(true);
     }

@@ -16,6 +16,9 @@ object FontWarmup {
     private val lock = Any()
     private val desired = WeakHashMap<TextView, Selection>()
     private var started = false
+    @Volatile private var mediumId = 0
+
+    val cachedMedium: Typeface? get() = fonts[mediumId]
 
     @JvmStatic fun start() {
         synchronized(lock) {
@@ -27,6 +30,7 @@ object FontWarmup {
             // The mobile source set has no TV font resources.
             for (name in arrayOf("misans", "misans_medium", "misans_semibold")) {
                 val resource = context.resources.getIdentifier(name, "font", context.packageName)
+                if (name == "misans_medium") mediumId = resource
                 if (resource != 0) request(resource)
             }
         }
