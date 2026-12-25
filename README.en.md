@@ -4,6 +4,14 @@
 
 TV brings an Apple TV–inspired JetStream interface to Android TV, with a separate mobile interface for Android phones and tablets. Browse configured libraries, resume a series, discover titles, watch live channels, and manage playback and subtitles in one app.
 
+<p>
+    <a href="https://trendshift.io/repositories/320599?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-320599" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/320599/daily?language=Java" alt="wobuhui666/TV | Trendshift" width="250" height="55" align="middle" /></a>
+    <a href="https://github.com/wobuhui666/TV"><img src="https://img.shields.io/github/stars/wobuhui666/TV?style=social" alt="GitHub Stars" align="middle" /></a>
+    <a href="https://github.com/wobuhui666/TV/forks"><img src="https://img.shields.io/github/forks/wobuhui666/TV?style=social" alt="GitHub Forks" align="middle" /></a>
+</p>
+
+TV ranked **#19** on Trendshift’s daily Java chart on October 28, 2026, and **#24** on November 7.
+
 [![TV · JetStream 4K60 promo](docs/media/TV-promo-cover-4k60.jpg)](https://ciallo0d000721.cc.cd/)
 
 [Download APKs](https://github.com/wobuhui666/TV/releases) · [Getting started](#getting-started) · [Playback core](docs/player-core-sync.md) · [Report an issue](https://github.com/wobuhui666/TV/issues) · [简体中文](README.md)

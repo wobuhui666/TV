@@ -4,6 +4,14 @@
 
 面向 Android TV、电视盒子的影音应用，同时保留独立的 Android 手机版界面与构建变体。基于 [FongMi/TV](https://github.com/FongMi/TV) 与 [CatVod](https://github.com/CatVodTVOfficial/CatVodTVJarLoader)，围绕首页、片库、搜索、播放和设置，持续完善 JetStream 大屏界面与播放内核。
 
+<p>
+    <a href="https://trendshift.io/repositories/320599?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-320599" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/320599/daily?language=Java" alt="wobuhui666/TV | Trendshift" width="250" height="55" align="middle" /></a>
+    <a href="https://github.com/wobuhui666/TV"><img src="https://img.shields.io/github/stars/wobuhui666/TV?style=social" alt="GitHub Stars" align="middle" /></a>
+    <a href="https://github.com/wobuhui666/TV/forks"><img src="https://img.shields.io/github/forks/wobuhui666/TV?style=social" alt="GitHub Forks" align="middle" /></a>
+</p>
+
+TV 在 2026 年 10 月 28 日登上 Trendshift Java 日榜 **第 19 名**，11 月 7 日再次上榜，位列 **第 24 名**。
+
 [![TV · JetStream 4K60 宣传片](docs/media/TV-promo-cover-4k60.jpg)](https://ciallo0d000721.cc.cd/)
 
 [下载安装](#下载安装) · [功能亮点](#功能亮点) · [功能详解](#功能详解) · [近期更新](#近期已合入功能) · [构建指南](LOCAL_BUILD_ENV.md) · [内核验证](docs/player-core-sync.md) · [反馈问题](https://github.com/wobuhui666/TV/issues) · [English](README.en.md)
