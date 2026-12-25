@@ -696,7 +696,7 @@ jobs:
               'core': {'com.fongmi.android.tv.test.HomeTouchScrollTest': 3,
                        'com.fongmi.android.tv.test.CompactHomeIntegrationTest': 11,
                        'com.fongmi.android.tv.test.ExperienceModePreviewTest': 3,
-                       'com.fongmi.android.tv.ui.CompactDiscoveryIntegrationTest': 9,
+                       'com.fongmi.android.tv.ui.CompactDiscoveryIntegrationTest': 11,
                        'com.fongmi.android.tv.ui.TmdbConnectionSettingsIntegrationTest': 1,
                        'com.fongmi.android.tv.db.LibraryMigrationAndroidTest': 3,
                        'com.fongmi.android.tv.test.ConscryptLifecycleAndroidTest': 2,
