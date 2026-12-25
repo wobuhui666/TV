@@ -174,6 +174,8 @@ public class DiscoverActivity extends BaseActivity implements VodPresenter.OnCli
         setRecyclerView();
         JetStreamEmptyStateView emptyState = mBinding.progressLayout.findViewById(R.id.empty_state);
         emptyState.setText(R.string.tv_empty_discover_retry);
+        TouchFocus.bind(mBinding.filterShortcut);
+        mBinding.filterShortcut.setOnClickListener(view -> focusFilters());
         if (filtersOnly) {
             mAdapter.add(filterPanel);
             mAdapter.add(R.string.discover_filter_results);
@@ -181,7 +183,6 @@ public class DiscoverActivity extends BaseActivity implements VodPresenter.OnCli
             updateFilterPanel();
             featureFinished = true;
             mBinding.pageTitle.setVisibility(View.VISIBLE);
-            TouchFocus.bind(mBinding.filterShortcut);
             mBinding.progressLayout.showContent();
             if (!douban) loadGenres(mediaType);
         } else {
@@ -189,7 +190,6 @@ public class DiscoverActivity extends BaseActivity implements VodPresenter.OnCli
             loadFeatured();
             loadRex();
         }
-        mBinding.filterShortcut.setOnClickListener(view -> focusFilters());
         refreshResults(true);
     }
 
@@ -199,7 +199,7 @@ public class DiscoverActivity extends BaseActivity implements VodPresenter.OnCli
         selector.addPresenter(Integer.class, new HeaderPresenter(48));
         selector.addPresenter(String.class, new ProgressPresenter());
         selector.addPresenter(EmptyResults.class, new EmptyResultsPresenter());
-        selector.addPresenter(DiscoverHero.class, new DiscoverHeroPresenter(this));
+        selector.addPresenter(DiscoverHero.class, new DiscoverHeroPresenter(this, this::focusFilters));
         selector.addPresenter(DiscoverFilterPanel.class, new DiscoverFilterPanelPresenter(this));
         selector.addPresenter(ListRow.class, new CustomRowPresenter(16, FocusHighlight.ZOOM_FACTOR_NONE, HorizontalGridView.FOCUS_SCROLL_ITEM, 48), VodPresenter.class);
         selector.addPresenter(ListRow.class, new CustomRowPresenter(18, FocusHighlight.ZOOM_FACTOR_NONE, HorizontalGridView.FOCUS_SCROLL_ITEM, 48), DiscoverLandscapePresenter.class);
@@ -359,7 +359,13 @@ public class DiscoverActivity extends BaseActivity implements VodPresenter.OnCli
             if (heroDetailRequests.add(item.getId())) loadHeroDoubanDetail(item);
         }
         hero.replace(values);
+        boolean moveFilterFocus = !hero.isEmpty() && mBinding.filterShortcut.hasFocus();
+        mBinding.filterShortcut.setVisibility(hero.isEmpty() ? View.VISIBLE : View.GONE);
         mAdapter.notifyArrayItemRangeChanged(0, 1);
+        if (moveFilterFocus) {
+            mBinding.progressLayout.showContent();
+            requestAdapterFocus(0, R.id.heroFilterShortcut);
+        }
     }
 
     static List<Vod> assembleHero(Map<DiscoverApi.Row, List<Vod>> content) {
@@ -709,7 +715,9 @@ public class DiscoverActivity extends BaseActivity implements VodPresenter.OnCli
     }
 
     private boolean focusFilters() {
-        return !isInactive() && requestAdapterFocus(findObjectPosition(filterPanel), R.id.summary);
+        if (isInactive()) return false;
+        mBinding.progressLayout.showContent();
+        return requestAdapterFocus(findObjectPosition(filterPanel), R.id.summary);
     }
 
     @Override
@@ -719,7 +727,8 @@ public class DiscoverActivity extends BaseActivity implements VodPresenter.OnCli
             if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) focusFilters();
             return true;
         }
-        if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER) {
+        if (!mBinding.filterShortcut.hasFocus()
+                && (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER)) {
             if (event.getAction() == KeyEvent.ACTION_DOWN && (retryKeyCode == code || canRetryDiscovery())) {
                 if (event.getRepeatCount() == 0 && retryKeyCode == KeyEvent.KEYCODE_UNKNOWN) retryKeyCode = code;
                 return true;

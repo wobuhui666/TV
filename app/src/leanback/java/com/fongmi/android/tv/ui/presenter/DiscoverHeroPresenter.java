@@ -28,6 +28,7 @@ import com.fongmi.android.tv.databinding.AdapterDiscoverHeroBinding;
 import com.fongmi.android.tv.setting.BrowseExperienceSettings;
 import com.fongmi.android.tv.ui.custom.JetStreamAnimator;
 import com.fongmi.android.tv.ui.custom.JetStreamFeaturedIndicatorDotView;
+import com.fongmi.android.tv.ui.custom.TouchFocus;
 import com.fongmi.android.tv.ui.theme.JetStreamAmbient;
 import com.fongmi.android.tv.utils.ImgUtil;
 import com.fongmi.android.tv.utils.ResUtil;
@@ -39,15 +40,21 @@ import java.util.List;
 public final class DiscoverHeroPresenter extends Presenter {
 
     private final VodPresenter.OnClickListener listener;
+    private final Runnable openFilters;
 
     public DiscoverHeroPresenter(VodPresenter.OnClickListener listener) {
+        this(listener, null);
+    }
+
+    public DiscoverHeroPresenter(VodPresenter.OnClickListener listener, @Nullable Runnable openFilters) {
         this.listener = listener;
+        this.openFilters = openFilters;
     }
 
     @NonNull
     @Override
     public ViewHolder onCreateViewHolder(@NonNull ViewGroup parent) {
-        return new Holder(AdapterDiscoverHeroBinding.inflate(LayoutInflater.from(parent.getContext()), parent, false), listener);
+        return new Holder(AdapterDiscoverHeroBinding.inflate(LayoutInflater.from(parent.getContext()), parent, false), listener, openFilters);
     }
 
     @Override
@@ -90,7 +97,7 @@ public final class DiscoverHeroPresenter extends Presenter {
         private boolean attached;
         private boolean windowFocusListenerRegistered;
 
-        private Holder(AdapterDiscoverHeroBinding binding, VodPresenter.OnClickListener listener) {
+        private Holder(AdapterDiscoverHeroBinding binding, VodPresenter.OnClickListener listener, @Nullable Runnable openFilters) {
             super(binding.getRoot());
             this.binding = binding;
             this.listener = listener;
@@ -105,6 +112,13 @@ public final class DiscoverHeroPresenter extends Presenter {
                 schedule();
             };
             setListeners();
+            if (openFilters != null) {
+                TouchFocus.bind(binding.heroFilterShortcut);
+                binding.heroFilterShortcut.setOnClickListener(view -> openFilters.run());
+                binding.heroFilterShortcut.setOnKeyListener((view, keyCode, event) ->
+                        event.getAction() == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_DOWN
+                                && binding.getRoot().requestFocus());
+            }
         }
 
         private void setListeners() {
@@ -115,7 +129,11 @@ public final class DiscoverHeroPresenter extends Presenter {
                 schedule();
             });
             binding.getRoot().setOnKeyListener((view, keyCode, event) -> {
-                if (event.getAction() != KeyEvent.ACTION_DOWN || items.size() < 2) return false;
+                if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
+                if (keyCode == KeyEvent.KEYCODE_DPAD_UP && binding.heroFilterShortcut.isShown()) {
+                    return binding.heroFilterShortcut.requestFocus();
+                }
+                if (items.size() < 2) return false;
                 if (keyCode == KeyEvent.KEYCODE_DPAD_LEFT) {
                     show(index - 1, true);
                     restart();
@@ -141,9 +159,14 @@ public final class DiscoverHeroPresenter extends Presenter {
             String previousId = current() == null ? "" : current().getId();
             items.clear();
             items.addAll(hero.getItems());
+            if (binding.heroFilterShortcut.hasOnClickListeners()) {
+                boolean empty = items.isEmpty();
+                binding.heroFilterShortcut.setVisibility(empty ? View.GONE : View.VISIBLE);
+                binding.getRoot().setVisibility(empty ? View.GONE : View.VISIBLE);
+            }
             index = findIndex(previousId);
             binding.details.animate().cancel();
-            binding.getRoot().setSelected(binding.getRoot().hasFocus());
+            binding.getRoot().setSelected(binding.getRoot().isFocused());
             bindIndicator(items.size());
             if (items.isEmpty()) {
                 binding.details.setVisibility(View.INVISIBLE);
@@ -330,7 +353,7 @@ public final class DiscoverHeroPresenter extends Presenter {
                     || !binding.getRoot().isShown() || !binding.getRoot().hasWindowFocus()) return false;
             int mode = com.fongmi.android.tv.setting.ExperienceSettings.heroRotationMode();
             if (mode == BrowseExperienceSettings.HERO_ROTATION_MANUAL) return false;
-            return mode != BrowseExperienceSettings.HERO_ROTATION_FOCUS_PAUSED || !binding.getRoot().hasFocus();
+            return mode != BrowseExperienceSettings.HERO_ROTATION_FOCUS_PAUSED || !binding.getRoot().isFocused();
         }
 
         private void schedule() {
