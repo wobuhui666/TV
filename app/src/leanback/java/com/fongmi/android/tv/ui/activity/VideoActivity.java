@@ -448,7 +448,7 @@ public class VideoActivity extends TvPlaybackActivity implements VodPlaybackHost
         com.fongmi.android.tv.syncplay.SyncplaySession.get().attach(this, this::player);
         if (isRestoringPlayback() && mVod.restorePlayback()) {
             discardRestoredPlaybackResults();
-            mBinding.widget.title.setText(getString(R.string.detail_title, getVodName(), mHistory.getVodRemarks()));
+            updatePlaybackTitle(mHistory.getVodRemarks());
             return;
         }
         checkId();
@@ -830,7 +830,7 @@ public class VideoActivity extends TvPlaybackActivity implements VodPlaybackHost
         cancelPendingSeek();
         if (mSpecs != null) mSpecs.dismiss();
         beginPlaybackRequest();
-        mBinding.widget.title.setText(getString(R.string.detail_title, getVodName(), request.getTitle()));
+        updatePlaybackTitle(request.getTitle());
         mViewModel.playerContent(request.getKey(), request.getFlag(), request.getId());
         mBinding.widget.title.setSelected(true);
         showProgress();
@@ -889,6 +889,8 @@ public class VideoActivity extends TvPlaybackActivity implements VodPlaybackHost
     public void startPlayback(Result result, boolean useParse, long startPositionMs, History history, Episode episode) {
         cancelPendingSeek();
         if (mSpecs != null) mSpecs.begin();
+        // Prepared episodes can reach playback without a requestPlayer callback.
+        updatePlaybackTitle(episode.getName());
         onSpeedEnd();
         claimLocalPlayback();
         startPlayer(getHistoryKey(), result, useParse, getSite().getTimeout(), startPositionMs, VodPlaybackMedia.metadata(history, episode));
@@ -1806,7 +1808,7 @@ public class VideoActivity extends TvPlaybackActivity implements VodPlaybackHost
         mBinding.control.jetstream.setPlayer(controller());
         mBinding.control.jetstream.setSpectrumSource(owner ? player().getSpectrumSource() : null);
         mBinding.control.jetstream.setTimeshiftEnabled(isTimeshiftPlayback());
-        mBinding.control.jetstream.setMediaTitle(getJetStreamTitle(), getJetStreamSecondaryText(), getJetStreamTertiaryText());
+        syncJetStreamTitle();
         mBinding.control.jetstream.setPlaybackState(playing, repeating);
         mBinding.control.jetstream.setTransportActions(mEpisodeItems.size() > 1, mEpisodeItems.size() > 1, true);
         mBinding.control.jetstream.setDanmakuToggle(owner, danmakuEnabled);
@@ -1857,6 +1859,16 @@ public class VideoActivity extends TvPlaybackActivity implements VodPlaybackHost
 
     private void setJetStreamCommand(String key, CharSequence label, boolean visible, boolean selected) {
         mBinding.control.jetstream.setCommand(key, label, visible, selected);
+    }
+
+    private void updatePlaybackTitle(String episodeName) {
+        String title = getVodName();
+        mBinding.widget.title.setText(TextUtils.isEmpty(episodeName) ? title : getString(R.string.detail_title, title, episodeName));
+        syncJetStreamTitle();
+    }
+
+    private void syncJetStreamTitle() {
+        mBinding.control.jetstream.setMediaTitle(getJetStreamTitle(), getJetStreamSecondaryText(), getJetStreamTertiaryText());
     }
 
     private CharSequence getJetStreamTitle() {
@@ -2121,7 +2133,7 @@ public class VideoActivity extends TvPlaybackActivity implements VodPlaybackHost
         if (id) mHistory.replace(getHistoryKey());
         if (name) mHistory.setVodName(item.getName());
         if (name) showTitleText(item.getName());
-        if (name) mBinding.widget.title.setText(item.getName());
+        if (name) updatePlaybackTitle(getEpisode().getName());
         mVod.mergeFlags(item.getFlags());
         if (pic) setArtwork(item.getPic());
         if (name) fetchTmdbLogo(item);
