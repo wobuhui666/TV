@@ -485,7 +485,7 @@ public class VideoActivity extends TvPlaybackActivity implements VodPlaybackHost
                 () -> mContentRating,
                 () -> !isJetStreamControlVisible() && !isJetStreamInfoVisible());
         mFrameParams = mBinding.video.getLayoutParams();
-        mClock = Clock.create(mBinding.widget.clock);
+        mClock = Clock.create();
         mKeyDown = CustomKeyDownVod.create(this);
         clearDetailState();
         mObserveDetail = this::onDetailObserved;
@@ -1528,7 +1528,7 @@ public class VideoActivity extends TvPlaybackActivity implements VodPlaybackHost
     private void hideInfo() {
         mBinding.widget.top.setVisibility(View.GONE);
         mBinding.widget.center.setVisibility(View.GONE);
-        mBinding.control.jetstream.setInfoState(false, false, "", "", JetStreamVodControlView.ACTION_PLAY, "", "");
+        mBinding.control.jetstream.setInfoState(false, false, "", JetStreamVodControlView.ACTION_PLAY, "", "");
         updateJetStreamVisibility();
     }
 
@@ -1582,7 +1582,7 @@ public class VideoActivity extends TvPlaybackActivity implements VodPlaybackHost
         syncJetStreamControl();
         mBinding.widget.top.setVisibility(View.GONE);
         mBinding.widget.center.setVisibility(View.GONE);
-        mBinding.control.jetstream.setInfoState(top, center, mBinding.widget.size.getText(), mBinding.widget.clock.getText(), action, position, duration);
+        mBinding.control.jetstream.setInfoState(top, center, mBinding.widget.size.getText(), action, position, duration);
         updateJetStreamVisibility();
     }
 
@@ -2488,8 +2488,7 @@ public class VideoActivity extends TvPlaybackActivity implements VodPlaybackHost
     @Override
     protected void onStart() {
         super.onStart();
-        mBinding.playbackClock.getRoot().setVisibility(PlayerSetting.isPlaybackClock() ? View.VISIBLE : View.GONE);
-        mBinding.control.jetstream.setPlaybackClockVisible(PlayerSetting.isPlaybackClock());
+        mBinding.control.jetstream.setPlaybackClock(mBinding.playbackClock.getRoot(), PlayerSetting.getPlaybackClockMode());
         if (mSpecs != null) mSpecs.setStarted(true);
         SyncplaySession.get().observe(mSyncplayObserver);
         AiSubtitlePlaybackUi.refresh(mBinding.control.action.aiSubtitle, mBinding.control.action.aiLanguage);

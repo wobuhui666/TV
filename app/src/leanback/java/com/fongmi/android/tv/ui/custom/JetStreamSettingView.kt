@@ -549,7 +549,7 @@ class JetStreamSettingView @JvmOverloads constructor(
                     RowSpec(KEY_SEEK_ACCELERATE, context.getString(R.string.setting_seek_accelerate), toggle = true),
                     RowSpec(KEY_CAPTION, context.getString(R.string.player_caption)),
                     RowSpec(KEY_BACKGROUND, context.getString(R.string.player_background), toggle = true),
-                    RowSpec(KEY_PLAYBACK_CLOCK, context.getString(R.string.player_clock), toggle = true),
+                    RowSpec(KEY_PLAYBACK_CLOCK, context.getString(R.string.player_clock)),
                     RowSpec(KEY_PAUSE_SCREENSAVER, context.getString(R.string.player_pause_screensaver)),
                     RowSpec(KEY_PLAYBACK_SPECTRUM, context.getString(R.string.player_spectrum), toggle = true),
                     RowSpec(KEY_UA, context.getString(R.string.player_ua)),

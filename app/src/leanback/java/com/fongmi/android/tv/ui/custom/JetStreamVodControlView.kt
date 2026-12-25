@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.graphics.Rect
 import android.util.AttributeSet
+import android.widget.TextClock
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
@@ -95,6 +96,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.graphics.toArgb
+import androidx.core.view.isVisible
 import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.tv.material3.IconButton
@@ -102,6 +104,7 @@ import androidx.tv.material3.IconButtonDefaults
 import androidx.tv.material3.darkColorScheme
 import com.fongmi.android.tv.R
 import com.fongmi.android.tv.player.audio.AudioSpectrumSource
+import com.fongmi.android.tv.setting.PlaybackClockMode
 import com.fongmi.android.tv.setting.PlayerSetting
 import com.fongmi.android.tv.ui.components.JetStreamControlScrim
 import com.fongmi.android.tv.ui.components.JetStreamInfoScrim
@@ -196,8 +199,9 @@ class JetStreamVodControlView @JvmOverloads constructor(
     private var centerInfoVisible by mutableStateOf(false)
     private var showTopInfoSubtitle by mutableStateOf(false)
     private var infoSize by mutableStateOf("")
-    private var infoClock by mutableStateOf("")
-    private var persistentClockVisible by mutableStateOf(false)
+    private var playbackClock: TextClock? = null
+    private var playbackClockMode by mutableStateOf(PlaybackClockMode.OFF)
+    private val playbackClockVisible get() = playbackClockMode.shouldShow(controlPanelVisible)
     private var infoAction by mutableStateOf(ACTION_PLAY)
     private var infoPosition by mutableStateOf("")
     private var infoDuration by mutableStateOf("")
@@ -296,6 +300,7 @@ class JetStreamVodControlView @JvmOverloads constructor(
 
     fun setControlsVisible(visible: Boolean) {
         controlPanelVisible = visible
+        updatePlaybackClock()
         if (!visible) {
             preferredControl = null
             playerEngineMenu = null
@@ -317,15 +322,20 @@ class JetStreamVodControlView @JvmOverloads constructor(
         return controlPanelVisible
     }
 
-    fun setPlaybackClockVisible(visible: Boolean) {
-        persistentClockVisible = visible
+    fun setPlaybackClock(clock: TextClock, mode: PlaybackClockMode) {
+        playbackClock = clock
+        playbackClockMode = mode
+        updatePlaybackClock()
+    }
+
+    private fun updatePlaybackClock() {
+        playbackClock?.isVisible = playbackClockVisible
     }
 
     fun setInfoState(
         topVisible: Boolean,
         centerVisible: Boolean,
         size: CharSequence?,
-        clock: CharSequence?,
         action: String,
         position: CharSequence?,
         duration: CharSequence?
@@ -333,7 +343,6 @@ class JetStreamVodControlView @JvmOverloads constructor(
         topInfoVisible = topVisible
         centerInfoVisible = centerVisible
         infoSize = size?.toString().orEmpty()
-        infoClock = clock?.toString().orEmpty()
         infoAction = action
         infoPosition = position?.toString().orEmpty()
         infoDuration = duration?.toString().orEmpty()
@@ -546,16 +555,8 @@ class JetStreamVodControlView @JvmOverloads constructor(
                     )
                 }
             }
-            if (persistentClockVisible) {
+            if (playbackClockVisible) {
                 Spacer(Modifier.width(88.dp))
-            } else if (infoClock.isNotEmpty()) {
-                Text(
-                    text = infoClock,
-                    color = colorScheme.onSurface,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1
-                )
             }
         }
     }

@@ -30,6 +30,7 @@ import androidx.test.uiautomator.UiDevice;
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.player.media.PlaySpec;
 import com.fongmi.android.tv.setting.PauseScreensaver;
+import com.fongmi.android.tv.setting.PlaybackClockMode;
 import com.fongmi.android.tv.setting.PlayerSetting;
 import com.fongmi.android.tv.test.NativeUiEvidence;
 import com.fongmi.android.tv.ui.custom.JetStreamSettingView;
@@ -58,13 +59,13 @@ public class PauseScreensaverAndroidTest {
     private SettingActivity settings;
 
     @Before public void setUp() {
-        for (String key : List.of(PauseScreensaver.KEY, "playback_clock", "player_engine", "background", "tunnel")) {
+        for (String key : List.of(PauseScreensaver.KEY, PlayerSetting.KEY_PLAYBACK_CLOCK_MODE, "player_engine", "background", "tunnel")) {
             saved.put(key, Prefers.getPrefers().getAll().get(key));
         }
         Prefers.remove(PauseScreensaver.KEY);
         PlayerSetting.putEngine(PlayerSetting.ENGINE_EXO);
         PlayerSetting.putBackground(0);
-        PlayerSetting.putPlaybackClock(true);
+        PlayerSetting.putPlaybackClockMode(PlaybackClockMode.ALWAYS);
     }
 
     @After public void tearDown() {
@@ -155,6 +156,7 @@ public class PauseScreensaverAndroidTest {
                         Uri.fromFile(media).toString(), Map.of(), MediaMetadata.EMPTY), 20_000);
             });
             await(() -> activity.player().isPlaying() && keepsScreenOn() && activity.player().getPosition() > 300);
+            main(() -> assertTrue(activity.findViewById(R.id.playbackClock).isShown()));
             assertEquals(60_000L, delay.getLong(activity));
             delay.setLong(activity, 1500);
             main(() -> activity.controller().pause());
