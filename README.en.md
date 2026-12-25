@@ -133,6 +133,8 @@ Media Library home keeps three small poster rows for Chinese movies, Chinese ser
 
 Choose **Settings → Home and discovery → Usage mode** to see three static layout previews drawn by the app and select Media Library, Simple, or Classic. To return to Simple, use **Settings → Home and discovery → Usage mode → Simple** (设置 → 首页与发现 → 使用模式 → 简洁), then return home. Classic keeps the original source directory, details, and small-window playback. Your sources, playback settings, favorites, and history are preserved.
 
+In Classic mode, press Up on the Recommendations carousel to focus Filters in the upper right. Below the playback preview, long episode names scroll automatically while focused. During full-screen playback, the title updates when you switch episodes or the next episode starts automatically.
+
 **Media Library may still be unstable or awkward to use. Please report browsing, source-selection, or playback problems in [Issues](https://github.com/wobuhui666/TV/issues).**
 
 A continued-viewing card can expose a long-press/menu action for resuming, finding another source, or deleting just that record. Hero rotation can keep the original automatic timing, pause while focused, or switch only with left/right input.
