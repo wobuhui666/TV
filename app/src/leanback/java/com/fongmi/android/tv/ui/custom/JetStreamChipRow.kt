@@ -5,8 +5,9 @@ import android.graphics.Rect
 import android.util.AttributeSet
 import android.view.KeyEvent
 import android.view.View
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.widthIn
@@ -22,18 +23,17 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.platform.LocalDensity
-import com.fongmi.android.tv.ui.components.TvSelectionIndicator
 import androidx.compose.ui.platform.AbstractComposeView
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
@@ -41,7 +41,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.withStyledAttributes
+import com.fongmi.android.tv.R
 import com.fongmi.android.tv.ui.components.TvActionButton
+import com.fongmi.android.tv.ui.components.TvSelectionIndicator
 import com.fongmi.android.tv.ui.theme.JetStreamTheme
 
 class JetStreamChipRow @JvmOverloads constructor(
@@ -59,6 +62,7 @@ class JetStreamChipRow @JvmOverloads constructor(
     }
 
     private val items = mutableStateListOf<String>()
+    private var marqueeFocusedLabel = false
     private var selectedIndex by mutableIntStateOf(-1)
     private var focusedIndex by mutableIntStateOf(-1)
     private var entryFocusToken by mutableStateOf(0L)
@@ -66,6 +70,9 @@ class JetStreamChipRow @JvmOverloads constructor(
     private var longClickListener: ((Int) -> Unit)? = null
 
     init {
+        context.withStyledAttributes(attrs, R.styleable.JetStreamChipRow, defStyleAttr) {
+            marqueeFocusedLabel = getBoolean(R.styleable.JetStreamChipRow_marqueeFocusedLabel, false)
+        }
         setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
         isFocusable = true
         isFocusableInTouchMode = true
@@ -201,21 +208,27 @@ class JetStreamChipRow @JvmOverloads constructor(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     itemsIndexed(snapshot) { index, text ->
+                        var focused by remember { mutableStateOf(false) }
+                        val marquee = marqueeFocusedLabel && focused
                         TvActionButton(
                             onClick = { clickChip(index) },
                             onLongClick = longClickListener?.let { { longClickChip(index) } },
                             selected = index == selectedIndex,
                             modifier = Modifier.widthIn(max = 280.dp).focusRequester(requesters[index])
-                                .onFocusChanged { if (it.isFocused) focusedIndex = index },
+                                .onFocusChanged {
+                                    if (marqueeFocusedLabel) focused = it.isFocused
+                                    if (it.isFocused) focusedIndex = index
+                                },
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
                         ) {
                             Text(
                                 text = text,
+                                modifier = if (marquee) Modifier.basicMarquee(iterations = Int.MAX_VALUE) else Modifier,
                                 fontSize = 14.sp,
                                 fontWeight = if (index == selectedIndex) FontWeight.SemiBold else FontWeight.Medium,
                                 lineHeight = 18.sp,
                                 maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                                overflow = if (marquee) TextOverflow.Clip else TextOverflow.Ellipsis,
                                 style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
                             )
                         }
