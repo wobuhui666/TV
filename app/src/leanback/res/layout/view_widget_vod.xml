@@ -110,14 +110,12 @@
         </com.fongmi.android.tv.ui.custom.JetStreamPlaybackTimeRowLayout>
     </com.fongmi.android.tv.ui.custom.JetStreamPlaybackPanelLayout>
 
-    <com.fongmi.android.tv.ui.custom.JetStreamPlaybackWidgetIconView
-        android:id="@+id/speed"
+    <com.fongmi.android.tv.ui.custom.PlaybackFeedbackView
+        android:id="@+id/feedback"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_gravity="top|center"
+        android:layout_gravity="top|center_horizontal"
         android:layout_marginTop="24dp"
-        android:padding="12dp"
-        android:src="@drawable/ic_widget_forward"
         android:visibility="gone" />
 
 </com.fongmi.android.tv.ui.custom.JetStreamPlaybackOverlayRootLayout>
