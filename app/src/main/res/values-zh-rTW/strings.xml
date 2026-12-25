@@ -191,6 +191,9 @@
     <string name="player_caption">字幕樣式</string>
     <string name="player_background">背景播放</string>
     <string name="player_clock">播放時鐘</string>
+    <string name="player_clock_off">關閉</string>
+    <string name="player_clock_always">常顯</string>
+    <string name="player_clock_with_controls">僅隨控制列顯示</string>
     <string name="player_audio_pass_through">音訊直通</string>
     <string name="player_audio_decode">音訊軟解</string>
     <string name="player_video_decode">視訊軟解</string>

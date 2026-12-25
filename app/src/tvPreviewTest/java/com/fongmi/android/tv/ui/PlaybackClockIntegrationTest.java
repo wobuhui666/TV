@@ -10,6 +10,7 @@ import android.os.SystemClock;
 import android.view.View;
 import android.widget.TextClock;
 
+import androidx.compose.runtime.State;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.uiautomator.By;
@@ -17,7 +18,9 @@ import androidx.test.uiautomator.UiDevice;
 import androidx.test.uiautomator.UiObject2;
 import androidx.test.uiautomator.Until;
 
+import com.fongmi.android.tv.BuildConfig;
 import com.fongmi.android.tv.R;
+import com.fongmi.android.tv.setting.PlaybackClockMode;
 import com.fongmi.android.tv.setting.PlayerSetting;
 import com.fongmi.android.tv.test.NativeUiEvidence;
 import com.fongmi.android.tv.ui.activity.CastActivity;
@@ -40,6 +43,7 @@ import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TimeZone;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
 
 /** Actual TV activities with empty media requests; no provider or playback fixture is needed. */
@@ -47,23 +51,25 @@ import java.util.function.BooleanSupplier;
 public final class PlaybackClockIntegrationTest {
     private final Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
     private final Map<String, Object> saved = new HashMap<>();
-    private static final String[] KEYS = {"playback_clock", "player_engine", "background"};
+    private static final String LEGACY_KEY = "playback_clock";
+    private static final String[] KEYS = {LEGACY_KEY, PlayerSetting.KEY_PLAYBACK_CLOCK_MODE, "player_engine", "background"};
     private Activity activity;
     private SettingActivity settings;
     private boolean preferencesSaved;
 
     @Before public void setup() {
-        assertEquals("Disposable preview only", "com.fongmi.android.tv.preview",
-                instrumentation.getTargetContext().getPackageName());
+        assertTrue("Disposable preview only", BuildConfig.APPLICATION_ID.endsWith(".preview"));
+        assertEquals(BuildConfig.APPLICATION_ID, instrumentation.getTargetContext().getPackageName());
         for (String key : KEYS) if (Prefers.getPrefers().contains(key)) saved.put(key, Prefers.getPrefers().getAll().get(key));
         preferencesSaved = true;
-        Prefers.remove("playback_clock");
+        Prefers.remove(LEGACY_KEY);
+        Prefers.remove(PlayerSetting.KEY_PLAYBACK_CLOCK_MODE);
         PlayerSetting.putEngine(PlayerSetting.ENGINE_EXO);
         PlayerSetting.putBackground(0);
     }
 
     @After public void cleanup() {
-        if (settings != null) main(settings::finish);
+        closeSettings();
         closePlayback();
         if (preferencesSaved) for (String key : KEYS) {
             if (saved.containsKey(key)) Prefers.put(key, saved.get(key));
@@ -72,43 +78,84 @@ public final class PlaybackClockIntegrationTest {
     }
 
     @Test public void shouldDefaultToHiddenInEveryTvPlaybackActivity() {
-        assertFalse(PlayerSetting.isPlaybackClock());
+        assertEquals(PlaybackClockMode.OFF, PlayerSetting.getPlaybackClockMode());
         for (Class<? extends Activity> type : playbackActivities()) {
             open(type);
-            main(() -> assertEquals(View.GONE, clock().getVisibility()));
+            assertClock(false);
+            showInfo();
+            assertClock(false);
+            showControls();
+            assertClock(false);
             closePlayback();
         }
+
+        Prefers.put(LEGACY_KEY, true);
+        open(CastActivity.class);
+        assertEquals(PlaybackClockMode.ALWAYS, PlayerSetting.getPlaybackClockMode());
+        assertClock(true);
+        closePlayback();
+        PlayerSetting.putPlaybackClockMode(PlaybackClockMode.OFF);
+        open(CastActivity.class);
+        assertClock(false);
     }
 
-    @Test public void shouldApplySettingsToggleWhenReturningToPlayback() {
+    @Test public void shouldApplySettingsChoiceWhenReturningToPlayback() throws Exception {
         open(CastActivity.class);
         settings = (SettingActivity) instrumentation.startActivitySync(new Intent(
                 instrumentation.getTargetContext(), SettingActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         await("Settings window", settings::hasWindowFocus);
+        JetStreamSettingView view = settings.findViewById(R.id.settingView);
         main(() -> {
-            JetStreamSettingView view = settings.findViewById(R.id.settingView);
             view.showSection(JetStreamSettingView.SECTION_PLAYBACK);
             view.requestInitialFocus();
         });
         UiDevice device = UiDevice.getInstance(instrumentation);
-        UiObject2 toggle = null;
-        for (int step = 0; step < 12 && toggle == null; step++) {
-            toggle = device.wait(Until.findObject(By.text(settings.getString(R.string.player_clock))), 500);
-            if (toggle == null) device.pressDPadDown();
+        // Follow D-pad focus because Compose can merge the row's label and value.
+        var field = JetStreamSettingView.class.getDeclaredField("focusedRowKey$delegate");
+        field.setAccessible(true);
+        State<?> focus = (State<?>) field.get(view);
+        for (int step = 0; step < 15 && !JetStreamSettingView.KEY_PLAYBACK_CLOCK.equals(focus.getValue()); step++) {
+            device.pressDPadDown();
+            SystemClock.sleep(200);
         }
-        NativeUiEvidence.capture("playback-clock-settings-before-toggle");
-        assertNotNull("Playback clock option after scrolling with the remote", toggle);
-        toggle.click();
-        await("Saved clock preference", PlayerSetting::isPlaybackClock);
+        assertEquals(JetStreamSettingView.KEY_PLAYBACK_CLOCK, focus.getValue());
+        device.pressDPadCenter();
+        await("Clock choices dialog opened", () -> !settings.hasWindowFocus());
+        assertTrue(clockChoice(device, R.string.player_clock_off).isChecked());
+        assertFalse(clockChoice(device, R.string.player_clock_always).isChecked());
+        UiObject2 withControls = clockChoice(device, R.string.player_clock_with_controls);
+        assertFalse(withControls.isChecked());
+        NativeUiEvidence.capture("playback-clock-options");
+        withControls.click();
+        await("Saved clock preference", () -> settings.hasWindowFocus()
+                && PlayerSetting.getPlaybackClockMode() == PlaybackClockMode.WITH_CONTROLS);
         NativeUiEvidence.capture("playback-clock-settings");
-        main(settings::finish);
-        await("Playback clock after settings", () -> activity.hasWindowFocus() && clock().isShown());
+        closeSettings();
+        await("Playback window after settings", activity::hasWindowFocus);
+        assertClock(false);
+        showControls();
+        assertClock(true);
         NativeUiEvidence.capture("playback-clock-cast");
+        hideControls();
+        assertClock(false);
     }
 
-    @Test public void shouldKeepClockAboveControlsAndFollowTimeZoneInEveryTvActivity() {
-        PlayerSetting.putPlaybackClock(true);
+    @Test public void shouldFollowControlsOrStayVisibleAccordingToModeInEveryTvActivity() {
         for (Class<? extends Activity> type : playbackActivities()) {
+            PlayerSetting.putPlaybackClockMode(PlaybackClockMode.WITH_CONTROLS);
+            open(type);
+            assertClock(false);
+            showInfo();
+            assertClock(false);
+            showControls();
+            assertClock(true);
+            hideControls();
+            assertClock(false);
+            showInfo();
+            assertClock(false);
+            closePlayback();
+
+            PlayerSetting.putPlaybackClockMode(PlaybackClockMode.ALWAYS);
             open(type);
             await("Visible clock", () -> clock().isShown() && clock().getWidth() > 0);
             main(() -> {
@@ -125,33 +172,75 @@ public final class PlaybackClockIntegrationTest {
                 format.setTimeZone(TimeZone.getTimeZone("GMT+08:00"));
                 assertEquals(format.format(new Date()), clock.getText().toString());
                 clock.setTimeZone(null);
-                JetStreamVodControlView controls = activity.findViewById(R.id.jetstream);
-                controls.setInfoState(true, true, "1920 x 1080", "23:59:59", JetStreamVodControlView.ACTION_PLAY, "00:10:00", "01:00:00");
-                activity.findViewById(R.id.control).setVisibility(View.VISIBLE);
-                assertTrue(clock.isShown());
             });
+            showInfo();
+            assertClock(true);
             NativeUiEvidence.capture("playback-clock-" + type.getSimpleName().toLowerCase(Locale.ROOT) + "-paused");
+            showControls();
+            assertClock(true);
             if (type == VideoActivity.class) {
                 main(() -> {
-                    JetStreamVodControlView controls = activity.findViewById(R.id.jetstream);
-                    controls.setInfoState(false, false, "", "", JetStreamVodControlView.ACTION_PLAY, "", "");
-                    controls.setCommand("danmaku", activity.getString(R.string.danmaku), true, false);
-                    controls.setTopActions(false, true, false);
-                    controls.setControlsVisible(true);
-                    controls.showGroup(JetStreamVodControlView.GROUP_CAPTIONS);
+                    controls().setCommand("danmaku", activity.getString(R.string.danmaku), true, false);
+                    controls().showGroup(JetStreamVodControlView.GROUP_CAPTIONS);
                 });
                 assertNotNull("The drawer identifies the danmaku entry", UiDevice.getInstance(instrumentation).wait(
                         Until.findObject(By.text(activity.getString(R.string.vod_control_group_captions_title))), 5000));
+                assertClock(true);
                 NativeUiEvidence.capture("playback-clock-danmaku-drawer");
             }
-            main(() -> {
-                activity.findViewById(R.id.control).setVisibility(View.GONE);
-                activity.findViewById(R.id.widget).setVisibility(View.GONE);
-                assertTrue("Clock survives hiding both overlays", clock().isShown());
-            });
+            hideControls();
+            main(() -> invokePlayback("hideInfo", new Class<?>[0]));
+            assertClock(true);
             NativeUiEvidence.capture("playback-clock-" + type.getSimpleName().toLowerCase(Locale.ROOT));
             closePlayback();
         }
+    }
+
+    private UiObject2 clockChoice(UiDevice device, int label) {
+        UiObject2 item = device.wait(Until.findObject(By.text(settings.getString(label)).checkable(true)), 5000);
+        assertNotNull("Clock mode " + settings.getString(label), item);
+        return item;
+    }
+
+    private void showInfo() {
+        main(() -> {
+            invokePlayback("showJetStreamInfo", new Class<?>[]{boolean.class, boolean.class, String.class, CharSequence.class, CharSequence.class},
+                    true, true, JetStreamVodControlView.ACTION_PLAY, "00:10:00", "01:00:00");
+            assertTrue(controls().isInfoVisible());
+            assertFalse(controls().isControlsVisible());
+        });
+    }
+
+    private void showControls() {
+        main(() -> {
+            if (activity instanceof CastActivity) invokePlayback("showControl", new Class<?>[0]);
+            else invokePlayback("showControl", new Class<?>[]{View.class}, controls());
+            assertTrue(controls().isControlsVisible());
+        });
+    }
+
+    private void hideControls() {
+        main(() -> {
+            invokePlayback("hideControl", new Class<?>[0]);
+            assertFalse(controls().isControlsVisible());
+        });
+    }
+
+    private void invokePlayback(String name, Class<?>[] parameterTypes, Object... arguments) {
+        try {
+            var method = activity.getClass().getDeclaredMethod(name, parameterTypes);
+            method.setAccessible(true);
+            method.invoke(activity, arguments);
+        } catch (ReflectiveOperationException error) {
+            throw new AssertionError("Could not invoke " + name + " in " + activity.getClass().getSimpleName(), error);
+        }
+    }
+
+    private void assertClock(boolean shown) {
+        main(() -> {
+            assertEquals(activity.getClass().getSimpleName(), shown ? View.VISIBLE : View.GONE, clock().getVisibility());
+            assertEquals(shown, clock().isShown());
+        });
     }
 
     private java.util.List<Class<? extends Activity>> playbackActivities() {
@@ -174,7 +263,14 @@ public final class PlaybackClockIntegrationTest {
     }
 
     private TextClock clock() { return activity.findViewById(R.id.playbackClock); }
+    private JetStreamVodControlView controls() { return activity.findViewById(R.id.jetstream); }
     private void main(Runnable action) { instrumentation.runOnMainSync(action); }
+    private void closeSettings() {
+        if (settings == null) return;
+        main(settings::finish);
+        await("Settings closed", settings::isDestroyed);
+        settings = null;
+    }
     private void closePlayback() {
         if (activity == null) return;
         main(activity::finish);
@@ -183,8 +279,10 @@ public final class PlaybackClockIntegrationTest {
     }
     private void await(String description, BooleanSupplier condition) {
         long deadline = SystemClock.uptimeMillis() + 10000;
+        AtomicBoolean ready = new AtomicBoolean();
         while (SystemClock.uptimeMillis() < deadline) {
-            if (condition.getAsBoolean()) return;
+            main(() -> ready.set(condition.getAsBoolean()));
+            if (ready.get()) return;
             SystemClock.sleep(50);
         }
         fail(description);

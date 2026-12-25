@@ -70,7 +70,6 @@ import com.fongmi.android.tv.ui.dialog.PassDialog;
 import com.fongmi.android.tv.ui.dialog.SubtitleDialog;
 import com.fongmi.android.tv.ui.dialog.TrackDialog;
 import com.fongmi.android.tv.playback.PlaybackAction;
-import com.fongmi.android.tv.utils.Clock;
 import com.fongmi.android.tv.utils.ImgUtil;
 import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.ResUtil;
@@ -106,7 +105,6 @@ public class LiveActivity extends TvPlaybackActivity implements GroupAdapter.OnC
     private Runnable mR2;
     private Runnable mR3;
     private Runnable mR4;
-    private Clock mClock;
     private View mFocus2;
     private long mSeekTime;
     private final Runnable mSeekRunnable = () -> seek(mSeekTime);
@@ -189,7 +187,6 @@ public class LiveActivity extends TvPlaybackActivity implements GroupAdapter.OnC
                 () -> isPlaybackReady() && isOwner() ? player() : null,
                 () -> "",
                 () -> !isJetStreamControlVisible() && !isJetStreamInfoVisible() && !isVisible(mBinding.recycler));
-        mClock = Clock.create(mBinding.widget.clock);
         mKeyDown = CustomKeyDownLive.create(this);
         mObserveUrl = this::onUrlObserved;
         mObserveEpg = this::setEpg;
@@ -781,7 +778,7 @@ public class LiveActivity extends TvPlaybackActivity implements GroupAdapter.OnC
         mBinding.widget.top.setVisibility(View.GONE);
         mBinding.widget.center.setVisibility(View.GONE);
         mBinding.widget.bottom.setVisibility(View.GONE);
-        mBinding.control.jetstream.setInfoState(false, false, "", "", JetStreamVodControlView.ACTION_PLAY, "", "");
+        mBinding.control.jetstream.setInfoState(false, false, "", JetStreamVodControlView.ACTION_PLAY, "", "");
         updateJetStreamVisibility();
         App.removeCallbacks(mR3);
     }
@@ -792,7 +789,7 @@ public class LiveActivity extends TvPlaybackActivity implements GroupAdapter.OnC
         mBinding.widget.top.setVisibility(View.GONE);
         mBinding.widget.center.setVisibility(View.GONE);
         mBinding.widget.bottom.setVisibility(View.GONE);
-        mBinding.control.jetstream.setInfoState(top, center, mBinding.widget.size.getText(), mBinding.widget.clock.getText(), action, position, duration);
+        mBinding.control.jetstream.setInfoState(top, center, mBinding.widget.size.getText(), action, position, duration);
         updateJetStreamVisibility();
     }
 
@@ -1456,11 +1453,9 @@ public class LiveActivity extends TvPlaybackActivity implements GroupAdapter.OnC
     @Override
     protected void onStart() {
         super.onStart();
-        mBinding.playbackClock.getRoot().setVisibility(PlayerSetting.isPlaybackClock() ? View.VISIBLE : View.GONE);
-        mBinding.control.jetstream.setPlaybackClockVisible(PlayerSetting.isPlaybackClock());
+        mBinding.control.jetstream.setPlaybackClock(mBinding.playbackClock.getRoot(), PlayerSetting.getPlaybackClockMode());
         if (mSpecs != null) mSpecs.setStarted(true);
         AiSubtitlePlaybackUi.refresh(mBinding.control.action.aiSubtitle, mBinding.control.action.aiLanguage);
-        mClock.stop().start();
     }
 
     @Override
@@ -1468,7 +1463,6 @@ public class LiveActivity extends TvPlaybackActivity implements GroupAdapter.OnC
         cancelPendingSeek();
         if (mSpecs != null) mSpecs.setStarted(false);
         super.onStop();
-        if (PlayerSetting.isBackgroundOff()) mClock.stop();
     }
 
     @Override
@@ -1491,7 +1485,6 @@ public class LiveActivity extends TvPlaybackActivity implements GroupAdapter.OnC
     protected void onDestroy() {
         cancelPendingSeek();
         if (mSpecs != null) mSpecs.dismiss();
-        mClock.release();
         if (!isChangingConfigurations() && isBindingOwner()) Source.get().exit();
         App.removeCallbacks(mR0, mR1, mR2, mR3, mR4, mSeekRunnable);
         super.onDestroy();
