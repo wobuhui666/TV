@@ -218,6 +218,8 @@
     <string name="player_dv7">杜比视界(HEVC 回退)</string>
     <string name="player_mpv_hdr">HDR（自动）</string>
     <string name="player_ai_subtitle">实时语音字幕与翻译</string>
+    <string name="play_return_intro">跳回片头</string>
+    <string name="play_return_credits">跳回片尾</string>
     <string name="player_community_skip">社区片头片尾跳过</string>
     <string name="ai_subtitle_on">字幕翻译：开</string>
     <string name="ai_subtitle_off">字幕翻译：关</string>

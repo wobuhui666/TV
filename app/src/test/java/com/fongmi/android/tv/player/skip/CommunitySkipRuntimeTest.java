@@ -100,6 +100,70 @@ public class CommunitySkipRuntimeTest {
         assertEquals(C.TIME_UNSET, fixture.runtime.target(74_000, DURATION_MS, fixture.history, true));
     }
 
+    @Test
+    public void shouldSkipAutomaticallyThenReturnToActualPositionOnlyOnce() throws Exception {
+        Fixture fixture = new Fixture();
+        VodPlaybackController controller = fixture.controller();
+        fixture.tick(controller, 6_321);
+        assertEquals(List.of(9_000L), fixture.skips);
+        assertTrue(fixture.offers.isEmpty());
+        fixture.playing = false;
+        fixture.tick(controller, 9_000);
+        assertTrue(fixture.offers.isEmpty());
+        fixture.playing = true;
+        fixture.tick(controller, 9_500);
+        assertEquals(List.of(SkipSegment.Type.INTRO), fixture.offers);
+        controller.undoSkip();
+        controller.undoSkip();
+        fixture.tick(controller, 6_500);
+        assertEquals(List.of(6_321L), fixture.returns);
+        assertEquals(List.of(9_000L), fixture.skips);
+
+        fixture.tick(controller, 74_200);
+        fixture.tick(controller, 87_300);
+        assertEquals(List.of(SkipSegment.Type.INTRO, SkipSegment.Type.CREDITS), fixture.offers);
+        controller.undoSkip();
+        fixture.tick(controller, 74_500);
+        assertEquals(List.of(6_321L, 74_200L), fixture.returns);
+        assertEquals(List.of(9_000L, 87_000L), fixture.skips);
+    }
+
+    @Test
+    public void shouldDiscardUndoOnDismissSeekOrStop() throws Exception {
+        for (int action = 0; action < 4; action++) {
+            Fixture fixture = new Fixture();
+            VodPlaybackController controller = fixture.controller();
+            fixture.tick(controller, 5_000);
+            if (action == 0) controller.onSeek();
+            fixture.tick(controller, 9_000);
+            if (action == 1) controller.dismissSkipUndo();
+            if (action == 2) controller.onSeek();
+            if (action == 3) controller.stopCommunitySkip();
+            controller.undoSkip();
+            assertTrue(fixture.returns.isEmpty());
+            assertEquals(List.of(9_000L), fixture.skips);
+        }
+    }
+
+    @Test
+    public void shouldLetTheViewerReturnAfterCreditsReachEofOrLoop() throws Exception {
+        for (boolean loop : new boolean[]{false, true}) {
+            Fixture fixture = new Fixture();
+            fixture.repeat = loop;
+            VodPlaybackController controller = fixture.controller();
+            setField(field(fixture.runtime, "active"), "policy", new SegmentSkipPolicy(List.of(
+                    new SkipSegment(SkipSegment.Type.CREDITS, 73_000, DURATION_MS, "fixture")), DURATION_MS));
+            fixture.tick(controller, 73_700);
+            controller.playbackEnded();
+            if (loop) fixture.tick(controller, 500);
+            assertEquals(List.of(SkipSegment.Type.CREDITS), fixture.offers);
+            controller.undoSkip();
+            assertEquals(Long.valueOf(73_700), fixture.returns.get(fixture.returns.size() - 1));
+            fixture.tick(controller, 74_000);
+            assertEquals(List.of(DURATION_MS), fixture.skips);
+        }
+    }
+
     private static Object field(Object target, String name) throws Exception {
         Field field = target.getClass().getDeclaredField(name);
         field.setAccessible(true);
@@ -117,7 +181,14 @@ public class CommunitySkipRuntimeTest {
         final CommunitySkipRuntime runtime = new CommunitySkipRuntime(worker,
                 () -> new EpisodeIdentityResolver(""), CommunitySkipApi::new);
         final Vod media = new Vod();
-        final History history = new History();
+        final History history = new History() {
+            @Override public boolean canSave() { return false; }
+        };
+        final List<Long> skips = new ArrayList<>();
+        final List<Long> returns = new ArrayList<>();
+        final List<SkipSegment.Type> offers = new ArrayList<>();
+        boolean repeat = true;
+        boolean playing = true;
         final Episode episode = Episode.create("S01E01", "episode-1");
         final Flag flag = new Flag("line");
 
@@ -147,6 +218,10 @@ public class CommunitySkipRuntimeTest {
             assertEquals(C.TIME_UNSET, runtime.target(74_000, DURATION_MS, history, true));
         }
 
+        void tick(VodPlaybackController controller, long position) {
+            controller.onTimeChanged(0, position, DURATION_MS);
+        }
+
         VodPlaybackController controller() throws Exception {
             VodPlaybackState state = new VodPlaybackState();
             state.setMedia(media);
@@ -155,7 +230,13 @@ public class CommunitySkipRuntimeTest {
             state.setPlayingRequest(VodPlayRequest.create("", flag, episode));
             VodPlaybackHost host = (VodPlaybackHost) Proxy.newProxyInstance(VodPlaybackHost.class.getClassLoader(),
                     new Class<?>[]{VodPlaybackHost.class}, (proxy, method, args) -> {
-                        if (method.getName().equals("isRepeatOne")) return true;
+                        switch (method.getName()) {
+                            case "isRepeatOne": return repeat;
+                            case "canSkipCommunitySegment": return playing;
+                            case "skipCommunitySegment": skips.add((Long) args[0]); return null;
+                            case "replay": returns.add((Long) args[0]); return null;
+                            case "showSkipUndo": offers.add((SkipSegment.Type) args[0]); return null;
+                        }
                         if (method.getReturnType() == String.class) return "";
                         if (method.getReturnType() == boolean.class) return false;
                         if (method.getReturnType() == long.class) return 0L;
