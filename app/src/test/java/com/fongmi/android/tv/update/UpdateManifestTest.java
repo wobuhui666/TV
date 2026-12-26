@@ -4,9 +4,12 @@ import org.json.JSONObject;
 import org.junit.Test;
 
 import java.io.IOException;
+import java.util.HashSet;
+import java.util.List;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 
 public class UpdateManifestTest {
 
@@ -28,6 +31,39 @@ public class UpdateManifestTest {
 
     private JSONObject asset(JSONObject json) throws Exception {
         return json.getJSONObject("assets").getJSONObject("arm64_v8a");
+    }
+
+    @Test
+    public void mirrorsUsePinnedHubCommitAndOriginalCoexistFileName() throws Exception {
+        String sha = "c".repeat(40);
+        String file = "leanback-armeabi_v7a-coexist.apk";
+        JSONObject json = manifest("leanback", "armeabi_v7a").put("packageName", UpdateSources.COEXIST_PACKAGE)
+                .put("hfRepo", "tvdistribution/tv-ota").put("hfRevision", sha);
+        json.getJSONObject("assets").getJSONObject("armeabi_v7a").put("url", RELEASE + file);
+        UpdateManifest result = UpdateManifest.parse(json.toString(), UpdateSources.COEXIST_PACKAGE, "leanback", "armeabi_v7a");
+        List<String> urls = UpdateSources.downloads(result.asset);
+        for (String host : List.of("hf-mirror.com", "hf-cdn.sufy.com", "huggingface.co")) {
+            assertTrue(urls.contains("https://" + host + "/datasets/tvdistribution/tv-ota/resolve/" + sha + "/" + file));
+        }
+        for (String host : List.of("gh-proxy.com", "gh-proxy.org", "v4.gh-proxy.org", "v6.gh-proxy.org",
+                "cdn.gh-proxy.org", "ghproxy.net", "ghfile.geekertao.top")) {
+            assertTrue(urls.contains("https://" + host + "/" + RELEASE + file));
+        }
+        assertEquals(RELEASE + file, urls.get(urls.size() - 1));
+        assertEquals(urls.size(), new HashSet<>(urls).size());
+    }
+
+    @Test
+    public void missingOrMalformedHubMetadataOnlyDisablesHubRoutes() throws Exception {
+        JSONObject json = manifest("leanback", "arm64_v8a");
+        List<String> defaults = UpdateSources.downloads(parse(json).asset);
+        assertTrue(defaults.stream().noneMatch(url -> url.contains("/datasets/")));
+        json.put("hfRepo", "owner/repo").put("hfRevision", "main");
+        assertEquals(defaults, UpdateSources.downloads(parse(json).asset));
+        json.put("hfRevision", "a".repeat(40));
+        for (String repo : List.of("../repo", "bad?x/owner", "user/repo%2Ffoo", "https://host/path", "user/repo/extra")) {
+            assertEquals(defaults, UpdateSources.downloads(parse(json.put("hfRepo", repo)).asset));
+        }
     }
 
     @Test

@@ -185,6 +185,22 @@ jobs:
         if: ${{ !inputs.artifact_only }}
         run: cp app/build/outputs/ota/*.json dist/
 
+      - name: Verify release signing certificates before publishing
+        run: python3 tools/ota-release.py verify-signatures --folder dist --apksigner "$ANDROID_HOME/build-tools/37.0.0/apksigner"
+
+      - name: Mirror signed release APKs to Hugging Face
+        if: ${{ github.repository == 'wobuhui666/TV' && github.ref == 'refs/heads/ui/apple-tv-redesign' && vars.TV_OTA_HF_REPO != '' && !inputs.artifact_only }}
+        continue-on-error: true
+        timeout-minutes: 8
+        env:
+          HF_TOKEN: ${{ secrets.TV_OTA_HF_TOKEN }}
+          HF_REPO: ${{ vars.TV_OTA_HF_REPO }}
+          RELEASE_TAG: build-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          test -n "$HF_TOKEN"
+          env -u HF_TOKEN python3 -m pip install --disable-pip-version-check 'huggingface_hub==1.3.4'
+          python3 tools/ota-release.py mirror --folder dist --repo "$HF_REPO" --tag "$RELEASE_TAG"
+
       - name: Upload APK artifacts
         uses: actions/upload-artifact@v4
         with:

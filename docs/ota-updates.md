@@ -10,7 +10,16 @@
 https://github.com/wobuhui666/TV/releases/latest/download/leanback.json
 ```
 
-下载按当前应用的 mode、ABI 选择安装包。清单包含 APK 的大小和 SHA-256，每个 APK URL 固定到 `build-<run_id>-<run_attempt>`，避免检查完成后又下载到另一个版本。重新运行 workflow 使用新的 attempt tag，不覆盖已发布安装包。GitHub 镜像失败、超时或下载内容校验失败时，继续尝试其他候选，最后回退到 GitHub 官方地址。界面显示当前线路序号及该线路的下载进度，下载完成后显示正在校验。若 APK 已通过清单的 SHA-256 校验，但包名、版本、签名或 ABI 不兼容，则立即结束并提示具体原因；更换镜像仍会取得相同文件，不再重复下载。文件保存失败同样结束本次下载。验证通过后才交给 Android 安装器；取消下载不得触发安装。
+客户端并发检查 GitHub、gh-proxy.com 和 ghfast.top 的版本清单，先采用通过格式、包名、模式和 ABI 检查且版本高于本机的清单。如果先收到旧版或同版本清单，会继续等待其他来源。重要版本提醒策略仍按原顺序读取，关闭提醒的有效策略立即生效。
+
+确认更新前，弹窗显示版本、大小和更新说明。确认后，客户端并发读取各线路的前 128 KiB，优先使用最先返回有效 APK 数据的线路。每条测速请求最多等待 5 秒。能正常下载但不支持 Range 的站点仍可回退使用。测速仅针对带 SHA-256、至少 1 MiB 且有多个来源的安装包。
+
+- GitHub 线路包括官方直连、gh-proxy.com、gh-proxy.org 及其 v4、v6、cdn 子域、ghfast.top、ghproxy.net 和 ghfile.geekertao.top。
+- 支持 HF 的清单还会启用 huggingface.co、hf-mirror.com 和 hf-cdn.sufy.com。新增的下载站只提供 APK，不提供更新策略或版本清单。
+
+每次只从一个来源下载整包，弹窗显示域名、速度、进度和校验状态。网络错误、文件大小或 SHA-256 不匹配时，清除临时文件并切换线路。完整性校验通过后，若包名、版本、签名或 ABI 不兼容，立即停止并提示原因。文件保存失败也会停止。只有全部校验通过才交给 Android 安装器。取消会停止测速和下载，不会触发安装。
+
+清单里的 GitHub URL 固定到 `build-<run_id>-<run_attempt>`。重新运行工作流使用新的 attempt tag，不覆盖已发布安装包。
 
 标准版（`com.fongmi.android.tv`）读取 `leanback.json`，共存版（`com.wobuhui666.android.tv`）读取 `leanback-coexist.json`，并只下载对应包名和 ABI 的安装包。
 
@@ -55,7 +64,17 @@ ARMv7 共存版签名问题的正式包证书核验、回归与构建结果见 [
 
 构建后生成器从实际 `output-metadata.json` 读取版本与包名，要求 ARM64、ARMv7 两个 APK 都存在且版本一致，验证 ZIP、二进制 Manifest、DEX 和 native ABI，再计算文件大小和 SHA-256。清单与 APK 先上传到同一个 draft release，全部上传成功后才发布并按分支设置 latest；清单生成或上传失败则停止发布。
 
+上传前，两个工作流都用 Android SDK 的 `apksigner verify --print-certs` 验证每个待发布 APK。证书 SHA-256 必须与 [#158 核验的历史发布证书](testing/reports/2026-12-21-issue158-ota-signature/README.md) 一致。签名无效、缺失或出现其他签名者时，工作流会在上传到 GitHub 和 HF 前停止。
+
 目前 release workflow 只构建 leanback；未来若发布 mobile，应单独生成并上传 `mobile.json`，不能复用 TV 的清单。
+
+## Hugging Face 镜像发布
+
+在 GitHub Actions 仓库变量 `TV_OTA_HF_REPO` 指定公开 Dataset，格式为 `账号/仓库名`。本项目使用 [tvdistribution/tv-ota](https://huggingface.co/datasets/tvdistribution/tv-ota)。将仅有目标仓库写入权限的令牌存入 Actions Secret `TV_OTA_HF_TOKEN`。客户端只发起匿名下载。
+
+两个发布工作流只在正式分支发布时同步，预发布和仅构建产物的任务跳过。发布工具核对已签名 APK 的文件名、GitHub tag、大小、SHA-256、包结构和 ABI，将本次发布的标准版及可用的共存版 APK 一起上传，不重新打包或签名。成功后为清单增加 `hfRepo` 和 `hfRevision`，后者为本次 HF 提交的 40 位哈希。客户端使用 `/datasets/<hfRepo>/resolve/<hfRevision>/<原始 APK 文件名>`，避免新版本覆盖旧下载地址。
+
+未配置、上传失败或旧清单缺少这两个字段时，GitHub 发布和原有更新仍可用。移除 `TV_OTA_HF_REPO` 可关闭后续同步。旧客户端会忽略新增字段。
 
 ## 重要版本提醒
 

@@ -5,8 +5,10 @@ import argparse
 from datetime import datetime, timezone
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
+import subprocess
 import zipfile
 
 EPOCH = datetime(2020, 1, 1, tzinfo=timezone.utc)
@@ -16,6 +18,8 @@ BASE_VERSION_NAME = "5.8.7"
 ABIS = {"arm64_v8a": "arm64-v8a", "armeabi_v7a": "armeabi-v7a"}
 PACKAGE_NAME = "com.fongmi.android.tv"
 COEXIST_PACKAGE_NAME = "com.wobuhui666.android.tv"
+# Public signing certificate shared by the standard and coexist releases (see issue #158).
+RELEASE_CERT_SHA256 = "d02c97644246b64be6d3971c7a6604f95b06232d7c33a4333f9b00660a8f7d28"
 
 
 def release_version(started_at=None):
@@ -104,6 +108,57 @@ def build_manifest(apk_root, repository, tag, mode="leanback", desc="", coexist=
     }
 
 
+def verify_signatures(folder, apksigner):
+    apks = sorted(folder.glob("*.apk"))
+    if not apks:
+        raise ValueError("No staged APKs")
+    for apk in apks:
+        output = subprocess.check_output([apksigner, "verify", "--print-certs", str(apk)], text=True)
+        # Build Tools 37 prints one entry per scheme. Older tools print one per signer.
+        certificates = set(re.findall(
+            r"^(?:Signer #\d+:?|V\d+(?:\.\d+)? Signer:) certificate SHA-256 digest: (\S+)",
+            output, re.MULTILINE))
+        if certificates != {RELEASE_CERT_SHA256}:
+            raise ValueError(f"Unexpected APK signing certificate: {apk.name}")
+
+
+def mirror_release(folder, repo, tag, api):
+    """Publish only the APKs named by the staged manifests, then pin their Hub commit."""
+    if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}/[a-zA-Z0-9][a-zA-Z0-9_-]{0,95}", repo):
+        raise ValueError("Invalid HF dataset name")
+    if not re.fullmatch(r"build-[1-9][0-9]*-[1-9][0-9]*", tag):
+        raise ValueError("Invalid release tag")
+    manifests = {}
+    filenames = []
+    for suffix, package in (("", PACKAGE_NAME), ("-coexist", COEXIST_PACKAGE_NAME)):
+        path = folder / f"leanback{suffix}.json"
+        if suffix and not path.exists():
+            continue
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if data["packageName"] != package or data["mode"] != "leanback":
+            raise ValueError("Unexpected mirror manifest")
+        manifests[path] = data
+        for abi, native in ABIS.items():
+            filename = f"leanback-{abi}{suffix}.apk"
+            asset = data["assets"][abi]
+            url = f"https://github.com/wobuhui666/TV/releases/download/{tag}/{filename}"
+            apk = folder / filename
+            if apk.is_symlink() or asset["url"] != url or verify_apk(apk, native) != {
+                "size": asset["size"], "sha256": asset["sha256"]
+            }:
+                raise ValueError(f"Staged APK does not match release: {filename}")
+            filenames.append(filename)
+    commit = api.upload_folder(repo_id=repo, repo_type="dataset", folder_path=folder,
+                               allow_patterns=filenames, commit_message=f"TV {tag}")
+    if not re.fullmatch("[a-f0-9]{40}", commit.oid):
+        raise ValueError("Expected an immutable HF commit")
+    for path, data in manifests.items():
+        data.update(hfRepo=repo, hfRevision=commit.oid)
+        temp = path.with_suffix(".tmp")
+        temp.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        temp.replace(path)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -117,16 +172,28 @@ def main():
     manifest.add_argument("--desc", default="")
     manifest.add_argument("--coexist", action="store_true", help="Validate the com.wobuhui666.android.tv coexist APKs")
     manifest.add_argument("--output", type=Path, required=True)
+    signatures = commands.add_parser("verify-signatures", help="Verify the staged APKs against the release certificate")
+    signatures.add_argument("--folder", type=Path, required=True)
+    signatures.add_argument("--apksigner", required=True)
+    mirror = commands.add_parser("mirror", help="Mirror the staged signed APKs to a public HF dataset")
+    mirror.add_argument("--folder", type=Path, required=True)
+    mirror.add_argument("--repo", required=True)
+    mirror.add_argument("--tag", required=True)
     args = parser.parse_args()
     try:
         if args.command == "version":
             code, name = release_version(args.started_at)
             print(f"TV_VERSION_CODE={code}\nTV_VERSION_NAME={name}")
+        elif args.command == "verify-signatures":
+            verify_signatures(args.folder, args.apksigner)
+        elif args.command == "mirror":
+            from huggingface_hub import HfApi
+            mirror_release(args.folder, args.repo, args.tag, HfApi(token=os.environ["HF_TOKEN"]))
         else:
             result = build_manifest(args.apk_root, args.repository, args.tag, args.mode, args.desc, args.coexist)
             args.output.parent.mkdir(parents=True, exist_ok=True)
             args.output.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    except (ValueError, OSError, KeyError, zipfile.BadZipFile) as error:
+    except (ValueError, OSError, KeyError, subprocess.CalledProcessError, zipfile.BadZipFile) as error:
         parser.exit(1, f"OTA release validation failed: {error}\n")
 
 
