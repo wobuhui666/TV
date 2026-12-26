@@ -52,6 +52,7 @@ public class CastActivity extends TvPlaybackActivity implements CustomKeyDownVod
     private ActivityCastBinding mBinding;
     private DLNARendererService mRenderer;
     private CustomKeyDownVod mKeyDown;
+    private final com.fongmi.android.tv.playback.TemporaryPlaybackSpeed temporarySpeed = new com.fongmi.android.tv.playback.TemporaryPlaybackSpeed();
     private String mPlaybackKey;
     private CastAction mAction;
     private int castToken;
@@ -223,10 +224,12 @@ public class CastActivity extends TvPlaybackActivity implements CustomKeyDownVod
     }
 
     private void resetMedia() {
+        endTemporarySpeed();
+        mBinding.widget.feedback.hideSeek();
         hideError();
         hideControl();
         hideInfo();
-        player().setSpeed(1.0f);
+        PlaybackAction.setSpeed(player(), mBinding.control.action.speed, 1.0f);
         player().setRepeatOne(false);
         syncJetStreamControl();
     }
@@ -330,17 +333,23 @@ public class CastActivity extends TvPlaybackActivity implements CustomKeyDownVod
 
     private void showInfo() {
         if (service() == null || isJetStreamControlVisible()) return;
-        showJetStreamInfo(true, true, JetStreamVodControlView.ACTION_PLAY, player().getPositionTime(0), player().getDurationTime());
+        syncJetStreamControl();
+        mBinding.widget.top.setVisibility(View.GONE);
+        mBinding.widget.center.setVisibility(View.GONE);
+        mBinding.control.jetstream.setInfoState(true, true, mBinding.widget.size.getText(), mBinding.widget.clock.getText(), player().getPosition(), player().getDuration());
+        updateJetStreamVisibility();
     }
 
     private void hideInfo() {
         mBinding.widget.top.setVisibility(View.GONE);
         mBinding.widget.center.setVisibility(View.GONE);
-        mBinding.control.jetstream.setInfoState(false, false, "", "", JetStreamVodControlView.ACTION_PLAY, "", "");
+        mBinding.control.jetstream.setInfoState(false, false, "", "", 0, 0);
         updateJetStreamVisibility();
     }
 
     private void showControl() {
+        cancelPendingSeek();
+        mBinding.widget.feedback.hideSeek();
         hideInfo();
         syncJetStreamControl();
         mBinding.control.jetstream.setControlsVisible(true);
@@ -369,14 +378,6 @@ public class CastActivity extends TvPlaybackActivity implements CustomKeyDownVod
     private void hideCenter() {
         mBinding.widget.action.setImageResource(R.drawable.ic_widget_play);
         hideInfo();
-    }
-
-    private void showJetStreamInfo(boolean top, boolean center, String action, CharSequence position, CharSequence duration) {
-        syncJetStreamControl();
-        mBinding.widget.top.setVisibility(View.GONE);
-        mBinding.widget.center.setVisibility(View.GONE);
-        mBinding.control.jetstream.setInfoState(top, center, mBinding.widget.size.getText(), mBinding.widget.clock.getText(), action, position, duration);
-        updateJetStreamVisibility();
     }
 
     private void updateJetStreamVisibility() {
@@ -636,6 +637,7 @@ public class CastActivity extends TvPlaybackActivity implements CustomKeyDownVod
 
     @Override
     protected void onPlaybackOwnershipLost() {
+        endTemporarySpeed();
         cancelPendingSeek();
         mClock.setCallback(null);
     }
@@ -681,6 +683,7 @@ public class CastActivity extends TvPlaybackActivity implements CustomKeyDownVod
 
     @Override
     protected boolean dispatchPlaybackKeyEvent(KeyEvent event) {
+        if (mKeyDown != null && mKeyDown.finishSpeedKey(event)) return true;
         if (mBinding.control.jetstream.consumeSeekConfirmKey(event)) return true;
         if (KeyUtil.isMenuKey(event)) onToggle();
         if (isJetStreamControlVisible()) setR1Callback();
@@ -691,14 +694,18 @@ public class CastActivity extends TvPlaybackActivity implements CustomKeyDownVod
     @Override
     public void onSeeking(long time) {
         if (player().isEmpty()) return;
-        showJetStreamInfo(true, true, time > 0 ? JetStreamVodControlView.ACTION_FORWARD : JetStreamVodControlView.ACTION_REWIND, player().getPositionTime(time), player().getDurationTime());
-        hideProgress();
+        if (!mBinding.control.jetstream.isSeekPreviewVisible()) {
+            hideProgress();
+            if (isJetStreamInfoVisible()) hideInfo();
+        }
+        mBinding.control.jetstream.showSeekPreview(mBinding.widget.feedback, player().getPosition(), player().getDuration(), time);
     }
 
     @Override
     public void onSeekEnd(long time) {
         mKeyDown.reset();
         if (!isNativePlaybackCurrent() || player().isEmpty()) return;
+        mBinding.control.jetstream.finishSeekPreview();
         seekTo(time);
     }
 
@@ -713,31 +720,39 @@ public class CastActivity extends TvPlaybackActivity implements CustomKeyDownVod
     }
 
     private void cancelPendingSeek() {
+        if (mBinding != null) mBinding.control.jetstream.clearPendingSeek();
         if (mKeyDown != null) mKeyDown.cancelSeek();
     }
 
     @Override
     public void onMediaItemTransition(@Nullable androidx.media3.common.MediaItem item, int reason) {
         if (!isNativePlaybackCurrent()) return;
+        if (mBinding != null) mBinding.widget.feedback.hideSeek();
         cancelPendingSeek();
     }
 
     @Override
     public boolean onSpeedUp() {
         if (!isPlaybackReady() || !player().isPlaying()) return false;
-        mBinding.widget.speed.setVisibility(View.VISIBLE);
-        mBinding.widget.speed.startAnimation(ResUtil.getAnim(R.anim.forward));
-        mBinding.control.action.speed.setText(player().setSpeed(PlayerSetting.getSpeed()));
+        if (!temporarySpeed.begin(player().getSpeed())) return true;
+        float speed = PlaybackAction.setSpeed(player(), mBinding.control.action.speed, PlayerSetting.getSpeed());
+        mBinding.widget.feedback.showSpeed(speed);
         syncJetStreamControl();
         return true;
     }
 
+    // A new cast owns its own speed. Consume the old key release without restoring it.
+    private Float endTemporarySpeed() {
+        Float previousSpeed = temporarySpeed.end();
+        if (previousSpeed != null) mBinding.widget.feedback.dismissSpeed();
+        return previousSpeed;
+    }
+
     @Override
     public void onSpeedEnd() {
-        mBinding.widget.speed.clearAnimation();
-        mBinding.widget.speed.setVisibility(View.GONE);
-        if (!isPlaybackReady()) return;
-        mBinding.control.action.speed.setText(player().setSpeed(1.0f));
+        Float previousSpeed = endTemporarySpeed();
+        if (previousSpeed == null || !isNativePlaybackCurrent()) return;
+        PlaybackAction.setSpeed(player(), mBinding.control.action.speed, previousSpeed);
         syncJetStreamControl();
     }
 
@@ -779,7 +794,8 @@ public class CastActivity extends TvPlaybackActivity implements CustomKeyDownVod
 
     @Override
     protected void onStop() {
-        cancelPendingSeek();
+        if (mKeyDown != null) mKeyDown.reset();
+        mBinding.control.jetstream.clearPendingSeek();
         super.onStop();
         if (PlayerSetting.isBackgroundOff()) mClock.stop();
     }

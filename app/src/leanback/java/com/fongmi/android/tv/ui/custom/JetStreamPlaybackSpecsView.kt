@@ -36,7 +36,7 @@ class JetStreamPlaybackSpecsView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
     defStyleAttr: Int = 0
-) : View(context, attrs, defStyleAttr) {
+) : View(context, attrs, defStyleAttr), PlaybackSpecsBackdrop.Target {
 
     private val density = resources.displayMetrics.density
     private val textDensity = min(resources.displayMetrics.scaledDensity, density * 1.3f)
@@ -161,7 +161,7 @@ class JetStreamPlaybackSpecsView @JvmOverloads constructor(
     }
 
     /** The bitmap is borrowed. Its producer clears it before recycling; late inactive results are ignored. */
-    fun setBackdrop(bitmap: Bitmap?) {
+    override fun setBackdrop(bitmap: Bitmap?) {
         backdrop = bitmap?.takeIf { active && !it.isRecycled }
         bodyPaint.color = if (backdrop == null) 0xD51B1B1D.toInt() else 0xB817171A.toInt()
         if (active) invalidate()
@@ -172,7 +172,7 @@ class JetStreamPlaybackSpecsView @JvmOverloads constructor(
         out.set(0, 0, measuredWidth, measuredHeight)
     }
 
-    fun isActive(): Boolean = active
+    override fun isActive(): Boolean = active
 
     /** Immediate cancellation for stop, stream switches, hidden controls, and host destruction. */
     fun dismiss() {

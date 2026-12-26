@@ -69,6 +69,7 @@ import com.fongmi.android.tv.ui.custom.JetStreamAnimator;
 import com.fongmi.android.tv.ui.custom.JetStreamChipRow;
 import com.fongmi.android.tv.ui.custom.JetStreamVideoDecor;
 import com.fongmi.android.tv.ui.custom.JetStreamVodControlView;
+import com.fongmi.android.tv.ui.custom.SeekPreview;
 import com.fongmi.android.tv.ui.custom.JetStreamVodDetailView;
 import com.fongmi.android.tv.ui.custom.JetStreamPlaybackSectionLayout;
 import com.fongmi.android.tv.ui.theme.JetStreamAmbient;
@@ -1522,17 +1523,24 @@ public class VideoActivity extends TvPlaybackActivity implements VodPlaybackHost
 
     private void showInfo() {
         if (service() == null || isJetStreamControlVisible()) return;
-        showJetStreamInfo(true, true, JetStreamVodControlView.ACTION_PLAY, player().getPositionTime(0), player().getDurationTime());
+        if (mSpecs != null) mSpecs.dismiss();
+        syncJetStreamControl();
+        mBinding.widget.top.setVisibility(View.GONE);
+        mBinding.widget.center.setVisibility(View.GONE);
+        mBinding.control.jetstream.setInfoState(true, true, mBinding.widget.size.getText(), mBinding.widget.clock.getText(), player().getPosition(), player().getDuration());
+        updateJetStreamVisibility();
     }
 
     private void hideInfo() {
         mBinding.widget.top.setVisibility(View.GONE);
         mBinding.widget.center.setVisibility(View.GONE);
-        mBinding.control.jetstream.setInfoState(false, false, "", "", JetStreamVodControlView.ACTION_PLAY, "", "");
+        mBinding.control.jetstream.setInfoState(false, false, "", "", 0, 0);
         updateJetStreamVisibility();
     }
 
     private void showControl(View view) {
+        cancelPendingSeek();
+        mBinding.widget.feedback.hideSeek();
         if (mSpecs != null) mSpecs.dismiss();
         hideInfo();
         mBinding.control.jetstream.setControlsVisible(true);
@@ -1574,16 +1582,7 @@ public class VideoActivity extends TvPlaybackActivity implements VodPlaybackHost
 
     /** Whether the card currently on screen is the paused card rather than a seek indicator. */
     private boolean isPausedInfoVisible() {
-        return isJetStreamInfoVisible() && JetStreamVodControlView.ACTION_PLAY.equals(mBinding.control.jetstream.currentInfoAction());
-    }
-
-    private void showJetStreamInfo(boolean top, boolean center, String action, CharSequence position, CharSequence duration) {
-        if (mSpecs != null) mSpecs.dismiss();
-        syncJetStreamControl();
-        mBinding.widget.top.setVisibility(View.GONE);
-        mBinding.widget.center.setVisibility(View.GONE);
-        mBinding.control.jetstream.setInfoState(top, center, mBinding.widget.size.getText(), mBinding.widget.clock.getText(), action, position, duration);
-        updateJetStreamVisibility();
+        return isJetStreamInfoVisible() && !mBinding.control.jetstream.isSeekPreviewVisible();
     }
 
     private void updateJetStreamVisibility() {
@@ -1911,7 +1910,7 @@ public class VideoActivity extends TvPlaybackActivity implements VodPlaybackHost
             if (isPausedInfoVisible()) hideInfo();
             return;
         }
-        if (!player().isPlaying() && isPaused() && isJetStreamInfoVisible()) showInfo();
+        if (!player().isPlaying() && isPaused() && isPausedInfoVisible()) showInfo();
     }
 
     private void setR1Callback() {
@@ -2333,14 +2332,24 @@ public class VideoActivity extends TvPlaybackActivity implements VodPlaybackHost
         hideCenter();
     }
 
+    private void showMediaKeySeek(long deltaMs) {
+        if (isJetStreamControlVisible() || mBinding.control.jetstream.isSeekPreviewVisible()) return;
+        if (mSpecs != null) mSpecs.dismiss();
+        mBinding.widget.feedback.showBriefSeek(SeekPreview.offset(player().getPosition(), player().getDuration(), deltaMs));
+    }
+
     private boolean onSeekBack() {
         if (!isPlaybackReady()) return false;
+        cancelPendingSeek();
+        if (controller().isCommandAvailable(Player.COMMAND_SEEK_BACK)) showMediaKeySeek(-controller().getSeekBackIncrement());
         controller().seekBack();
         return true;
     }
 
     private boolean onSeekForward() {
         if (!isPlaybackReady()) return false;
+        cancelPendingSeek();
+        if (controller().isCommandAvailable(Player.COMMAND_SEEK_FORWARD)) showMediaKeySeek(controller().getSeekForwardIncrement());
         controller().seekForward();
         return true;
     }
@@ -2397,15 +2406,20 @@ public class VideoActivity extends TvPlaybackActivity implements VodPlaybackHost
 
     @Override
     public void onSeeking(long time) {
-        showJetStreamInfo(isFullscreen(), true, time > 0 ? JetStreamVodControlView.ACTION_FORWARD : JetStreamVodControlView.ACTION_REWIND, player().getPositionTime(time), player().getDurationTime());
-        hideProgress();
+        if (!mBinding.control.jetstream.isSeekPreviewVisible()) {
+            if (mSpecs != null) mSpecs.dismiss();
+            hideProgress();
+            if (isJetStreamInfoVisible()) hideInfo();
+        }
+        mBinding.control.jetstream.showSeekPreview(mBinding.widget.feedback, player().getPosition(), player().getDuration(), time);
     }
 
     @Override
     public void onSeekEnd(long time) {
         if (!isNativePlaybackCurrent()) return;
         if (mVod != null) mVod.onSeek();
-        if (seekTo(time)) hideCenter();
+        mBinding.control.jetstream.finishSeekPreview();
+        seekTo(time);
         mKeyDown.reset();
     }
 
@@ -2420,12 +2434,14 @@ public class VideoActivity extends TvPlaybackActivity implements VodPlaybackHost
     }
 
     private void cancelPendingSeek() {
+        if (mBinding != null) mBinding.control.jetstream.clearPendingSeek();
         if (mKeyDown != null) mKeyDown.cancelSeek();
     }
 
     @Override
     public void onMediaItemTransition(@Nullable androidx.media3.common.MediaItem item, int reason) {
         if (!isNativePlaybackCurrent()) return;
+        if (mBinding != null) mBinding.widget.feedback.hideSeek();
         cancelPendingSeek();
     }
 
@@ -2433,9 +2449,8 @@ public class VideoActivity extends TvPlaybackActivity implements VodPlaybackHost
     public boolean onSpeedUp() {
         if (!isPlaybackReady() || mHistory == null || !player().isPlaying()) return false;
         if (!temporarySpeed.begin(player().getSpeed())) return true;
-        mBinding.widget.speed.setVisibility(View.VISIBLE);
-        mBinding.widget.speed.startAnimation(ResUtil.getAnim(R.anim.forward));
-        PlaybackAction.setSpeed(player(), mBinding.control.action.speed, PlayerSetting.getSpeed());
+        float speed = PlaybackAction.setSpeed(player(), mBinding.control.action.speed, PlayerSetting.getSpeed());
+        mBinding.widget.feedback.showSpeed(speed);
         syncJetStreamControl();
         return true;
     }
@@ -2443,8 +2458,7 @@ public class VideoActivity extends TvPlaybackActivity implements VodPlaybackHost
     @Override
     public void onSpeedEnd() {
         Float previousSpeed = temporarySpeed.end();
-        mBinding.widget.speed.clearAnimation();
-        mBinding.widget.speed.setVisibility(View.GONE);
+        mBinding.widget.feedback.dismissSpeed();
         if (!isPlaybackReady() || previousSpeed == null) return;
         PlaybackAction.setSpeed(player(), mBinding.control.action.speed, previousSpeed);
         syncJetStreamControl();
@@ -2500,6 +2514,7 @@ public class VideoActivity extends TvPlaybackActivity implements VodPlaybackHost
     protected void onStop() {
         if (mSpecs != null) mSpecs.setStarted(false);
         if (mKeyDown != null) mKeyDown.reset();
+        mBinding.control.jetstream.clearPendingSeek();
         SyncplaySession.get().removeObserver(mSyncplayObserver);
         super.onStop();
         if (PlayerSetting.isBackgroundOff()) mClock.stop();

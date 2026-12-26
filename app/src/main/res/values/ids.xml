@@ -1,4 +1,5 @@
 <resources>
     <item name="touch_focus_installed" type="id" />
+    <item name="seek_preview" type="id" />
     <item name="timeshift_live" type="id" />
 </resources>
