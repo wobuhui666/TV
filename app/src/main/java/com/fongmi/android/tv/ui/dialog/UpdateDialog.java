@@ -115,6 +115,11 @@ public class UpdateDialog extends BaseAlertDialog {
         setProgress(0);
     }
 
+    public void setConnections(int count, String host) {
+        if (binding == null) return;
+        binding.status.setText(count > 1 ? getString(R.string.update_parallel, count) : host);
+    }
+
     public void setProgress(int progress) {
         if (binding == null || progress == 100) return;
         binding.progress.setProgressCompat(progress, progress > 0);
