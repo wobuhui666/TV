@@ -99,15 +99,18 @@ public final class ToastFilter {
     public static boolean shouldBlock(CharSequence text) {
         if (!Setting.isToastFilter()) return false;
         if (TextUtils.isEmpty(text)) return false;
-        List<String> keys = Setting.getToastFilterKeywords();
-        if (keys.isEmpty()) return false;
-        String body = text.toString();
+        return shouldBlock(text.toString(), Setting.getToastFilterKeywords());
+    }
+
+    static boolean shouldBlock(String body, List<String> keys) {
+        if (keys.isEmpty() || body == null || body.isEmpty()) return false;
         String lower = body.toLowerCase(Locale.ROOT);
         for (String key : keys) {
             if (TextUtils.isEmpty(key)) continue;
             String k = key.trim();
             if (k.isEmpty()) continue;
             if (lower.contains(k.toLowerCase(Locale.ROOT)) || body.contains(k)) {
+                if (CookieExpiry.matches(body)) return false;
                 Log.i(TAG, "hit key=[" + k + "] text=[" + body + "]");
                 return true;
             }

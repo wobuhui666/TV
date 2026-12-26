@@ -1,5 +1,7 @@
 package com.fongmi.android.tv.playback.vod;
 
+import androidx.annotation.StringRes;
+
 import com.fongmi.android.tv.bean.Episode;
 import com.fongmi.android.tv.bean.Flag;
 import com.fongmi.android.tv.bean.History;
@@ -55,6 +57,8 @@ public interface VodPlaybackHost {
     default History takeCastHistory() { return null; }
 
     String getHistoryKey();
+
+    String getString(@StringRes int id);
 
     boolean isSiteChangeable();
 

@@ -3,6 +3,7 @@ package com.fongmi.android.tv.ui.activity
 import androidx.annotation.StringRes
 import androidx.media3.common.PlaybackException
 import com.fongmi.android.tv.R
+import com.fongmi.android.tv.utils.CookieExpiry
 import java.net.SocketTimeoutException
 import java.util.Collections
 import java.util.IdentityHashMap
@@ -68,7 +69,7 @@ internal class LibrarySelectionFailure {
         fun knownPlaybackMessage(@StringRes message: Int): Int = when (message) {
             R.string.error_play_timeout, R.string.error_play_url, R.string.error_play_parse,
             R.string.error_play_flag, R.string.error_play_drm, R.string.error_episode_not_found,
-            R.string.library_decode_failed, R.string.library_playback_failed -> message
+            R.string.error_play_quark_cookie_expired, R.string.library_decode_failed, R.string.library_playback_failed -> message
             else -> R.string.library_playback_failed
         }
 
@@ -77,6 +78,7 @@ internal class LibrarySelectionFailure {
         @StringRes
         fun playbackMessage(message: String?, code: Int, text: IntFunction<String>): Int {
             if (!message.isNullOrEmpty()) {
+                if (CookieExpiry.isQuark(message)) return R.string.error_play_quark_cookie_expired
                 for (id in intArrayOf(R.string.error_play_timeout, R.string.error_play_url, R.string.error_play_parse,
                     R.string.error_play_flag, R.string.error_play_drm, R.string.error_episode_not_found)) {
                     if (message == text.apply(id)) return id

@@ -2,6 +2,8 @@ package com.fongmi.android.tv.ui.activity
 
 import androidx.media3.common.PlaybackException
 import com.fongmi.android.tv.R
+import com.fongmi.android.tv.bean.Result
+import com.google.gson.Gson
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.net.SocketTimeoutException
@@ -140,6 +142,30 @@ class LibrarySelectionFailureTest {
             R.string.error_play_parse, R.string.error_play_flag, R.string.error_play_drm)) {
             assertEquals(id, LibrarySelectionFailure.playbackMessage("message-$id", 0) { "message-$it" })
         }
+    }
+
+    @Test
+    fun shouldKeepQuarkCookieExpiryThroughPlayerResultAndAutomaticFallback() {
+        val result = Gson().fromJson(
+            """{"list":[],"msg":"[quark](saveDir) 夸克 Cookie 已失效，请重新登录","parse":0,"jx":0}""",
+            Result::class.java
+        )
+        val reason = LibrarySelectionFailure.playbackMessage(result.msg, PlaybackException.ERROR_CODE_TIMEOUT) { "message-$it" }
+        assertEquals(R.string.error_play_quark_cookie_expired, reason)
+        val failure = LibrarySelectionFailure()
+        failure.playbackFailed(LibrarySelectionFailure.knownPlaybackMessage(reason))
+        failure.selectionSucceeded()
+        failure.playbackFailed(R.string.error_play_url)
+        assertEquals(R.string.error_play_quark_cookie_expired, failure.firstPlaybackMessage())
+    }
+
+    @Test
+    fun shouldOnlyAttributeQuarkCookieErrorsToQuark() {
+        fun reason(text: String) = LibrarySelectionFailure.playbackMessage(text, 0) { "message-$it" }
+        assertEquals(R.string.error_play_quark_cookie_expired, reason("夸克CK失效"))
+        assertEquals(R.string.error_play_quark_cookie_expired, reason("[Quark] cOoKiE 已过期 https://example.invalid/?token=private"))
+        assertEquals(R.string.library_playback_failed, reason("其他网盘 Cookie 已失效，请重新登录"))
+        assertEquals(R.string.library_playback_failed, reason("夸克分享链接已失效"))
     }
 
     @Test

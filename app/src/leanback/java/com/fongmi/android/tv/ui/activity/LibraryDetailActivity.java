@@ -133,9 +133,10 @@ public final class LibraryDetailActivity extends BaseActivity implements Library
         if (result.getResultCode() == VideoActivity.RESULT_LIBRARY_FAILURE) {
             int message = VideoActivity.libraryFailure(result.getData());
             resources.playbackFailed(playingSource, message);
+            // A successful automatic switch never reaches onSelectionFailed.
+            if (manualPlayback || message == R.string.error_play_quark_cookie_expired) Notify.show(message);
             if (manualPlayback) {
                 pendingAutoplay = false;
-                Notify.show(message);
                 updatePlay();
                 if (versions != null && restoreFocusKey.startsWith("versionFile:")) restorePlaybackFocus();
                 else focusResources();

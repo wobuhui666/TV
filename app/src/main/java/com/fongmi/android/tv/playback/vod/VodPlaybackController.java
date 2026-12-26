@@ -20,8 +20,8 @@ import com.fongmi.android.tv.source.EpisodeTarget;
 import com.fongmi.android.tv.source.SmartSourceSelector;
 import com.fongmi.android.tv.source.SourceReliabilityStore;
 import com.fongmi.android.tv.source.SourceSelectionMode;
+import com.fongmi.android.tv.utils.CookieExpiry;
 import com.fongmi.android.tv.utils.MpvLogCollector;
-import com.fongmi.android.tv.utils.ResUtil;
 
 import java.util.Collections;
 import java.util.List;
@@ -276,9 +276,13 @@ public class VodPlaybackController {
     public void playbackError(String msg) {
         stopCommunitySkip();
         if (state.getMedia() != null && SourceSelectionSetting.getMode() == SourceSelectionMode.SMART) reliability.recordFailure(state.getMedia());
+        boolean expired = CookieExpiry.isQuark(msg);
+        if (expired) msg = host.getString(R.string.error_play_quark_cookie_expired);
         host.resetPlaybackForError(msg);
         if (requestedEpisodeMissing || !host.getVodPlayId().isEmpty()) return;
         fallbackPolicy.playbackError();
+        // Switching lines clears the error panel and posts a new playback notification.
+        if (expired && host.isSiteChangeable()) host.showDetailMessage(msg);
     }
 
     public void playbackEnded() {
@@ -637,7 +641,7 @@ public class VodPlaybackController {
         state.setSelectFirstSource(false);
         if (state.hasFlags()) bindFlag(resolveFlag(state.getHistory() == null ? null : state.getHistory().getFlag()));
         host.onDetailFallbackCancelled();
-        host.resetPlaybackForError(ResUtil.getString(R.string.error_episode_not_found));
+        host.resetPlaybackForError(host.getString(R.string.error_episode_not_found));
     }
 
     private void requestPlayer(Flag flag, Episode episode, boolean replayFromStart) {
