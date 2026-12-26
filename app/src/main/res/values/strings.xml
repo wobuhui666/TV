@@ -279,14 +279,16 @@
     <string name="error_empty">Nothing here (┯_┯)</string>
 
     <!-- Update -->
-    <string name="update_version">New version <xliff:g name="name">%s</xliff:g></string>
+    <string name="update_version">Update available</string>
+    <string name="update_details">%1$s · %2$s</string>
     <string name="update_check">Checking for updates…</string>
     <string name="update_confirm">Update</string>
     <string name="update_latest">You are up to date</string>
     <string name="update_busy">An update check or download is already in progress</string>
     <string name="update_check_failed">Unable to check for updates. Please try again later.</string>
     <string name="update_download_failed">Unable to download a complete update from any source. Please try again.</string>
-    <string name="update_download_progress">Route %1$d/%2$d · %3$d%%</string>
+    <string name="update_selecting">Finding the fastest route…</string>
+    <string name="update_speed">%1$s/s</string>
     <string name="update_download_verifying">Verifying update…</string>
     <string name="update_download_wrong_package">This update belongs to a different app.</string>
     <string name="update_download_wrong_version">The downloaded update does not match the requested version.</string>

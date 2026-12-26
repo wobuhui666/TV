@@ -278,14 +278,16 @@
     <string name="error_empty">這裡什麼都沒有 (┯_┯)</string>
 
     <!-- Update -->
-    <string name="update_version">發現新版本 <xliff:g name="name">%s</xliff:g></string>
+    <string name="update_version">發現新版本</string>
+    <string name="update_details">%1$s · %2$s</string>
     <string name="update_check">正在檢查更新…</string>
-    <string name="update_confirm">更新</string>
+    <string name="update_confirm">立即更新</string>
     <string name="update_latest">已是最新版本</string>
     <string name="update_busy">正在檢查或下載更新，請稍候</string>
     <string name="update_check_failed">檢查更新失敗，請稍後重試</string>
     <string name="update_download_failed">所有線路均未能下載完整安裝包，請重試</string>
-    <string name="update_download_progress">線路 %1$d/%2$d · %3$d%%</string>
+    <string name="update_selecting">正在選擇最快線路…</string>
+    <string name="update_speed">%1$s/s</string>
     <string name="update_download_verifying">正在驗證安裝包…</string>
     <string name="update_download_wrong_package">下載的安裝包屬於其他應用程式，無法更新</string>
     <string name="update_download_wrong_version">下載的安裝包與待更新版本不一致</string>

@@ -7,6 +7,8 @@ import java.io.IOException;
 import java.io.InterruptedIOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -59,22 +61,23 @@ public class UpdateRepositoryTest {
     }
 
     @Test
-    public void malformedJsonHtmlAndHttpFailureFallBackInOrder() throws Exception {
+    public void malformedJsonHtmlAndHttpFailureDoNotWinTheRace() throws Exception {
         try (MockWebServer server = new MockWebServer()) {
             server.enqueue(new MockResponse().setBody("{broken"));
             server.enqueue(new MockResponse().setHeader("Content-Type", "text/html").setBody("<html>Proxy login</html>"));
             server.enqueue(new MockResponse().setResponseCode(503).setBody("Unavailable"));
             server.enqueue(new MockResponse().setBody(manifest(1000).toString()));
             assertEquals(1000, fetch(repository(), urls(server, "/bad-json", "/html", "/http-error", "/original")).code);
-            for (String path : new String[]{"/bad-json", "/html", "/http-error", "/original"}) {
+            Set<String> paths = new HashSet<>();
+            for (int i = 0; i < 4; i++) {
                 RecordedRequest request = server.takeRequest(1, TimeUnit.SECONDS);
                 assertNotNull(request);
-                assertEquals(path, request.getPath());
+                paths.add(request.getPath());
                 assertEquals("GET", request.getMethod());
                 assertEquals("application/json", request.getHeader("Accept"));
                 assertEquals("no-cache", request.getHeader("Cache-Control"));
             }
-            assertEquals(4, server.getRequestCount());
+            assertEquals(Set.of("/bad-json", "/html", "/http-error", "/original"), paths);
         }
     }
 
@@ -101,7 +104,6 @@ public class UpdateRepositoryTest {
             healthy.enqueue(new MockResponse().setBody(manifest(1001).toString()));
             List<String> sources = List.of(slow.url("/slow").toString(), healthy.url("/original").toString());
             assertEquals(1001, fetch(new UpdateRepository(client), sources).code);
-            assertEquals(1, slow.getRequestCount());
             assertEquals(1, healthy.getRequestCount());
         }
     }
@@ -195,9 +197,9 @@ public class UpdateRepositoryTest {
             try (MockWebServer server = new MockWebServer()) {
                 server.enqueue(new MockResponse().setBody(policyRequest ? enabledPolicy() : manifest(1000).toString())
                         .setBodyDelay(1, TimeUnit.SECONDS));
-                server.enqueue(new MockResponse().setBody(manifest(1001).toString()));
+                server.enqueue(new MockResponse().setBody(manifest(1001).toString()).setBodyDelay(1, TimeUnit.SECONDS));
                 UpdateRepository repository = repository();
-                List<String> sources = urls(server, "/slow", "/must-not-request");
+                List<String> sources = urls(server, "/slow", "/second");
                 ExecutorService worker = Executors.newSingleThreadExecutor();
                 try {
                     Future<IOException> result = worker.submit(() -> {
@@ -210,9 +212,10 @@ public class UpdateRepositoryTest {
                         }
                     });
                     assertNotNull(server.takeRequest(2, TimeUnit.SECONDS));
+                    if (!policyRequest) assertNotNull(server.takeRequest(2, TimeUnit.SECONDS));
                     repository.cancel();
                     assertTrue(result.get(500, TimeUnit.MILLISECONDS) instanceof InterruptedIOException);
-                    assertEquals(1, server.getRequestCount());
+                    assertEquals(policyRequest ? 1 : 2, server.getRequestCount());
                 } finally {
                     worker.shutdownNow();
                 }
