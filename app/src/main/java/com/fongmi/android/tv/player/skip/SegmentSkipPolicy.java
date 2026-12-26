@@ -37,18 +37,23 @@ public final class SegmentSkipPolicy {
     }
 
     public long target(long positionMs, long durationMs, boolean manualIntro, boolean manualCredits) {
+        SkipSegment segment = take(positionMs, durationMs, manualIntro, manualCredits);
+        return segment == null ? C.TIME_UNSET : segment.endMs();
+    }
+
+    private SkipSegment take(long positionMs, long durationMs, boolean manualIntro, boolean manualCredits) {
         if (positionMs < 0 || durationMs <= 0 || matchedDurationMs <= 0
-                || Math.abs(durationMs - matchedDurationMs) > 2_000) return C.TIME_UNSET;
+                || Math.abs(durationMs - matchedDurationMs) > 2_000) return null;
         for (SkipSegment segment : segments) {
             if (skipped.contains(segment) || !isUsable(segment, durationMs)) continue;
             if (segment.type() == SkipSegment.Type.INTRO ? manualIntro : manualCredits) continue;
             // An intro may follow a cold open. Credits may precede a final scene.
             if (positionMs >= segment.startMs() && positionMs < segment.endMs()) {
                 skipped.add(segment);
-                return segment.endMs();
+                return segment;
             }
         }
-        return C.TIME_UNSET;
+        return null;
     }
 
     public static boolean isUsable(SkipSegment segment, long durationMs) {
@@ -65,7 +70,12 @@ public final class SegmentSkipPolicy {
     }
 
     public long target(long positionMs, long durationMs, History history) {
-        return target(positionMs, durationMs,
+        SkipSegment segment = take(positionMs, durationMs, history);
+        return segment == null ? C.TIME_UNSET : segment.endMs();
+    }
+
+    SkipSegment take(long positionMs, long durationMs, History history) {
+        return take(positionMs, durationMs,
                 history != null && hasManualBoundary(history.getOpening(), history.getOpeningSource()),
                 history != null && hasManualBoundary(history.getEnding(), history.getEndingSource()));
     }

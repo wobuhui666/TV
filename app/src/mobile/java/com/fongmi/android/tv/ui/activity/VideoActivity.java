@@ -96,6 +96,7 @@ import com.fongmi.android.tv.playback.vod.VodPlayRequest;
 import com.fongmi.android.tv.playback.vod.VodPlaybackController;
 import com.fongmi.android.tv.playback.vod.VodPlaybackHost;
 import com.fongmi.android.tv.playback.vod.VodPlaybackMedia;
+import com.fongmi.android.tv.player.skip.SkipSegment;
 import com.fongmi.android.tv.utils.Clock;
 import com.fongmi.android.tv.utils.FileChooser;
 import com.fongmi.android.tv.utils.ImgUtil;
@@ -389,6 +390,10 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, C
     @Override
     @SuppressLint("ClickableViewAccessibility")
     protected void initEvent() {
+        mBinding.widget.skipPrompt.setOnClickListener(view -> {
+            if (canShowSkipPrompt()) mVod.undoSkip();
+            else mBinding.widget.skipPrompt.clear();
+        });
         mBinding.name.setOnClickListener(view -> onName());
         mBinding.more.setOnClickListener(view -> onMore());
         mBinding.actor.setOnClickListener(view -> onActor());
@@ -633,6 +638,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, C
 
     @Override
     public void stopPlaybackForRefresh() {
+        mBinding.widget.skipPrompt.clear();
         mVod.stopCommunitySkip();
         player().stop();
         player().clear();
@@ -641,6 +647,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, C
 
     @Override
     public void resetPlaybackForError(String msg) {
+        mBinding.widget.skipPrompt.clear();
         mBinding.swipeLayout.setEnabled(true);
         PlaybackReset.afterError(player(), () -> mClock.setCallback(null));
         showError(msg);
@@ -662,6 +669,23 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, C
     public boolean canSkipCommunitySegment() {
         return !isRedirect() && !isScrubbing() && !isFinishing() && isPlaybackReady()
                 && isOwner() && player().isPlaying() && player().canSeek();
+    }
+
+    private boolean canShowSkipPrompt() {
+        return isNativePlaybackCurrent() && hasWindowFocus() && !isRedirect() && !isScrubbing()
+                && isPlaybackReady() && canSeekInCurrentItem()
+                && !isVisible(mBinding.control.getRoot()) && !isLock() && !isInPictureInPictureMode();
+    }
+
+    @Override
+    public void showSkipUndo(SkipSegment.Type type) {
+        if (canShowSkipPrompt()) mBinding.widget.skipPrompt.showUndo(type, mVod::dismissSkipUndo);
+        else mVod.dismissSkipUndo();
+    }
+
+    @Override
+    public void hideSkipUndo() {
+        mBinding.widget.skipPrompt.hidePrompt();
     }
 
     @Override
@@ -1229,6 +1253,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, C
     }
 
     private void showControl() {
+        mBinding.widget.skipPrompt.clear();
         if (service() == null || isInPictureInPictureMode()) return;
         mBinding.control.danmaku.setVisibility(isLock() || !player().haveDanmaku() ? View.GONE : View.VISIBLE);
         mBinding.control.setting.setVisibility(mHistory == null || isFullscreen() ? View.GONE : View.VISIBLE);
@@ -1438,6 +1463,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, C
 
     @Override
     protected void onPlaybackOwnershipLost() {
+        mBinding.widget.skipPrompt.clear();
         mClock.setCallback(null);
         if (mVod != null) mVod.stopCommunitySkip();
     }
@@ -1675,6 +1701,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, C
 
     @Override
     public void onSeeking(long time) {
+        mVod.dismissSkipUndo();
         if (!isNativePlaybackCurrent() || !canSeekInCurrentItem()) return;
         if (isVisible(mBinding.control.getRoot())) hideControl();
         mBinding.widget.feedback.showSeek(SeekPreview.offset(player().getPosition(), player().getDuration(), time));
@@ -1738,6 +1765,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, C
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig);
         if (!isFullscreen()) setVideoView(isInPictureInPictureMode);
         if (isInPictureInPictureMode) {
+            mBinding.widget.skipPrompt.clear();
             hideControl();
             hideDanmaku();
             hideSheet();
@@ -1772,6 +1800,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, C
 
     @Override
     protected void onStop() {
+        mBinding.widget.skipPrompt.clear();
         if (mKeyDown != null) mKeyDown.cancelGesture();
         super.onStop();
         if (PlayerSetting.isBackgroundOff()) mClock.stop();
@@ -1780,6 +1809,10 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, C
 
     @Override
     protected void onBackInvoked() {
+        if (mBinding.widget.skipPrompt.isOffering()) {
+            mVod.dismissSkipUndo();
+            return;
+        }
         if (isVisible(mBinding.control.getRoot())) {
             hideControl();
         } else if (isFullscreen() && !isLock()) {
