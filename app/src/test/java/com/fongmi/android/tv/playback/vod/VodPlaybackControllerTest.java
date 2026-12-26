@@ -9,6 +9,7 @@ import com.fongmi.android.tv.bean.Episode;
 import com.fongmi.android.tv.bean.Flag;
 import com.fongmi.android.tv.bean.History;
 import com.fongmi.android.tv.bean.Result;
+import com.fongmi.android.tv.player.skip.SkipSegment;
 import com.google.gson.Gson;
 
 import org.junit.Test;
@@ -301,6 +302,59 @@ public class VodPlaybackControllerTest {
     }
 
     @Test
+    public void shouldReturnAcrossAutomaticEpisodeAdvanceAndKeepTheOriginalPosition() throws Exception {
+        Fixture fixture = new Fixture().withEnding(false).playing();
+        fixture.tick(ENDING_START_MS - 500);
+        fixture.tick(ENDING_START_MS + 250);
+        assertEquals("episode-2", fixture.request.getId());
+        assertTrue(fixture.offers.isEmpty());
+        fixture.applyPlayerResult(sourceResult("episode-2"));
+        fixture.tick(42_500);
+        assertEquals(List.of(SkipSegment.Type.CREDITS), fixture.offers);
+
+        fixture.controller.undoSkip();
+        assertEquals("episode-1", fixture.request.getId());
+        fixture.applyPlayerResult(sourceResult("episode-1"));
+        assertEquals(List.of(42_345L, ENDING_START_MS + 250), fixture.startPositions);
+        fixture.tick(ENDING_START_MS + 600);
+        assertTrue(fixture.firstEpisode.isSelected());
+        fixture.controller.undoSkip();
+        assertTrue(fixture.replayPositions.isEmpty());
+    }
+
+    @Test
+    public void shouldUndoManualOpeningAndForgetItWhenChangingEpisode() {
+        Fixture fixture = new Fixture().withEnding(false).playing();
+        fixture.controller.replay();
+        fixture.tick(10_200);
+        assertEquals(List.of(SkipSegment.Type.INTRO), fixture.offers);
+        fixture.controller.undoSkip();
+        assertEquals(List.of(10_000L, 0L), fixture.replayPositions);
+        fixture.controller.replay();
+        fixture.tick(10_100);
+        fixture.controller.nextEpisode(true);
+        fixture.controller.undoSkip();
+        assertEquals(List.of(10_000L, 0L, 10_000L), fixture.replayPositions);
+    }
+
+    @Test
+    public void shouldOfferReturnOnlyIfManualCreditsActuallyAdvancePlayback() {
+        Fixture fixture = new Fixture().withEnding(false).playing();
+        fixture.flag.getEpisodes().remove(fixture.secondEpisode);
+        fixture.tick(ENDING_START_MS - 500);
+        fixture.tick(ENDING_START_MS);
+        fixture.tick(ENDING_START_MS + 500);
+        assertTrue(fixture.offers.isEmpty());
+        fixture.repeatOne = true;
+        fixture.tick(ENDING_START_MS - 500);
+        fixture.tick(ENDING_START_MS);
+        fixture.tick(10_000);
+        assertEquals(List.of(SkipSegment.Type.CREDITS), fixture.offers);
+        fixture.controller.undoSkip();
+        assertEquals(List.of(10_000L, ENDING_START_MS), fixture.replayPositions);
+    }
+
+    @Test
     public void shouldAdvanceAtEndingWithoutRepeat() {
         Fixture fixture = new Fixture().withEnding(false);
 
@@ -542,6 +596,7 @@ public class VodPlaybackControllerTest {
             @Override public boolean canSave() { return false; }
         };
         final List<String> calls = new ArrayList<>();
+        final List<SkipSegment.Type> offers = new ArrayList<>();
         final List<Long> replayPositions = new ArrayList<>();
         final List<Long> startPositions = new ArrayList<>();
         final Episode firstEpisode = Episode.create("Episode 1", "episode-1");
@@ -593,6 +648,9 @@ public class VodPlaybackControllerTest {
                             case "canSkipCommunitySegment": return canSeek;
                             case "startPlayback":
                                 startPositions.add((Long) args[2]);
+                                return null;
+                            case "showSkipUndo":
+                                offers.add((SkipSegment.Type) args[0]);
                                 return null;
                             case "replay":
                                 calls.add("replay");

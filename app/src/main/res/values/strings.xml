@@ -219,6 +219,8 @@
     <string name="player_dv7">Dolby Vision (HEVC fallback)</string>
     <string name="player_mpv_hdr">HDR (auto)</string>
     <string name="player_ai_subtitle">Live speech subtitles &amp; translation</string>
+    <string name="play_return_intro">Back to intro</string>
+    <string name="play_return_credits">Back to credits</string>
     <string name="player_community_skip">Community intro/outro skipping</string>
     <string name="ai_subtitle_on">Subtitle translation: On</string>
     <string name="ai_subtitle_off">Subtitle translation: Off</string>
