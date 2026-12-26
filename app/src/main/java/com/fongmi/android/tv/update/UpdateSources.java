@@ -7,7 +7,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
-/** Ordered download routes; the original GitHub URL is always the final fallback. */
+/** Only the original metadata routes supply manifests and policy. Extra mirrors serve APKs only. */
 public final class UpdateSources {
 
     private static final String RELEASES = "https://github.com/wobuhui666/TV/releases/";
@@ -43,6 +43,27 @@ public final class UpdateSources {
         sources.add("https://ghfast.top/" + githubUrl);
         sources.add(githubUrl);
         return new ArrayList<>(sources);
+    }
+
+    public static List<String> downloads(UpdateManifest.Asset asset) {
+        List<String> sources = mirrors(asset.url);
+        sources.remove(asset.url);
+        for (String host : new String[]{"gh-proxy.org", "v4.gh-proxy.org", "v6.gh-proxy.org",
+                "cdn.gh-proxy.org", "ghproxy.net", "ghfile.geekertao.top"}) {
+            sources.add("https://" + host + "/" + asset.url);
+        }
+        // Immutable Hub commit, never a mirror-supplied host, branch or filename.
+        if (asset.hfRepo != null && asset.hfRevision != null &&
+                asset.hfRepo.matches("[A-Za-z0-9][A-Za-z0-9_-]{0,95}/[A-Za-z0-9][A-Za-z0-9_-]{0,95}") &&
+                asset.hfRevision.matches("[a-f0-9]{40}")) {
+            String path = "/datasets/" + asset.hfRepo + "/resolve/" + asset.hfRevision
+                    + asset.url.substring(asset.url.lastIndexOf('/'));
+            for (String host : new String[]{"hf-mirror.com", "hf-cdn.sufy.com", "huggingface.co"}) {
+                sources.add("https://" + host + path);
+            }
+        }
+        sources.add(asset.url);
+        return sources;
     }
 
     private static void validateSource(String value) {

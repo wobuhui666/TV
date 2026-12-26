@@ -46,7 +46,8 @@ public final class UpdateManifest {
         long size = requireLong(asset, "size", 1, MAX_ASSET_BYTES);
         String sha256 = requireString(asset, "sha256");
         if (!sha256.matches("[a-fA-F0-9]{64}")) throw new IOException("Invalid APK checksum");
-        return new UpdateManifest(code, name, desc, new Asset(url, size, sha256.toLowerCase(Locale.ROOT)));
+        return new UpdateManifest(code, name, desc, new Asset(url, size, sha256.toLowerCase(Locale.ROOT),
+                root.optString("hfRepo"), root.optString("hfRevision")));
     }
 
     private static void validateAssetUrl(String value, String fileName) throws IOException {
@@ -111,10 +112,15 @@ public final class UpdateManifest {
         public final long size;
         public final String sha256;
 
-        private Asset(String url, long size, String sha256) {
+        final String hfRepo;
+        final String hfRevision;
+
+        private Asset(String url, long size, String sha256, String hfRepo, String hfRevision) {
             this.url = url;
             this.size = size;
             this.sha256 = sha256;
+            this.hfRepo = hfRepo;
+            this.hfRevision = hfRevision;
         }
     }
 }

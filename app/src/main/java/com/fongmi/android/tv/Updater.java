@@ -21,7 +21,6 @@ import com.fongmi.android.tv.update.UpdateRepository;
 import com.fongmi.android.tv.update.UpdateSources;
 import com.fongmi.android.tv.utils.FileUtil;
 import com.fongmi.android.tv.utils.Notify;
-import com.fongmi.android.tv.utils.ResUtil;
 import com.fongmi.android.tv.utils.Task;
 import com.github.catvod.net.OkHttp;
 import com.github.catvod.utils.Path;
@@ -48,6 +47,7 @@ public class Updater implements UpdateListener, DefaultLifecycleObserver {
     private FragmentActivity activity;
     private UpdateDialog dialog;
     private UpdateManifest manifest;
+    private OkHttpClient http;
     private UpdateRepository repository;
     private UpdateDownloader downloader;
     private Future<?> task;
@@ -82,7 +82,8 @@ public class Updater implements UpdateListener, DefaultLifecycleObserver {
         this.activity = activity;
         active = this;
         activity.getLifecycle().addObserver(this);
-        repository = new UpdateRepository(client());
+        http = client();
+        repository = new UpdateRepository(http);
         if (manual) Notify.show(R.string.update_check);
         task = Task.submit(this::check);
     }
@@ -91,7 +92,7 @@ public class Updater implements UpdateListener, DefaultLifecycleObserver {
         try {
             UpdateManifest result = repository.manifest(BuildConfig.APPLICATION_ID,
                     BuildConfig.FLAVOR_mode, BuildConfig.FLAVOR_abi, BuildConfig.VERSION_CODE);
-            UpdatePolicy policy = manual ? null : repository.policy();
+            UpdatePolicy policy = manual || result.code <= BuildConfig.VERSION_CODE ? null : repository.policy();
             App.post(() -> checked(result, policy));
         } catch (Exception e) {
             App.post(() -> failed(R.string.update_check_failed, e));
@@ -121,8 +122,7 @@ public class Updater implements UpdateListener, DefaultLifecycleObserver {
         }
         manifest = result;
         try {
-            dialog = UpdateDialog.create().title(ResUtil.getString(R.string.update_version, result.name))
-                    .desc(result.desc).listener(this).show(activity);
+            dialog = UpdateDialog.create().release(result.name, result.asset.size, result.desc).listener(this).show(activity);
             Prefers.put(LAST_PROMPT, result.code);
         } catch (Exception e) {
             failed(R.string.update_check_failed, e);
@@ -133,8 +133,8 @@ public class Updater implements UpdateListener, DefaultLifecycleObserver {
     public void onConfirm(View view) {
         if (closed || downloading || manifest == null || !canShow()) return;
         downloading = true;
-        view.setEnabled(false);
-        final UpdateDownloader download = new UpdateDownloader(client());
+        dialog.setSelecting();
+        final UpdateDownloader download = new UpdateDownloader(http);
         downloader = download;
         // Capture immutable values: lifecycle cleanup can clear the Activity while this runs.
         UpdateManifest release = manifest;
@@ -144,7 +144,7 @@ public class Updater implements UpdateListener, DefaultLifecycleObserver {
             try {
                 CacheManager.clearOldUpdates(System.currentTimeMillis() - CHECK_INTERVAL);
                 DiagnosticLog.record("ota", "download code=" + release.code);
-                File file = download.download(UpdateSources.mirrors(release.asset.url),
+                File file = download.download(UpdateSources.downloads(release.asset),
                         destination, release.asset.size, release.asset.sha256,
                         validator, new UpdateDownloader.Progress() {
                             @Override
@@ -155,10 +155,17 @@ public class Updater implements UpdateListener, DefaultLifecycleObserver {
                             }
 
                             @Override
-                            public void onSource(int attempt, int total) {
+                            public void onSource(int attempt, int total, String host) {
                                 DiagnosticLog.record("ota", "download source=" + attempt + "/" + total);
                                 App.post(() -> {
-                                    if (!closed && dialog != null) dialog.setSource(attempt, total);
+                                    if (!closed && dialog != null) dialog.setSource(host);
+                                });
+                            }
+
+                            @Override
+                            public void onSpeed(long bytesPerSecond) {
+                                App.post(() -> {
+                                    if (!closed && dialog != null) dialog.setSpeed(bytesPerSecond);
                                 });
                             }
 
