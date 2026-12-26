@@ -287,6 +287,7 @@
     <string name="update_check_failed">檢查更新失敗，請稍後重試</string>
     <string name="update_download_failed">所有線路均未能下載完整安裝包，請重試</string>
     <string name="update_selecting">正在選擇最快線路…</string>
+    <string name="update_parallel">%1$d 路並行下載</string>
     <string name="update_speed">%1$s/s</string>
     <string name="update_download_verifying">正在驗證安裝包…</string>
     <string name="update_download_wrong_package">下載的安裝包屬於其他應用程式，無法更新</string>

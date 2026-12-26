@@ -288,6 +288,7 @@
     <string name="update_check_failed">Unable to check for updates. Please try again later.</string>
     <string name="update_download_failed">Unable to download a complete update from any source. Please try again.</string>
     <string name="update_selecting">Finding the fastest route…</string>
+    <string name="update_parallel">%1$d parallel connections</string>
     <string name="update_speed">%1$s/s</string>
     <string name="update_download_verifying">Verifying update…</string>
     <string name="update_download_wrong_package">This update belongs to a different app.</string>

@@ -3,6 +3,7 @@ package com.fongmi.android.tv.update;
 import com.fongmi.android.tv.cache.CacheLease;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -12,6 +13,8 @@ import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
 import okhttp3.Call;
@@ -20,11 +23,12 @@ import okhttp3.Request;
 import okhttp3.Response;
 import okhttp3.ResponseBody;
 
-/** Samples mirrors in parallel. Only the selected full response writes to disk. */
+/** Downloads an update to a leased temporary file and publishes it only after validation. */
 public final class UpdateDownloader {
 
     private static final byte[] APK_HEADER = {'P', 'K', 3, 4};
     private static final int SAMPLE_BYTES = 128 * 1024;
+    private static final long RANGE_THRESHOLD = 16L * 1024 * 1024;
     private static final long MAX_SIZE = 512L * 1024 * 1024;
 
     private final OkHttpClient client;
@@ -82,8 +86,9 @@ public final class UpdateDownloader {
             delete(partial);
             IOException failures = new IOException("All update download sources failed");
             int total = candidates.size();
+            BlockingQueue<Request> ranges = new LinkedBlockingQueue<>();
             if (total > 1 && expectedSize >= 1024 * 1024 && !expectedHash.isEmpty()) {
-                probe(candidates, expectedSize);
+                probe(candidates, expectedSize, ranges);
             }
             for (int attempt = 1; attempt <= total; attempt++) {
                 checkCancelled();
@@ -96,7 +101,23 @@ public final class UpdateDownloader {
                     Request request = request(url).build();
                     publishSource(progress, attempt, total, request.url().host());
                     publish(progress, 0);
-                    downloadSource(request, partial, expectedSize, expectedHash, progress);
+                    boolean assembled = false;
+                    if (attempt == 1 && expectedSize >= RANGE_THRESHOLD && !ranges.isEmpty()) {
+                        try {
+                            downloadRanges(ranges, partial, expectedSize, expectedHash, progress);
+                            assembled = true;
+                        } catch (IOException failure) {
+                            checkCancelled();
+                            if (failure instanceof LocalFileException) throw failure;
+                            // A proxy may support only the prefix, or return different bytes.
+                            // Restart from a single source so a bad range cannot poison retries.
+                            failures.addSuppressed(failure);
+                            delete(partial);
+                            publishSource(progress, attempt, total, request.url().host());
+                            publish(progress, 0);
+                        }
+                    }
+                    if (!assembled) downloadSource(request, partial, expectedSize, expectedHash, progress);
                     checkCancelled();
                     // Every source must return these exact bytes. A different mirror cannot
                     // repair a package, version, signer or device rejection after SHA verification.
@@ -145,7 +166,7 @@ public final class UpdateDownloader {
         }
     }
 
-    private void probe(List<String> urls, long expectedSize) throws IOException {
+    private void probe(List<String> urls, long expectedSize, BlockingQueue<Request> ranges) throws IOException {
         for (String url : urls) {
             checkCancelled();
             Request request;
@@ -174,12 +195,13 @@ public final class UpdateDownloader {
                         throw new IOException("Update source returned an invalid APK header");
                     }
                 }
+                if (partial) ranges.add(request);
                 return url;
             });
         }
     }
 
-    private static ResponseBody checkedBody(Response response, long expectedSize) throws IOException {
+    static ResponseBody checkedBody(Response response, long expectedSize) throws IOException {
         if (!response.isSuccessful()) throw new IOException("Update HTTP " + response.code());
         ResponseBody body = response.body();
         if (body == null) throw new IOException("Empty update response");
@@ -192,6 +214,80 @@ public final class UpdateDownloader {
             throw new IOException("Unexpected update response size");
         }
         return body;
+    }
+
+    private void downloadRanges(BlockingQueue<Request> ranges, File partial, long size, String hash,
+                                Progress progress) throws IOException {
+        TransferProgress reporter = new TransferProgress(progress, size);
+        new UpdateRanges(client, size, ranges).download(partial, (bytes, connections, host) -> {
+            checkCancelled();
+            reporter.connections(connections, host);
+            reporter.update(bytes);
+        });
+        reporter.update(size);
+        checkCancelled();
+        MessageDigest digest = sha256();
+        byte[] buffer = new byte[64 * 1024];
+        try (InputStream input = new FileInputStream(partial)) {
+            int read;
+            while ((read = input.read(buffer)) != -1) {
+                checkCancelled();
+                digest.update(buffer, 0, read);
+            }
+        } catch (IOException failure) {
+            checkCancelled();
+            throw new LocalFileException("Cannot read update file", failure);
+        }
+        if (partial.length() != size || !hash.equalsIgnoreCase(hex(digest.digest()))) {
+            throw new IOException("Update SHA-256 mismatch");
+        }
+    }
+
+    private final class TransferProgress {
+        private final Progress progress;
+        private final long size;
+        private int lastPercent;
+        private long lastTime = System.nanoTime();
+        private long lastBytes;
+        private int connections;
+        private String host;
+
+        TransferProgress(Progress progress, long size) {
+            this.progress = progress;
+            this.size = size;
+        }
+
+        void connections(int count, String source) throws IOException {
+            if (progress == null || (count == connections && (count > 1 || source.equals(host)))) return;
+            connections = count;
+            host = source;
+            synchronized (lock) {
+                checkCancelled();
+                progress.onConnections(count, source);
+                checkCancelled();
+            }
+        }
+
+        void update(long total) throws IOException {
+            if (progress == null) return;
+            long now = System.nanoTime();
+            if (now - lastTime >= TimeUnit.MILLISECONDS.toNanos(750)) {
+                synchronized (lock) {
+                    checkCancelled();
+                    progress.onSpeed((total - lastBytes) * 1_000_000_000L / (now - lastTime));
+                    checkCancelled();
+                }
+                lastTime = now;
+                lastBytes = total;
+            }
+            if (size > 0) {
+                int percent = (int) Math.min(99, total * 100.0 / size);
+                if (percent != lastPercent) {
+                    publish(progress, percent);
+                    lastPercent = percent;
+                }
+            }
+        }
     }
 
     private void downloadSource(Request request, File partial, long expectedSize, String expectedHash,
@@ -209,9 +305,7 @@ public final class UpdateDownloader {
             MessageDigest digest = sha256();
             long total = 0;
             long progressSize = expectedSize > 0 ? expectedSize : declaredSize;
-            int lastPercent = 0;
-            long lastTime = System.nanoTime();
-            long lastBytes = 0;
+            TransferProgress reporter = new TransferProgress(progress, progressSize);
             int headerSize = 0;
             try (InputStream input = body.byteStream(); FileOutputStream output = openOutput(partial)) {
                 byte[] buffer = new byte[32768];
@@ -232,22 +326,7 @@ public final class UpdateDownloader {
                         throw new LocalFileException("Cannot write update file", failure);
                     }
                     digest.update(buffer, 0, read);
-                    long now = System.nanoTime();
-                    if (progress != null && now - lastTime >= TimeUnit.MILLISECONDS.toNanos(750)) {
-                        synchronized (lock) {
-                            checkCancelled();
-                            progress.onSpeed((total - lastBytes) * 1_000_000_000L / (now - lastTime));
-                        }
-                        lastTime = now;
-                        lastBytes = total;
-                    }
-                    if (progressSize > 0) {
-                        int percent = (int) Math.min(99, total * 100.0 / progressSize);
-                        if (percent != lastPercent) {
-                            publish(progress, percent);
-                            lastPercent = percent;
-                        }
-                    }
+                    reporter.update(total);
                 }
                 checkCancelled();
                 if (total < 4 || (expectedSize > 0 && total != expectedSize) ||
@@ -345,6 +424,8 @@ public final class UpdateDownloader {
 
         default void onSource(int attempt, int total, String host) { onSource(attempt, total); }
 
+        default void onConnections(int count, String host) {}
+
         default void onSpeed(long bytesPerSecond) {}
 
         default void onVerifying() {}
@@ -355,7 +436,7 @@ public final class UpdateDownloader {
             super(message);
         }
 
-        private LocalFileException(String message, IOException cause) {
+        LocalFileException(String message, IOException cause) {
             super(message, cause);
         }
     }
