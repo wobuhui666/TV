@@ -38,7 +38,6 @@ import com.fongmi.android.tv.ui.custom.JetStreamAnimator;
 import com.fongmi.android.tv.ui.custom.JetStreamVodControlView;
 import com.fongmi.android.tv.ui.dialog.SubtitleDialog;
 import com.fongmi.android.tv.ui.dialog.TrackDialog;
-import com.fongmi.android.tv.utils.Clock;
 import com.fongmi.android.tv.utils.KeyUtil;
 import com.fongmi.android.tv.utils.ResUtil;
 import com.fongmi.android.tv.utils.Traffic;
@@ -57,7 +56,6 @@ public class CastActivity extends TvPlaybackActivity implements CustomKeyDownVod
     private int castToken;
     private Runnable mR1;
     private Runnable mR2;
-    private Clock mClock;
     private boolean bound;
     private long position;
     private int scale;
@@ -124,7 +122,6 @@ public class CastActivity extends TvPlaybackActivity implements CustomKeyDownVod
         castToken = getIntent().getIntExtra(DLNARendererService.EXTRA_CAST_TOKEN, 0);
         super.initView(savedInstanceState);
         bound = bindService(new Intent(this, DLNARendererService.class), mRendererConnection, Context.BIND_AUTO_CREATE);
-        mClock = Clock.create(mBinding.widget.clock);
         mKeyDown = CustomKeyDownVod.create(this);
         mKeyDown.setFull(true);
         mR1 = this::hideControl;
@@ -336,7 +333,7 @@ public class CastActivity extends TvPlaybackActivity implements CustomKeyDownVod
     private void hideInfo() {
         mBinding.widget.top.setVisibility(View.GONE);
         mBinding.widget.center.setVisibility(View.GONE);
-        mBinding.control.jetstream.setInfoState(false, false, "", "", JetStreamVodControlView.ACTION_PLAY, "", "");
+        mBinding.control.jetstream.setInfoState(false, false, "", JetStreamVodControlView.ACTION_PLAY, "", "");
         updateJetStreamVisibility();
     }
 
@@ -375,7 +372,7 @@ public class CastActivity extends TvPlaybackActivity implements CustomKeyDownVod
         syncJetStreamControl();
         mBinding.widget.top.setVisibility(View.GONE);
         mBinding.widget.center.setVisibility(View.GONE);
-        mBinding.control.jetstream.setInfoState(top, center, mBinding.widget.size.getText(), mBinding.widget.clock.getText(), action, position, duration);
+        mBinding.control.jetstream.setInfoState(top, center, mBinding.widget.size.getText(), action, position, duration);
         updateJetStreamVisibility();
     }
 
@@ -637,7 +634,6 @@ public class CastActivity extends TvPlaybackActivity implements CustomKeyDownVod
     @Override
     protected void onPlaybackOwnershipLost() {
         cancelPendingSeek();
-        mClock.setCallback(null);
     }
 
     private void setPosition() {
@@ -772,16 +768,13 @@ public class CastActivity extends TvPlaybackActivity implements CustomKeyDownVod
     @Override
     protected void onStart() {
         super.onStart();
-        mBinding.playbackClock.getRoot().setVisibility(PlayerSetting.isPlaybackClock() ? View.VISIBLE : View.GONE);
-        mBinding.control.jetstream.setPlaybackClockVisible(PlayerSetting.isPlaybackClock());
-        mClock.stop().start();
+        mBinding.control.jetstream.setPlaybackClock(mBinding.playbackClock.getRoot(), PlayerSetting.getPlaybackClockMode());
     }
 
     @Override
     protected void onStop() {
         cancelPendingSeek();
         super.onStop();
-        if (PlayerSetting.isBackgroundOff()) mClock.stop();
     }
 
     @Override
@@ -806,7 +799,6 @@ public class CastActivity extends TvPlaybackActivity implements CustomKeyDownVod
     @Override
     protected void onDestroy() {
         if (mKeyDown != null) mKeyDown.reset();
-        mClock.release();
         if (!isChangingConfigurations()) DLNARendererService.clearCasting(castToken);
         releaseRenderer();
         App.removeCallbacks(mR1, mR2);

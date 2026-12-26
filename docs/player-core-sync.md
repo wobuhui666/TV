@@ -19,10 +19,24 @@ Media3 source: `release-1.11.0-fongmi`, `3c2cbe8ac742c2fe15eff52f03eeb3b1b648848
 Timeout and missing-audio recovery share one automatic MPV attempt per playback
 request. If MPV creation falls back to Exo, that attempt remains spent when the
 same item is prepared or rebuilt again. An explicit engine choice clears the
-automatic target and takes priority for the remainder of that request. Rebuilds
-preserve position, pause state, speed and repeat mode. A new playback request
-resets recovery. DRM media and SMB or content URIs require Exo. If a timeshift
-URL changes to one of these sources, the automatic MPV fallback ends.
+automatic target and takes priority for the remainder of that request. Audio
+reselection clears only the saved audio choice. DRM media and SMB or content
+URIs require Exo. If a timeshift URL changes to one of these sources, the
+automatic MPV fallback ends.
+
+Switching engines or rebuilding the player preserves the VOD position, pause
+state, speed, repeat mode and signed audio and subtitle delays. Starting a new
+item resets the delays and recovery budget. MPV decoder reloads use the
+source's prepare timeout. Pausing suspends that timer. If a timeshift lookup
+fails during automatic fallback, the original Exo prepare retains timeout
+protection.
+
+Seekable clips with a known duration support seeking even below one minute.
+When Exo retries an untyped URL as HLS, it waits for a seekable, static VOD
+timeline before restoring an explicit resume position. A user seek during
+that wait takes priority. Switching engines on a live stream uses the new
+engine's default position. Provider-backed timeshift resolves the current
+program position, including when playback was paused behind the live edge.
 
 Repeat-one restarts the current episode at a configured credit boundary or at
 the natural end. Each repetition resets credit and community-skip state and
@@ -39,6 +53,8 @@ The [2026-12-20 verification report](testing/reports/2026-12-20-playback-recover
 records the tested source, builds, regression checks and native playback limits.
 The [X20 follow-up](testing/reports/2026-12-22-playback-ota/README.md) compares
 native MPV and Exo on the same continuous local file.
+The [X20 recovery tests](testing/reports/2026-12-23-exo-mpv-recovery/README.md)
+cover live switches, failed lookups, decoder reloads and VOD resume.
 
 <a id="mpv-control-bar-spectrum"></a>
 

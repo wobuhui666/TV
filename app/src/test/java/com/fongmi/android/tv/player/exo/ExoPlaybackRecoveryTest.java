@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import androidx.media3.common.C;
 import androidx.media3.common.MimeTypes;
 import androidx.media3.common.PlaybackException;
 
@@ -15,6 +16,18 @@ import java.util.HashSet;
 import java.util.Set;
 
 public class ExoPlaybackRecoveryTest {
+
+    @Test
+    public void hlsRetryResumesOnlyAnExplicitPositionInsideASeekableVod() {
+        assertTrue(ExoPlayerEngine.canResumeHls(42_000, 96_000, false, false, true));
+        assertFalse(ExoPlayerEngine.canResumeHls(42_000, 96_000, true, false, true));
+        assertFalse(ExoPlayerEngine.canResumeHls(42_000, 96_000, false, true, true));
+        assertFalse(ExoPlayerEngine.canResumeHls(42_000, 96_000, false, false, false));
+        assertFalse(ExoPlayerEngine.canResumeHls(42_000, C.TIME_UNSET, false, false, true));
+        for (long position : new long[]{C.TIME_UNSET, 0, 96_000, 100_000}) {
+            assertFalse(ExoPlayerEngine.canResumeHls(position, 96_000, false, false, true));
+        }
+    }
 
     @Test
     public void shouldBoundFormatRetriesAndPreventMimePingPong() {

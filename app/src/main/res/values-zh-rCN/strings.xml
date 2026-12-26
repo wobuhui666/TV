@@ -191,6 +191,9 @@
     <string name="player_caption">字幕样式</string>
     <string name="player_background">后台播放</string>
     <string name="player_clock">播放时钟</string>
+    <string name="player_clock_off">关闭</string>
+    <string name="player_clock_always">常显</string>
+    <string name="player_clock_with_controls">仅随控制栏显示</string>
     <string name="player_audio_pass_through">音频直通</string>
     <string name="player_audio_decode">音频软解</string>
     <string name="player_video_decode">视频软解</string>

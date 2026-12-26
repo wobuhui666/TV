@@ -36,6 +36,7 @@ import com.fongmi.android.tv.impl.SpeedListener;
 import com.fongmi.android.tv.impl.UaListener;
 import com.fongmi.android.tv.setting.DanmakuSetting;
 import com.fongmi.android.tv.setting.PauseScreensaver;
+import com.fongmi.android.tv.setting.PlaybackClockMode;
 import com.fongmi.android.tv.setting.PlayerSetting;
 import com.fongmi.android.tv.setting.PreloadSetting;
 import com.fongmi.android.tv.setting.Setting;
@@ -184,7 +185,7 @@ public class SettingActivity extends BaseActivity implements ConfigListener, Sit
         setRowValue(JetStreamSettingView.KEY_SPEED, format.format(PlayerSetting.getSpeed()) + " " + getString(R.string.times));
         setRowValue(JetStreamSettingView.KEY_CAPTION, caption[PlayerSetting.isCaption() ? 1 : 0]);
         setRowValue(JetStreamSettingView.KEY_BACKGROUND, Setting.getSwitch(PlayerSetting.isBackgroundOn()));
-        setRowValue(JetStreamSettingView.KEY_PLAYBACK_CLOCK, Setting.getSwitch(PlayerSetting.isPlaybackClock()));
+        setRowValue(JetStreamSettingView.KEY_PLAYBACK_CLOCK, getPlaybackClockLabel(PlayerSetting.getPlaybackClockMode()));
         setRowValue(JetStreamSettingView.KEY_PAUSE_SCREENSAVER, PauseScreensaver.get().label(this));
         setRowValue(JetStreamSettingView.KEY_PLAYBACK_SPECTRUM, Setting.getSwitch(PlayerSetting.isPlaybackSpectrum()));
         setRowValue(JetStreamSettingView.KEY_UA, getStatus(Setting.getUa()));
@@ -411,10 +412,7 @@ public class SettingActivity extends BaseActivity implements ConfigListener, Sit
             case JetStreamSettingView.KEY_SPEED -> onSpeed();
             case JetStreamSettingView.KEY_CAPTION -> setCaption();
             case JetStreamSettingView.KEY_BACKGROUND -> onBackground();
-            case JetStreamSettingView.KEY_PLAYBACK_CLOCK -> {
-                PlayerSetting.putPlaybackClock(!PlayerSetting.isPlaybackClock());
-                setRowValue(JetStreamSettingView.KEY_PLAYBACK_CLOCK, Setting.getSwitch(PlayerSetting.isPlaybackClock()));
-            }
+            case JetStreamSettingView.KEY_PLAYBACK_CLOCK -> onPlaybackClock();
             case JetStreamSettingView.KEY_PAUSE_SCREENSAVER -> onPauseScreensaver();
             case JetStreamSettingView.KEY_PLAYBACK_SPECTRUM -> {
                 PlayerSetting.putPlaybackSpectrum(!PlayerSetting.isPlaybackSpectrum());
@@ -742,6 +740,26 @@ public class SettingActivity extends BaseActivity implements ConfigListener, Sit
     private void onBackground() {
         PlayerSetting.putBackground(PlayerSetting.isBackgroundOn() ? 0 : 1);
         setRowValue(JetStreamSettingView.KEY_BACKGROUND, Setting.getSwitch(PlayerSetting.isBackgroundOn()));
+    }
+
+    private String getPlaybackClockLabel(PlaybackClockMode mode) {
+        return getString(switch (mode) {
+            case OFF -> R.string.player_clock_off;
+            case ALWAYS -> R.string.player_clock_always;
+            case WITH_CONTROLS -> R.string.player_clock_with_controls;
+        });
+    }
+
+    private void onPlaybackClock() {
+        PlaybackClockMode[] options = PlaybackClockMode.values();
+        String[] labels = new String[options.length];
+        for (int i = 0; i < options.length; i++) labels[i] = getPlaybackClockLabel(options[i]);
+        new MaterialAlertDialogBuilder(this).setTitle(R.string.player_clock)
+                .setSingleChoiceItems(labels, PlayerSetting.getPlaybackClockMode().ordinal(), (dialog, which) -> {
+                    PlayerSetting.putPlaybackClockMode(options[which]);
+                    setRowValue(JetStreamSettingView.KEY_PLAYBACK_CLOCK, labels[which]);
+                    dialog.dismiss();
+                }).show();
     }
 
     private void onPauseScreensaver() {

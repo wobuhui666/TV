@@ -57,7 +57,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.concurrent.TimeUnit;
 
 import is.xyz.mpv.MPVLib;
 import is.xyz.mpv.MPVLib.MpvEvent;
@@ -68,7 +67,6 @@ import is.xyz.mpv.MPVNode;
 @UnstableApi
 final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, MPVLib.LogObserver, AudioSpectrumSource {
 
-    private static final long LIVE_DURATION_THRESHOLD_MS = TimeUnit.MINUTES.toMillis(1);
     private static final int[] SELECTABLE_TRACK_TYPES = {C.TRACK_TYPE_VIDEO, C.TRACK_TYPE_AUDIO, C.TRACK_TYPE_TEXT};
     private static final Object NATIVE_LOCK = new Object();
     private static final long DESTROY_TIMEOUT_MS = 5_000L;
@@ -133,6 +131,8 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
     private boolean newlyRenderedFirstFrame;
     private long positionMs;
     private long durationMs;
+    private boolean nativeLive;
+    private boolean fullySeekable;
     private double cachedDurationSeconds = Double.NaN;
     private long pendingStartPositionMs;
     private long pendingSeekAfterLoadMs;
@@ -269,11 +269,11 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
     }
 
     boolean isLive() {
-        return mediaItem != null && (durationMs == C.TIME_UNSET || durationMs < LIVE_DURATION_THRESHOLD_MS);
+        return mediaItem != null && !isVod();
     }
 
     boolean isVod() {
-        return mediaItem != null && durationMs >= LIVE_DURATION_THRESHOLD_MS;
+        return mediaItem != null && !nativeLive && PlayerEngine.hasVodDuration(durationMs, fullySeekable);
     }
 
     static boolean isNativeAvailable() {
@@ -528,6 +528,9 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
                         if (paused != null) playWhenReady = !paused;
                     }
                 }
+                case "media-live", "seekable", "partially-seekable" -> {
+                    if (fileLoaded) readStreamCapabilities();
+                }
                 case "paused-for-cache", "seeking" -> {
                     if (fileLoaded) updateBufferingState();
                     if ("paused-for-cache".equals(property)) {
@@ -556,8 +559,12 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
                 case "time-pos/full" -> acceptPosition();
                 case "duration/full", "duration" -> durationMs = secondsToMs(value, C.TIME_UNSET);
                 case "speed" -> readPlaybackSpeed();
-                case "audio-delay" -> audioOffsetMs = secondsToMs(value, 0);
-                case "sub-delay" -> textOffsetMs = secondsToMs(value, 0);
+                case "audio-delay" -> {
+                    if (fileLoaded) audioOffsetMs = offsetMs(value);
+                }
+                case "sub-delay" -> {
+                    if (fileLoaded) textOffsetMs = offsetMs(value);
+                }
             }
             invalidateState();
         });
@@ -790,7 +797,8 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
                 .setMediaItem(mediaItem)
                 .setMediaMetadata(mediaItem.mediaMetadata)
                 .setTracks(tracks)
-                .setIsSeekable(durationMs > 0)
+                .setIsSeekable(durationMs > 0 && !nativeLive)
+                .setLiveConfiguration(nativeLive ? mediaItem.liveConfiguration : null)
                 .setIsDynamic(isLive())
                 .setDurationUs(durationUs)
                 .build();
@@ -940,6 +948,7 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
                 if (recoverVideoOutputIfNeeded()) return;
                 if (rejectStandaloneImage()) return;
                 restorePlaybackControls();
+                readStreamCapabilities();
                 fileLoaded = true;
                 loading = false;
                 playbackState = Player.STATE_READY;
@@ -1152,9 +1161,9 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
         if (!canReadPosition()) return;
         readPlaybackSpeed();
         Double audioDelay = MPVLib.INSTANCE.getPropertyDouble("audio-delay");
-        if (audioDelay != null) audioOffsetMs = secondsToMs(audioDelay, 0);
+        if (audioDelay != null) audioOffsetMs = offsetMs(audioDelay);
         Double subDelay = MPVLib.INSTANCE.getPropertyDouble("sub-delay");
-        if (subDelay != null) textOffsetMs = secondsToMs(subDelay, 0);
+        if (subDelay != null) textOffsetMs = offsetMs(subDelay);
     }
 
     private void readPlaybackSpeed() {
@@ -1169,6 +1178,12 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
         Double value = MPVLib.INSTANCE.getPropertyDouble("time-pos/full");
         if (value == null) value = MPVLib.INSTANCE.getPropertyDouble("time-pos");
         if (value != null) positionMs = secondsToMs(value, positionMs);
+    }
+
+    private void readStreamCapabilities() {
+        // A live demuxer may only allow seeking inside its buffered range.
+        nativeLive = propBoolean("media-live");
+        fullySeekable = propBoolean("seekable") && !propBoolean("partially-seekable");
     }
 
     private void readDuration() {
@@ -1478,6 +1493,9 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
         MPVLib.INSTANCE.observeProperty("time-pos", MpvFormat.MPV_FORMAT_INT64);
         MPVLib.INSTANCE.observeProperty("time-pos/full", MpvFormat.MPV_FORMAT_DOUBLE);
         MPVLib.INSTANCE.observeProperty("seeking", MpvFormat.MPV_FORMAT_FLAG);
+        MPVLib.INSTANCE.observeProperty("media-live", MpvFormat.MPV_FORMAT_FLAG);
+        MPVLib.INSTANCE.observeProperty("seekable", MpvFormat.MPV_FORMAT_FLAG);
+        MPVLib.INSTANCE.observeProperty("partially-seekable", MpvFormat.MPV_FORMAT_FLAG);
         MPVLib.INSTANCE.observeProperty("duration/full", MpvFormat.MPV_FORMAT_DOUBLE);
         MPVLib.INSTANCE.observeProperty("duration", MpvFormat.MPV_FORMAT_DOUBLE);
         MPVLib.INSTANCE.observeProperty("pause", MpvFormat.MPV_FORMAT_FLAG);
@@ -1538,6 +1556,8 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
     }
 
     private void beginVideoOutputPlayback() {
+        nativeLive = false;
+        fullySeekable = false;
         videoOutputRecovery.beginPlayback();
         videoPath.reset();
         audioUnderruns = 0;
@@ -1610,6 +1630,8 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
         MPVLib.INSTANCE.setPropertyString("pause", playWhenReady ? "no" : "yes");
         MPVLib.INSTANCE.setPropertyString("speed", Float.toString(playbackParameters.speed));
         MPVLib.INSTANCE.setPropertyString("volume", Float.toString(volume * 100f));
+        MPVLib.INSTANCE.setPropertyString("audio-delay", seconds(audioOffsetMs));
+        MPVLib.INSTANCE.setPropertyString("sub-delay", seconds(textOffsetMs));
         outputReloadPending = false;
     }
 
@@ -1622,7 +1644,7 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
                 applyOptions.run();
                 return;
             }
-            long resumePositionMs = Math.max(0, positionMs);
+            long resumePositionMs = nativeLive ? 0 : Math.max(0, positionMs);
             MpvLogCollector.log("MpvPlayer", reason + ": stop/rebind/loadfile, position=" + resumePositionMs + "ms");
             if (!command("stop")) return;
             pendingUrl = null;
@@ -2014,6 +2036,10 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
 
     private static @Nullable String emptyToNull(String value) {
         return TextUtils.isEmpty(value) ? null : value;
+    }
+
+    static long offsetMs(double seconds) {
+        return Double.isFinite(seconds) ? Math.round(seconds * 1000.0) : 0;
     }
 
     private static long secondsToMs(double seconds, long fallback) {

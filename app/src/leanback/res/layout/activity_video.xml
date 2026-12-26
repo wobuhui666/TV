@@ -122,7 +122,8 @@
                         android:id="@+id/episode"
                         android:layout_width="match_parent"
                         android:layout_height="48dp"
-                        android:visibility="gone" />
+                        android:visibility="gone"
+                        app:marqueeFocusedLabel="true" />
                 </com.fongmi.android.tv.ui.custom.JetStreamPlaybackSectionLayout>
 
                 <com.fongmi.android.tv.ui.custom.JetStreamPlaybackSectionLayout

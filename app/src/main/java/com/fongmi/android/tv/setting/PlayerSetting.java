@@ -8,7 +8,9 @@ import com.github.catvod.utils.Prefers;
 
 public class PlayerSetting {
 
+    public static final String KEY_PLAYBACK_CLOCK_MODE = "playback_clock_mode";
     public static final String KEY_PLAYBACK_SPECTRUM = "playback_spectrum";
+    private static final String KEY_LEGACY_PLAYBACK_CLOCK = "playback_clock";
 
     public static final int ENGINE_EXO = 0;
     public static final int ENGINE_MPV = 1;
@@ -128,12 +130,13 @@ public class PlayerSetting {
         Prefers.put("background", Math.clamp(background, MIN_BACKGROUND, MAX_BACKGROUND));
     }
 
-    public static boolean isPlaybackClock() {
-        return Prefers.getBoolean("playback_clock");
+    public static PlaybackClockMode getPlaybackClockMode() {
+        return PlaybackClockMode.fromPreference(Prefers.getString(KEY_PLAYBACK_CLOCK_MODE),
+                Prefers.getBoolean(KEY_LEGACY_PLAYBACK_CLOCK));
     }
 
-    public static void putPlaybackClock(boolean visible) {
-        Prefers.put("playback_clock", visible);
+    public static void putPlaybackClockMode(PlaybackClockMode mode) {
+        Prefers.put(KEY_PLAYBACK_CLOCK_MODE, mode.getPreferenceValue());
     }
 
     public static boolean isPlaybackSpectrum() {

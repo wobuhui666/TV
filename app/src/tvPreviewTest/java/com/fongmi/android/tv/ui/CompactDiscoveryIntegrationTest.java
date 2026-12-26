@@ -6,6 +6,7 @@ import android.app.Activity;
 import android.app.Instrumentation;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.Rect;
 import android.os.SystemClock;
 import android.view.KeyEvent;
 import android.view.View;
@@ -86,6 +87,7 @@ public final class CompactDiscoveryIntegrationTest {
     private volatile boolean holdFeed;
     private volatile boolean holdDirect;
     private volatile boolean emptyQuery;
+    private volatile boolean emptyRecommendations;
     private volatile boolean oversizedTmdb;
     private volatile boolean regionalFixtures;
     private volatile boolean regionalEmpty;
@@ -199,6 +201,52 @@ public final class CompactDiscoveryIntegrationTest {
             if (category == PosterHomeCatalog.TV) NativeUiEvidence.capture("compact-filter-tv");
             close(activity);
         }
+    }
+
+    @Test public void classicRecommendationUsesTheHeroFilterShortcut() {
+        DiscoverActivity activity = recommendations();
+        await("Recommendations and filters load", () -> (boolean) field(activity, "featureFinished")
+                && (boolean) field(activity, "queryFinished") && isShown(activity, R.id.heroFilterShortcut));
+        main(() -> {
+            View overlay = activity.findViewById(R.id.heroFilterShortcut);
+            View hero = (View) overlay.getParent();
+            Rect heroBounds = new Rect();
+            Rect filterBounds = new Rect();
+            assertTrue(hero.getGlobalVisibleRect(heroBounds));
+            assertTrue(overlay.getGlobalVisibleRect(filterBounds));
+            assertTrue("The filter overlays the hero", heroBounds.contains(filterBounds));
+            assertEquals(View.GONE, activity.findViewById(R.id.filterShortcut).getVisibility());
+            assertTrue("The hero accepts remote focus", hero.requestFocus());
+        });
+        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_UP);
+        await("UP from the hero reaches the overlaid filter", () -> isFocused(activity, R.id.heroFilterShortcut));
+        NativeUiEvidence.capture("classic-recommendation-filter-overlay");
+        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN);
+        await("DOWN from the filter returns to the hero", () -> {
+            View overlay = activity.findViewById(R.id.heroFilterShortcut);
+            return overlay != null && ((View) overlay.getParent()).isFocused();
+        });
+        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_UP);
+        await("The overlaid filter remains reachable", () -> isFocused(activity, R.id.heroFilterShortcut));
+        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
+        await("The filter shortcut reaches the filter panel", () -> isFocused(activity, R.id.summary));
+    }
+
+    @Test public void classicRecommendationKeepsAFallbackFilterWithoutAHero() {
+        emptyRecommendations = true;
+        emptyQuery = true;
+        DiscoverActivity activity = recommendations();
+        await("Empty recommendations finish loading", () -> (boolean) field(activity, "featureFinished")
+                && (boolean) field(activity, "queryFinished")
+                && ((JetStreamPageProgressLayout) activity.findViewById(R.id.progressLayout)).isEmpty());
+        main(() -> {
+            assertFalse(isShown(activity, R.id.heroFilterShortcut));
+            View fallback = activity.findViewById(R.id.filterShortcut);
+            assertTrue("The fallback filter stays visible", fallback.isShown());
+            assertTrue("The fallback filter accepts remote focus", fallback.requestFocus());
+        });
+        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER);
+        await("The fallback opens the filter panel from the empty page", () -> isFocused(activity, R.id.summary));
     }
 
     @Test public void emptyAndFailedQueriesLeaveFiltersAndRetryActionable() {
@@ -433,6 +481,7 @@ public final class CompactDiscoveryIntegrationTest {
             }
             return "[]";
         }
+        if (path.endsWith("/search_subjects") && emptyRecommendations) return "{\"subjects\":[]}";
         if (path.endsWith("/search_subjects")) return "{\"subjects\":[{\"id\":\"701\",\"title\":\"Fallback fixture\",\"cover\":\"android.resource://" + instrumentation.getTargetContext().getPackageName() + "/" + R.drawable.wallpaper_1 + "\",\"rate\":\"8.1\"}]}";
         if (path.endsWith("/new_search_subjects")) return emptyQuery ? "{\"data\":[]}" : "{\"data\":[{\"id\":\"101\",\"title\":\"Query fixture\",\"cover\":\"android.resource://" + instrumentation.getTargetContext().getPackageName() + "/" + R.drawable.wallpaper_1 + "\",\"rate\":\"8.2\"}]}";
         if (path.contains("/genre/")) return "{\"genres\":[]}";
@@ -450,6 +499,20 @@ public final class CompactDiscoveryIntegrationTest {
             return "{\"page\":1,\"total_pages\":1,\"results\":[{\"id\":401,\"name\":\"Current domestic fallback\",\"poster_path\":\"/poster.jpg\",\"media_type\":\"tv\"}]}";
         }
         return "{}";
+    }
+
+    private DiscoverActivity recommendations() {
+        return start(new Intent(instrumentation.getTargetContext(), DiscoverActivity.class), DiscoverActivity.class);
+    }
+
+    private static boolean isShown(Activity activity, int id) {
+        View view = activity.findViewById(id);
+        return view != null && view.isShown();
+    }
+
+    private static boolean isFocused(Activity activity, int id) {
+        View view = activity.findViewById(id);
+        return view != null && view.hasFocus();
     }
 
     private DiscoverActivity filters(int category) {

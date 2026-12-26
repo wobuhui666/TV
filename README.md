@@ -4,6 +4,14 @@
 
 面向 Android TV、电视盒子的影音应用，同时保留独立的 Android 手机版界面与构建变体。基于 [FongMi/TV](https://github.com/FongMi/TV) 与 [CatVod](https://github.com/CatVodTVOfficial/CatVodTVJarLoader)，围绕首页、片库、搜索、播放和设置，持续完善 JetStream 大屏界面与播放内核。
 
+<p>
+    <a href="https://trendshift.io/repositories/320599?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-320599" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/320599/daily?language=Java" alt="wobuhui666/TV | Trendshift" width="250" height="55" align="middle" /></a>
+    <a href="https://github.com/wobuhui666/TV"><img src="https://img.shields.io/github/stars/wobuhui666/TV?style=social" alt="GitHub Stars" align="middle" /></a>
+    <a href="https://github.com/wobuhui666/TV/forks"><img src="https://img.shields.io/github/forks/wobuhui666/TV?style=social" alt="GitHub Forks" align="middle" /></a>
+</p>
+
+TV 在 2026 年 10 月 28 日登上 Trendshift Java 日榜 **第 19 名**，11 月 7 日再次上榜，位列 **第 24 名**。
+
 [![TV · JetStream 4K60 宣传片](docs/media/TV-promo-cover-4k60.jpg)](https://ciallo0d000721.cc.cd/)
 
 [下载安装](#下载安装) · [功能亮点](#功能亮点) · [功能详解](#功能详解) · [近期更新](#近期已合入功能) · [构建指南](LOCAL_BUILD_ENV.md) · [内核验证](docs/player-core-sync.md) · [反馈问题](https://github.com/wobuhui666/TV/issues) · [English](README.en.md)
@@ -63,6 +71,7 @@
 
 - **媒体库与首页精选**：媒体库首页保留国产电影、国产剧集、此刻热门三行小海报，新增近一月热门综艺、近一月热门剧集、备受欢迎电影和每日新番四张栏目大卡，大卡下方保留独立小横图；每行最多预览 12 部。媒体库不显示整排分类／筛选，首页底部仍可找片；简洁模式保留分类与筛选。国产剧优先使用 Rex 当期中文分区榜单，失败时回退到近 30 天播出的国产作品。片库继续打开来源自己的分类、目录及 CK／登录操作；当前源与我的片单预览最多 20 项。
 - **使用模式**：在 **设置 → 首页与发现 → 使用模式** 选择媒体库、简洁或经典，三张静态预览展示各模式的布局。切回简洁体验使用 **设置 → 首页与发现 → 使用模式 → 简洁**，返回首页生效；经典保留原有片源目录、详情和小窗播放。已有片源、播放设置、收藏和历史继续保留。
+- 在**经典模式**的推荐页，按向上键可从轮播图移到右上角的筛选按钮。小窗下方选集时，过长的集名获得焦点后会自动循环滚动。全屏切集或自动连播时，底栏标题会同步更新。
 - **各页独立筛选**：来源片库使用来源返回的筛选字段，推荐海报墙使用相应元数据服务的分类、地区、年份、类型等可用维度；根目录和文件夹筛选会随页面恢复。过滤或换分类时重新定位分页，空结果可调整筛选或重试。
 - **主视觉轮播**：原有轮播、聚焦时暂停、仅手动切换；左右键继续可用。首页栏目保留月桂等视觉装饰，海报年份和更新信息使用统一间距。
 - **媒体库详情**：媒体库与简洁模式使用 Compose TV，左侧片名／简介与右侧主播放操作结合沉浸背景。背景色温服从全局外观，分集、资源和演员等采用回收列表；不显示时钟或顶部返回控件。操作与约束见 [TV 媒体库体验](docs/media-library.md)。

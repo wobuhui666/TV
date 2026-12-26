@@ -125,19 +125,6 @@ class JetStreamPlaybackTitleTextView @JvmOverloads constructor(
     }
 }
 
-class JetStreamPlaybackClockTextView @JvmOverloads constructor(
-    context: Context,
-    attrs: AttributeSet? = null,
-    defStyleAttr: Int = 0
-) : MaterialTextView(context, attrs, defStyleAttr) {
-
-    init {
-        fontFeatureSettings = "tnum"
-        applyJetStreamPlaybackTextDefaults(attrs, defStyleAttr, R.color.jetstream_on_surface, 20f)
-        applyJetStreamPlaybackTextShadow()
-    }
-}
-
 class JetStreamPlaybackMetaTextView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,

@@ -4,6 +4,14 @@
 
 TV brings an Apple TV–inspired JetStream interface to Android TV, with a separate mobile interface for Android phones and tablets. Browse configured libraries, resume a series, discover titles, watch live channels, and manage playback and subtitles in one app.
 
+<p>
+    <a href="https://trendshift.io/repositories/320599?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-320599" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/320599/daily?language=Java" alt="wobuhui666/TV | Trendshift" width="250" height="55" align="middle" /></a>
+    <a href="https://github.com/wobuhui666/TV"><img src="https://img.shields.io/github/stars/wobuhui666/TV?style=social" alt="GitHub Stars" align="middle" /></a>
+    <a href="https://github.com/wobuhui666/TV/forks"><img src="https://img.shields.io/github/forks/wobuhui666/TV?style=social" alt="GitHub Forks" align="middle" /></a>
+</p>
+
+TV ranked **#19** on Trendshift’s daily Java chart on October 28, 2026, and **#24** on November 7.
+
 [![TV · JetStream 4K60 promo](docs/media/TV-promo-cover-4k60.jpg)](https://ciallo0d000721.cc.cd/)
 
 [Download APKs](https://github.com/wobuhui666/TV/releases) · [Getting started](#getting-started) · [Playback core](docs/player-core-sync.md) · [Report an issue](https://github.com/wobuhui666/TV/issues) · [简体中文](README.md)
@@ -132,6 +140,8 @@ Media-library and Simple-mode details use Compose TV, with title/summary informa
 Media Library home keeps three small poster rows for Chinese movies, Chinese series, and trending titles, followed by four large cards for monthly variety shows, monthly series, popular movies, and daily anime. Each card retains its smaller title rail, with up to 12 titles per row. Media Library removes the category/filter row; title filters remain available from the bottom shortcut. Simple mode retains categories and filters and loads up to three selected rows. Chinese series use the current Rex regional chart first, with recent Chinese broadcasts from TMDB as fallback. Library continues to open the current source’s categories, folders, filters, and login/cookie actions. Source and personal-shelf previews retain their 20-title limit.
 
 Choose **Settings → Home and discovery → Usage mode** to see three static layout previews drawn by the app and select Media Library, Simple, or Classic. To return to Simple, use **Settings → Home and discovery → Usage mode → Simple** (设置 → 首页与发现 → 使用模式 → 简洁), then return home. Classic keeps the original source directory, details, and small-window playback. Your sources, playback settings, favorites, and history are preserved.
+
+In Classic mode, press Up on the Recommendations carousel to focus Filters in the upper right. Below the playback preview, long episode names scroll automatically while focused. During full-screen playback, the title updates when you switch episodes or the next episode starts automatically.
 
 **Media Library may still be unstable or awkward to use. Please report browsing, source-selection, or playback problems in [Issues](https://github.com/wobuhui666/TV/issues).**
 
