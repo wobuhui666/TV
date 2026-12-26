@@ -227,6 +227,14 @@ public class Setting {
         Prefers.put("community_skip_enabled", value);
     }
 
+    public static boolean isCommunitySkipManual() {
+        return Prefers.getBoolean("community_skip_manual", false);
+    }
+
+    public static void putCommunitySkipManual(boolean value) {
+        Prefers.put("community_skip_manual", value);
+    }
+
     public static boolean isZhuyin() {
         return Prefers.getBoolean("zhuyin");
     }

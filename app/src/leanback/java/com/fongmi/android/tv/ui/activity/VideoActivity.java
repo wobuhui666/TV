@@ -86,6 +86,7 @@ import com.fongmi.android.tv.playback.PlaybackReset;
 import com.fongmi.android.tv.playback.vod.VodPlayRequest;
 import com.fongmi.android.tv.playback.vod.VodPlaybackController;
 import com.fongmi.android.tv.playback.vod.VodPlaybackHost;
+import com.fongmi.android.tv.player.skip.SkipSegment;
 import com.fongmi.android.tv.playback.vod.VodPlaybackMedia;
 import com.fongmi.android.tv.utils.Clock;
 import com.fongmi.android.tv.utils.FileChooser;
@@ -507,6 +508,10 @@ public class VideoActivity extends TvPlaybackActivity implements VodPlaybackHost
     @Override
     @SuppressLint("ClickableViewAccessibility")
     protected void initEvent() {
+        mBinding.widget.skipPrompt.setOnClickListener(view -> {
+            if (canShowSkipPrompt() && canSkipCommunitySegment()) mVod.confirmSkip(player().getDuration());
+            else mBinding.widget.skipPrompt.clear();
+        });
         mBinding.video.setOnClickListener(view -> onVideo());
         mBinding.video.setOnFocusChangeListener((view, hasFocus) -> {
             if (isFullscreen()) JetStreamAnimator.reset(view);
@@ -866,6 +871,7 @@ public class VideoActivity extends TvPlaybackActivity implements VodPlaybackHost
 
     @Override
     public void stopPlaybackForRefresh() {
+        mBinding.widget.skipPrompt.clear();
         cancelPendingSeek();
         if (mSpecs != null) mSpecs.dismiss();
         player().stop();
@@ -876,6 +882,7 @@ public class VideoActivity extends TvPlaybackActivity implements VodPlaybackHost
 
     @Override
     public void resetPlaybackForError(String msg) {
+        mBinding.widget.skipPrompt.clear();
         if (isLibraryPlayback()) { libraryPlaybackFailed(msg); return; }
         PlaybackReset.afterError(player(), () -> mClock.setCallback(null));
         showError(msg);
@@ -901,6 +908,28 @@ public class VideoActivity extends TvPlaybackActivity implements VodPlaybackHost
     public boolean canSkipCommunitySegment() {
         return !isRedirect() && !isScrubbing() && !isFinishing() && isPlaybackReady()
                 && isOwner() && player().isPlaying() && player().canSeek();
+    }
+
+    private boolean canShowSkipPrompt() {
+        return isNativePlaybackCurrent() && hasWindowFocus()
+                && !isJetStreamControlVisible() && !mBinding.control.jetstream.isSeekPreviewVisible();
+    }
+
+    @Override
+    public void showSkipPrompt(SkipSegment.Type type) {
+        if (canShowSkipPrompt()) mBinding.widget.skipPrompt.showPrompt(type);
+        else hideSkipPrompt();
+    }
+
+    @Override
+    public void hideSkipPrompt() {
+        mBinding.widget.skipPrompt.hidePrompt();
+    }
+
+    @Override
+    public void showSkipped(SkipSegment.Type type) {
+        if (canShowSkipPrompt()) mBinding.widget.skipPrompt.showSkipped(type);
+        else hideSkipPrompt();
     }
 
     @Override
@@ -1541,6 +1570,7 @@ public class VideoActivity extends TvPlaybackActivity implements VodPlaybackHost
     }
 
     private void showControl(View view) {
+        mBinding.widget.skipPrompt.clear();
         cancelPendingSeek();
         mBinding.widget.feedback.hideSeek();
         if (mSpecs != null) mSpecs.dismiss();
@@ -2214,6 +2244,7 @@ public class VideoActivity extends TvPlaybackActivity implements VodPlaybackHost
 
     @Override
     protected void onPlaybackOwnershipLost() {
+        mBinding.widget.skipPrompt.clear();
         cancelPendingSeek();
         mClock.setCallback(null);
         if (mVod != null) mVod.stopCommunitySkip();
@@ -2248,6 +2279,7 @@ public class VideoActivity extends TvPlaybackActivity implements VodPlaybackHost
 
     @Override
     protected void onPlayingChanged(boolean isPlaying) {
+        if (!isPlaying) hideSkipPrompt();
         if (!isPlaying) cancelPendingSeek();
         if (isPlaying) {
             hideCenter();
@@ -2400,6 +2432,8 @@ public class VideoActivity extends TvPlaybackActivity implements VodPlaybackHost
     protected boolean dispatchPlaybackKeyEvent(KeyEvent event) {
         if (mKeyDown != null && mKeyDown.finishSpeedKey(event)) return true;
         if (mBinding.control.jetstream.consumeSeekConfirmKey(event)) return true;
+        if (KeyUtil.isEnterKey(event) && mBinding.widget.skipPrompt.consumeConfirm(event,
+                isFullscreen() && canShowSkipPrompt())) return true;
         if (event.getAction() == KeyEvent.ACTION_DOWN) {
             App.removeCallbacks(restorePlaybackPanel);
             playbackPanelCommand = null;
@@ -2418,6 +2452,7 @@ public class VideoActivity extends TvPlaybackActivity implements VodPlaybackHost
 
     @Override
     public void onSeeking(long time) {
+        hideSkipPrompt();
         if (!mBinding.control.jetstream.isSeekPreviewVisible()) {
             if (mSpecs != null) mSpecs.dismiss();
             hideProgress();
@@ -2453,7 +2488,10 @@ public class VideoActivity extends TvPlaybackActivity implements VodPlaybackHost
     @Override
     public void onMediaItemTransition(@Nullable androidx.media3.common.MediaItem item, int reason) {
         if (!isNativePlaybackCurrent()) return;
-        if (mBinding != null) mBinding.widget.feedback.hideSeek();
+        if (mBinding != null) {
+            mBinding.widget.feedback.hideSeek();
+            mBinding.widget.skipPrompt.clear();
+        }
         cancelPendingSeek();
     }
 
@@ -2523,6 +2561,7 @@ public class VideoActivity extends TvPlaybackActivity implements VodPlaybackHost
 
     @Override
     protected void onStop() {
+        mBinding.widget.skipPrompt.clear();
         if (mSpecs != null) mSpecs.setStarted(false);
         if (mKeyDown != null) mKeyDown.reset();
         mBinding.control.jetstream.clearPendingSeek();
@@ -2533,6 +2572,10 @@ public class VideoActivity extends TvPlaybackActivity implements VodPlaybackHost
 
     @Override
     protected void onBackInvoked() {
+        if (isFullscreen() && mBinding.widget.skipPrompt.isOffering()) {
+            mVod.dismissSkipPrompt();
+            return;
+        }
         if (mBinding.control.jetstream.dismissPlayerEngineMenu()) return;
         if (isJetStreamControlVisible()) {
             hideControl();

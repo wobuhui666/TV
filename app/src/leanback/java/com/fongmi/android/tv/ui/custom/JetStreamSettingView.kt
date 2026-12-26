@@ -554,7 +554,7 @@ class JetStreamSettingView @JvmOverloads constructor(
                     RowSpec(KEY_PLAYBACK_SPECTRUM, context.getString(R.string.player_spectrum), toggle = true),
                     RowSpec(KEY_UA, context.getString(R.string.player_ua)),
                     RowSpec(KEY_AI_SUBTITLE, context.getString(R.string.player_ai_subtitle)),
-                    RowSpec(KEY_COMMUNITY_SKIP, context.getString(R.string.player_community_skip), toggle = true),
+                    RowSpec(KEY_COMMUNITY_SKIP, context.getString(R.string.player_community_skip)),
                     RowSpec(KEY_MPV_CONF, context.getString(R.string.player_mpv_conf)),
                     RowSpec(KEY_MPV_ANIME4K, context.getString(R.string.player_mpv_anime4k)),
                     RowSpec(KEY_MPV_GPU_NEXT, context.getString(R.string.player_mpv_gpu_next), toggle = true),

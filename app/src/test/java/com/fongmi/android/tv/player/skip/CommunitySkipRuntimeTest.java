@@ -25,6 +25,7 @@ import java.util.concurrent.TimeUnit;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotSame;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
@@ -112,12 +113,100 @@ public class CommunitySkipRuntimeTest {
         field.set(target, value);
     }
 
+    @Test
+    public void manualSkipWaitsForConfirmationAndKeepsThePostCreditsScene() throws Exception {
+        Fixture fixture = new Fixture();
+        fixture.manual = true;
+        VodPlaybackController controller = fixture.controller();
+        fixture.tick(controller, 5_100);
+        fixture.tick(controller, 6_100);
+        assertEquals(SkipSegment.Type.INTRO, fixture.prompt);
+        assertTrue(fixture.jumps.isEmpty());
+        controller.confirmSkip(DURATION_MS);
+        controller.confirmSkip(DURATION_MS);
+        assertEquals(List.of(9_000L), fixture.jumps);
+        fixture.tick(controller, 74_000);
+        assertEquals(SkipSegment.Type.CREDITS, fixture.prompt);
+        controller.confirmSkip(DURATION_MS);
+        assertEquals(List.of(9_000L, 87_000L), fixture.jumps);
+        assertEquals(List.of(SkipSegment.Type.INTRO, SkipSegment.Type.CREDITS), fixture.notices);
+    }
+
+    @Test
+    public void shouldRejectStaleConfirmationWithoutConsumingAnotherRange() throws Exception {
+        Fixture fixture = new Fixture();
+        fixture.manual = true;
+        VodPlaybackController controller = fixture.controller();
+        fixture.tick(controller, 5_000);
+        fixture.position = 74_000;
+        controller.confirmSkip(DURATION_MS);
+        assertTrue(fixture.jumps.isEmpty());
+        assertNull(fixture.prompt);
+        fixture.tick(controller, 74_000);
+        assertEquals(SkipSegment.Type.CREDITS, fixture.prompt);
+        fixture.playing = false;
+        controller.confirmSkip(DURATION_MS);
+        fixture.playing = true;
+        fixture.tick(controller, 5_000);
+        controller.onSeek();
+        controller.confirmSkip(DURATION_MS);
+        fixture.tick(controller, 5_000);
+        controller.stopCommunitySkip();
+        controller.confirmSkip(DURATION_MS);
+        assertTrue(fixture.jumps.isEmpty());
+        assertTrue(fixture.notices.isEmpty());
+    }
+
+    @Test
+    public void dismissSuppressesJustThatPromptUntilReplay() throws Exception {
+        Fixture fixture = new Fixture();
+        fixture.manual = true;
+        VodPlaybackController controller = fixture.controller();
+        fixture.tick(controller, 5_000);
+        controller.dismissSkipPrompt();
+        fixture.tick(controller, 5_500);
+        assertNull(fixture.prompt);
+        fixture.tick(controller, 74_000);
+        assertEquals(SkipSegment.Type.CREDITS, fixture.prompt);
+        controller.replay();
+        fixture.tick(controller, 5_500);
+        assertEquals(SkipSegment.Type.INTRO, fixture.prompt);
+        assertTrue(fixture.jumps.isEmpty());
+    }
+
+    @Test
+    public void automaticModeNotifiesOnceAndHonorsManualOverrides() throws Exception {
+        Fixture fixture = new Fixture();
+        VodPlaybackController controller = fixture.controller();
+        fixture.tick(controller, 5_000);
+        fixture.tick(controller, 5_000);
+        controller.setEnding(0);
+        fixture.tick(controller, 74_000);
+        assertEquals(List.of(9_000L), fixture.jumps);
+        assertEquals(List.of(SkipSegment.Type.INTRO), fixture.notices);
+        assertNull(fixture.prompt);
+    }
+
     private static final class Fixture {
+        final List<Long> jumps = new ArrayList<>();
+        final List<SkipSegment.Type> notices = new ArrayList<>();
+        SkipSegment.Type prompt;
+        boolean manual;
+        boolean playing = true;
+        long position;
+
+        void tick(VodPlaybackController controller, long current) {
+            position = current;
+            controller.onTimeChanged(0, current, DURATION_MS);
+        }
+
         final HoldingExecutor worker = new HoldingExecutor();
         final CommunitySkipRuntime runtime = new CommunitySkipRuntime(worker,
                 () -> new EpisodeIdentityResolver(""), CommunitySkipApi::new);
         final Vod media = new Vod();
-        final History history = new History();
+        final History history = new History() {
+            @Override public boolean canSave() { return false; }
+        };
         final Episode episode = Episode.create("S01E01", "episode-1");
         final Flag flag = new Flag("line");
 
@@ -155,7 +244,19 @@ public class CommunitySkipRuntimeTest {
             state.setPlayingRequest(VodPlayRequest.create("", flag, episode));
             VodPlaybackHost host = (VodPlaybackHost) Proxy.newProxyInstance(VodPlaybackHost.class.getClassLoader(),
                     new Class<?>[]{VodPlaybackHost.class}, (proxy, method, args) -> {
-                        if (method.getName().equals("isRepeatOne")) return true;
+                        switch (method.getName()) {
+                            case "isRepeatOne": return true;
+                            case "canSkipCommunitySegment": return playing;
+                            case "shouldPromptCommunitySkip": return manual;
+                            case "getPlayerPosition": return position;
+                            case "skipCommunitySegment": jumps.add((Long) args[0]); return null;
+                            case "showSkipPrompt": prompt = (SkipSegment.Type) args[0]; return null;
+                            case "hideSkipPrompt": prompt = null; return null;
+                            case "showSkipped":
+                                prompt = null;
+                                notices.add((SkipSegment.Type) args[0]);
+                                return null;
+                        }
                         if (method.getReturnType() == String.class) return "";
                         if (method.getReturnType() == boolean.class) return false;
                         if (method.getReturnType() == long.class) return 0L;

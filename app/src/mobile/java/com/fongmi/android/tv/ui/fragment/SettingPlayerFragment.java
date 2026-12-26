@@ -19,6 +19,7 @@ import com.fongmi.android.tv.setting.PlayerSetting;
 import com.fongmi.android.tv.setting.Setting;
 import com.fongmi.android.tv.ui.activity.HomeActivity;
 import com.fongmi.android.tv.ui.base.BaseFragment;
+import com.fongmi.android.tv.ui.dialog.CommunitySkipDialog;
 import com.fongmi.android.tv.ui.dialog.MpvConfDialog;
 import com.fongmi.android.tv.ui.dialog.SpeedDialog;
 import com.fongmi.android.tv.ui.dialog.UaDialog;
@@ -55,7 +56,7 @@ public class SettingPlayerFragment extends BaseFragment implements UaListener, S
         format = new DecimalFormat("0.#");
         mBinding.speedText.setText(format.format(PlayerSetting.getSpeed()));
         mBinding.adblockText.setText(Setting.getSwitch(Setting.isAdblock()));
-        mBinding.communitySkipText.setText(Setting.getSwitch(Setting.isCommunitySkipEnabled()));
+        mBinding.communitySkipText.setText(CommunitySkipDialog.value(requireContext()));
         mBinding.mpvAnime4KText.setText((mpvAnime4K = ResUtil.getStringArray(R.array.select_mpv_anime4k))[PlayerSetting.getMpvAnime4K()]);
         mBinding.mpvVulkanText.setText(Setting.getSwitch(PlayerSetting.isMpvVulkan()));
         mBinding.mpvGpuNextText.setText(Setting.getSwitch(PlayerSetting.isMpvGpuNext()));
@@ -192,8 +193,7 @@ public class SettingPlayerFragment extends BaseFragment implements UaListener, S
     }
 
     private void setCommunitySkip(View view) {
-        Setting.putCommunitySkipEnabled(!Setting.isCommunitySkipEnabled());
-        mBinding.communitySkipText.setText(Setting.getSwitch(Setting.isCommunitySkipEnabled()));
+        CommunitySkipDialog.show(requireActivity(), mBinding.communitySkipText::setText);
     }
 
     private void onPreload(View view) {

@@ -45,6 +45,7 @@ import com.fongmi.android.tv.setting.SourceSelectionSetting;
 import com.fongmi.android.tv.setting.BrowseExperienceSettings;
 import com.fongmi.android.tv.ui.rex.RexFeedLoader;
 import com.fongmi.android.tv.setting.PosterSourcePrioritySetting;
+import com.fongmi.android.tv.ui.dialog.CommunitySkipDialog;
 import com.fongmi.android.tv.ui.dialog.PosterSourcePriorityDialog;
 import com.fongmi.android.tv.utils.TmdbNetwork;
 import com.fongmi.android.tv.source.SourceSelectionMode;
@@ -189,7 +190,7 @@ public class SettingActivity extends BaseActivity implements ConfigListener, Sit
         setRowValue(JetStreamSettingView.KEY_PAUSE_SCREENSAVER, PauseScreensaver.get().label(this));
         setRowValue(JetStreamSettingView.KEY_PLAYBACK_SPECTRUM, Setting.getSwitch(PlayerSetting.isPlaybackSpectrum()));
         setRowValue(JetStreamSettingView.KEY_UA, getStatus(Setting.getUa()));
-        setRowValue(JetStreamSettingView.KEY_COMMUNITY_SKIP, Setting.getSwitch(Setting.isCommunitySkipEnabled()));
+        setRowValue(JetStreamSettingView.KEY_COMMUNITY_SKIP, CommunitySkipDialog.value(this));
         setRowValue(JetStreamSettingView.KEY_MPV_ANIME4K, mpvAnime4K[PlayerSetting.getMpvAnime4K()]);
         setRowValue(JetStreamSettingView.KEY_MPV_GPU_NEXT, Setting.getSwitch(PlayerSetting.isMpvGpuNext()));
         setRowValue(JetStreamSettingView.KEY_MPV_VULKAN, Setting.getSwitch(PlayerSetting.isMpvVulkan()));
@@ -420,10 +421,8 @@ public class SettingActivity extends BaseActivity implements ConfigListener, Sit
             }
             case JetStreamSettingView.KEY_UA -> onUa();
             case JetStreamSettingView.KEY_AI_SUBTITLE -> AiSubtitleSettingsActivity.start(this);
-            case JetStreamSettingView.KEY_COMMUNITY_SKIP -> {
-                Setting.putCommunitySkipEnabled(!Setting.isCommunitySkipEnabled());
-                setRowValue(JetStreamSettingView.KEY_COMMUNITY_SKIP, Setting.getSwitch(Setting.isCommunitySkipEnabled()));
-            }
+            case JetStreamSettingView.KEY_COMMUNITY_SKIP -> CommunitySkipDialog.show(this,
+                    value -> setRowValue(JetStreamSettingView.KEY_COMMUNITY_SKIP, value));
             case JetStreamSettingView.KEY_MPV_CONF -> onMpvConf();
             case JetStreamSettingView.KEY_MPV_ANIME4K -> setMpvAnime4K();
             case JetStreamSettingView.KEY_MPV_GPU_NEXT -> setMpvGpuNext();

@@ -13,6 +13,7 @@ import com.fongmi.android.tv.bean.Parse;
 import com.fongmi.android.tv.bean.Result;
 import com.fongmi.android.tv.bean.Vod;
 import com.fongmi.android.tv.player.skip.CommunitySkipRuntime;
+import com.fongmi.android.tv.player.skip.SkipSegment;
 import com.fongmi.android.tv.setting.Setting;
 import com.fongmi.android.tv.setting.SourceSelectionSetting;
 import com.fongmi.android.tv.source.EpisodeNavigator;
@@ -39,6 +40,8 @@ public class VodPlaybackController {
     private final NextEpisodePreloader preloader;
     private final CommunitySkipRuntime communitySkip = new CommunitySkipRuntime();
     private boolean communitySkipEnabled = Setting.isCommunitySkipEnabled();
+    private SkipSegment offeredSkip;
+    private long pendingOpeningNotice = C.TIME_UNSET;
     private boolean requestedEpisodeMissing;
     private VodPlayRequest replayRequest;
     private long repeatOpeningMs = C.TIME_UNSET;
@@ -150,7 +153,11 @@ public class VodPlaybackController {
         replayRequest = null;
         if (sourcePosition != null) state.getHistory().setPosition(sourcePosition);
         boolean live = result.getTimeshift() != null && result.getTimeshift().isValid(System.currentTimeMillis());
-        startPlayback(result, live ? C.TIME_UNSET : replayFromStart ? replayPositionMs() : startPositionMs());
+        long startMs = live ? C.TIME_UNSET : replayFromStart ? replayPositionMs() : startPositionMs();
+        startPlayback(result, startMs);
+        History history = state.getHistory();
+        if (!live && history != null && startMs > 0 && startMs == history.getOpening()
+                && history.getPosition() < startMs) pendingOpeningNotice = startMs;
         host.loadDanmaku(result, state.getHistory(), state.getEpisode());
         clearPreload();
     }
@@ -170,6 +177,8 @@ public class VodPlaybackController {
     }
 
     private void startPlayback(Result result, long startPositionMs) {
+        clearSkipPrompt();
+        pendingOpeningNotice = C.TIME_UNSET;
         repeatOpeningMs = C.TIME_UNSET;
         endingPolicy.reset();
         communitySkipEnabled = Setting.isCommunitySkipEnabled();
@@ -303,6 +312,8 @@ public class VodPlaybackController {
     }
 
     private void resetReplayState() {
+        clearSkipPrompt();
+        pendingOpeningNotice = C.TIME_UNSET;
         repeatOpeningMs = C.TIME_UNSET;
         endingPolicy.reset();
         clearPreload();
@@ -432,8 +443,10 @@ public class VodPlaybackController {
     }
 
     public void onTimeChanged(long time, long position, long duration) {
-        if (requestedEpisodeMissing || !host.getVodPlayId().isEmpty()) return;
-        if (host.isTimeshiftPlayback()) return;
+        if (requestedEpisodeMissing || !host.getVodPlayId().isEmpty() || host.isTimeshiftPlayback()) {
+            clearSkipPrompt();
+            return;
+        }
         boolean skipEnabled = Setting.isCommunitySkipEnabled();
         if (communitySkipEnabled != skipEnabled) {
             communitySkipEnabled = skipEnabled;
@@ -443,21 +456,65 @@ public class VodPlaybackController {
         History history = currentHistory();
         historyPolicy.updateTime(history, time, position, duration);
         if (applyRepeatOpening(position)) return;
-        long skipTarget = communitySkip.target(position, duration, history, host.canSkipCommunitySegment());
-        if (skipTarget != C.TIME_UNSET) {
-            endingPolicy.resetPosition();
-            host.skipCommunitySegment(skipTarget);
+        boolean playing = host.canSkipCommunitySegment();
+        if (pendingOpeningNotice > 0 && playing) {
+            if (position >= pendingOpeningNotice && position - pendingOpeningNotice < 3_000)
+                host.showSkipped(SkipSegment.Type.INTRO);
+            pendingOpeningNotice = C.TIME_UNSET;
+        }
+        SkipSegment segment = communitySkip.match(position, duration, history, playing);
+        if (segment == null) clearSkipPrompt();
+        else if (host.shouldPromptCommunitySkip()) {
+            offeredSkip = segment;
+            host.showSkipPrompt(segment.type());
+        } else {
+            skipSegment(segment);
             return;
         }
         if (NextEpisodePreloader.shouldPrepare(position, duration, history == null ? 0 : history.getEnding())) preloadNext();
         else preloader.expire();
         if (history != null && endingPolicy.update(position, duration, history.getEnding())) {
-            if (host.isRepeatOne()) replay();
+            Episode previous = state.hasEpisode() ? state.getEpisode() : null;
+            boolean repeat = host.isRepeatOne();
+            if (repeat) replay();
             else nextEpisode(false);
+            if (repeat || (state.hasEpisode() && state.getEpisode() != previous)) host.showSkipped(SkipSegment.Type.CREDITS);
         }
     }
 
+    // The key can be released after the marker, a new lookup, a seek or a switch of owner.
+    public void confirmSkip(long duration) {
+        if (offeredSkip == null) return;
+        if (requestedEpisodeMissing || !host.getVodPlayId().isEmpty() || host.isTimeshiftPlayback()
+                || !host.shouldPromptCommunitySkip() || !host.canSkipCommunitySegment()
+                || !offeredSkip.equals(communitySkip.match(host.getPlayerPosition(), duration, currentHistory(), true))) {
+            clearSkipPrompt();
+            return;
+        }
+        skipSegment(offeredSkip);
+    }
+
+    public void dismissSkipPrompt() {
+        if (offeredSkip != null) communitySkip.consume(offeredSkip);
+        clearSkipPrompt();
+    }
+
+    private void clearSkipPrompt() {
+        if (offeredSkip == null) return;
+        offeredSkip = null;
+        host.hideSkipPrompt();
+    }
+
+    private void skipSegment(SkipSegment segment) {
+        offeredSkip = null;
+        communitySkip.consume(segment);
+        endingPolicy.resetPosition();
+        host.skipCommunitySegment(segment.endMs());
+        host.showSkipped(segment.type());
+    }
+
     public void onSeek() {
+        clearSkipPrompt();
         repeatOpeningMs = C.TIME_UNSET;
         endingPolicy.resetPosition();
     }
@@ -509,6 +566,8 @@ public class VodPlaybackController {
 
     public void stopCommunitySkip() {
         // The UI also calls this when playback is stopped, cancelled, or loses ownership.
+        clearSkipPrompt();
+        pendingOpeningNotice = C.TIME_UNSET;
         replayRequest = null;
         repeatOpeningMs = C.TIME_UNSET;
         communitySkip.stop();
@@ -530,6 +589,8 @@ public class VodPlaybackController {
     }
 
     public void setOpening(long opening) {
+        clearSkipPrompt();
+        pendingOpeningNotice = C.TIME_UNSET;
         repeatOpeningMs = C.TIME_UNSET;
         clearPreload();
         if (state.getHistory() != null) {
@@ -539,6 +600,7 @@ public class VodPlaybackController {
     }
 
     public void setEnding(long ending) {
+        clearSkipPrompt();
         repeatOpeningMs = C.TIME_UNSET;
         if (state.getHistory() != null) {
             state.getHistory().setEnding(ending);

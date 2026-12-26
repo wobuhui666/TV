@@ -1,6 +1,7 @@
 package com.fongmi.android.tv.ui.activity
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -11,9 +12,12 @@ import android.media.MediaExtractor
 import android.media.MediaMuxer
 import android.net.Uri
 import android.os.SystemClock
+import android.view.ContextThemeWrapper
 import android.view.KeyEvent
+import android.view.LayoutInflater
 import android.view.SurfaceView
 import android.view.View
+import android.view.ViewGroup
 import androidx.media3.common.MediaMetadata
 import androidx.media3.ui.PlayerView
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -21,12 +25,14 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.fongmi.android.tv.R
 import com.fongmi.android.tv.dlna.CastAction
 import com.fongmi.android.tv.player.media.PlaySpec
+import com.fongmi.android.tv.player.skip.SkipSegment.Type
 import com.fongmi.android.tv.setting.PlayerSetting
 import com.fongmi.android.tv.test.NativeUiEvidence
 import com.fongmi.android.tv.ui.custom.JetStreamVodControlView
 import com.fongmi.android.tv.ui.custom.PlaybackFeedbackView
 import com.fongmi.android.tv.ui.custom.PlaybackSpecsBackdrop
 import com.fongmi.android.tv.ui.custom.SeekPreview
+import com.fongmi.android.tv.ui.custom.SkipPromptView
 import com.github.catvod.utils.Prefers
 import org.junit.After
 import org.junit.Assert.*
@@ -65,9 +71,8 @@ class PlaybackFeedbackAndroidTest {
         saved.forEach { (key, value) -> if (value == null) Prefers.remove(key) else Prefers.put(key, value) }
     }
 
-    @Test fun blurIsBoundedAndCancelledWhenTheAnimatedPillCloses() {
+    private fun paintScene() {
         val player = requireNotNull(activity.findViewById<PlayerView>(R.id.player))
-        val view = requireNotNull(activity.findViewById<PlaybackFeedbackView>(R.id.feedback))
         await("Surface ready") {
             (player.videoSurfaceView as? SurfaceView)?.holder?.surface?.isValid == true
         }
@@ -87,6 +92,66 @@ class PlaybackFeedbackAndroidTest {
             }
         }
         SystemClock.sleep(400)
+    }
+
+    @Test fun skipPromptKeepsTheRemoteReleaseAndClearsAfterConfirmation() {
+        paintScene()
+        lateinit var prompt: SkipPromptView
+        var clicks = 0
+        main {
+            val frame = requireNotNull(activity.findViewById<ViewGroup>(R.id.video))
+            val config = Configuration(activity.resources.configuration).apply { setLocale(java.util.Locale.SIMPLIFIED_CHINESE) }
+            val context = ContextThemeWrapper(activity, 0).apply { applyOverrideConfiguration(config) }
+            val layout = LayoutInflater.from(activity).cloneInContext(context)
+                .inflate(R.layout.view_widget_vod, frame, false) as ViewGroup
+            prompt = requireNotNull(layout.findViewById(R.id.skipPrompt))
+            layout.removeView(prompt)
+            frame.addView(prompt)
+            prompt.setOnClickListener {
+                clicks++
+                prompt.showSkipped(Type.INTRO)
+            }
+            prompt.showPrompt(Type.INTRO)
+        }
+        await("Prompt on video") { prompt.isOffering() && prompt.background != null && prompt.alpha == 1f }
+        NativeUiEvidence.capture("skip-intro")
+        val key = keyDown(KeyEvent.KEYCODE_DPAD_CENTER)
+        main {
+            assertFalse(prompt.isFocusable)
+            assertTrue(prompt.left > requireNotNull(activity.findViewById<View>(R.id.video)).width / 2)
+            assertTrue(prompt.consumeConfirm(key, true))
+            assertTrue(prompt.consumeConfirm(KeyEvent.changeTimeRepeat(key, SystemClock.uptimeMillis(), 1), true))
+            assertEquals(0, clicks)
+            assertTrue(prompt.consumeConfirm(KeyEvent.changeAction(key, KeyEvent.ACTION_UP), true))
+            assertEquals(1, clicks)
+            assertFalse(prompt.isClickable)
+            assertFalse(prompt.consumeConfirm(key, true))
+        }
+        NativeUiEvidence.capture("skip-intro-done")
+        await("Passive confirmation closes", 4_000) { !prompt.isShown && prompt.background == null }
+        main { prompt.showPrompt(Type.CREDITS) }
+        NativeUiEvidence.capture("skip-credits")
+        main {
+            assertTrue(prompt.consumeConfirm(key, true))
+            prompt.clear()
+            prompt.showPrompt(Type.INTRO)
+            assertTrue(prompt.consumeConfirm(KeyEvent.changeAction(key, KeyEvent.ACTION_UP), true))
+            assertEquals(1, clicks)
+            prompt.showSkipped(Type.CREDITS)
+        }
+        NativeUiEvidence.capture("skip-credits-done")
+        main {
+            prompt.showPrompt(Type.CREDITS)
+            assertTrue(prompt.performClick())
+            assertEquals(2, clicks)
+            prompt.clear()
+            assertFalse(prompt.isActive())
+        }
+    }
+
+    @Test fun blurIsBoundedAndCancelledWhenTheAnimatedPillCloses() {
+        val view = requireNotNull(activity.findViewById<PlaybackFeedbackView>(R.id.feedback))
+        paintScene()
         main { view.showSeek(SeekPreview.offset(2_000, 499_000, 25_000)) }
         await("Sampling started") { field(view, "backdrop") != null }
         val sampler = requireNotNull(field(view, "backdrop") as? PlaybackSpecsBackdrop)

@@ -492,17 +492,17 @@ jobs:
             adb shell -T "run-as com.fongmi.android.tv.preview sh -c 'cat > files/core-fixtures/scene.jpg'" < .github/fixtures/media-library/movie-backdrop.jpg
             UPSTREAM_NATIVE_UI_EVIDENCE=true bash .github/scripts/verify-upstream-features.sh \
               com.fongmi.android.tv.ui.PlaybackClockIntegrationTest,com.fongmi.android.tv.ui.activity.PauseScreensaverAndroidTest,com.fongmi.android.tv.ui.activity.PlaybackFeedbackAndroidTest,com.fongmi.android.tv.ui.custom.SeekKeyOwnershipAndroidTest,com.fongmi.android.tv.test.TimeshiftControlsTest,com.fongmi.android.tv.ui.custom.PlaybackSpecsBackdropTest \
-              artifacts/playback-clock '3,2,7,7,1,4'
+              artifacts/playback-clock '3,2,8,7,1,4'
             # The emulator disables animations for regression tests. Record one pass at normal speed.
             adb shell settings put global animator_duration_scale 1
-            adb shell screenrecord --time-limit 18 --size 1280x720 --bit-rate 4000000 /sdcard/feedback.mp4 &
+            adb shell screenrecord --time-limit 32 --size 1280x720 --bit-rate 4000000 /sdcard/feedback.mp4 &
             recorder=$!
             adb shell am instrument -w -r -e native_ui_evidence true \
-              -e class 'com.fongmi.android.tv.ui.activity.PlaybackFeedbackAndroidTest#blurIsBoundedAndCancelledWhenTheAnimatedPillCloses' \
+              -e class 'com.fongmi.android.tv.ui.activity.PlaybackFeedbackAndroidTest#blurIsBoundedAndCancelledWhenTheAnimatedPillCloses,com.fongmi.android.tv.ui.activity.PlaybackFeedbackAndroidTest#skipPromptKeepsTheRemoteReleaseAndClearsAfterConfirmation' \
               com.fongmi.android.tv.preview.test/androidx.test.runner.AndroidJUnitRunner | tee artifacts/playback-clock/motion.txt
             wait "$recorder"
             adb pull /sdcard/feedback.mp4 artifacts/playback-clock/feedback.mp4
-            grep -q '^OK (1 test)' artifacts/playback-clock/motion.txt
+            grep -q '^OK (2 tests)' artifacts/playback-clock/motion.txt
           elif [ "$TV_VARIETY_EPISODES" = 'true' ]; then
             python3 - <<'PY'
           import json, pathlib, subprocess

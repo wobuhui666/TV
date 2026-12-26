@@ -37,18 +37,27 @@ public final class SegmentSkipPolicy {
     }
 
     public long target(long positionMs, long durationMs, boolean manualIntro, boolean manualCredits) {
+        SkipSegment segment = match(positionMs, durationMs, manualIntro, manualCredits);
+        if (segment == null) return C.TIME_UNSET;
+        consume(segment);
+        return segment.endMs();
+    }
+
+    // Inspecting a range to display a button must not spend its once-per-playback skip.
+    private SkipSegment match(long positionMs, long durationMs, boolean manualIntro, boolean manualCredits) {
         if (positionMs < 0 || durationMs <= 0 || matchedDurationMs <= 0
-                || Math.abs(durationMs - matchedDurationMs) > 2_000) return C.TIME_UNSET;
+                || Math.abs(durationMs - matchedDurationMs) > 2_000) return null;
         for (SkipSegment segment : segments) {
             if (skipped.contains(segment) || !isUsable(segment, durationMs)) continue;
             if (segment.type() == SkipSegment.Type.INTRO ? manualIntro : manualCredits) continue;
             // An intro may follow a cold open. Credits may precede a final scene.
-            if (positionMs >= segment.startMs() && positionMs < segment.endMs()) {
-                skipped.add(segment);
-                return segment.endMs();
-            }
+            if (positionMs >= segment.startMs() && positionMs < segment.endMs()) return segment;
         }
-        return C.TIME_UNSET;
+        return null;
+    }
+
+    void consume(SkipSegment segment) {
+        skipped.add(segment);
     }
 
     public static boolean isUsable(SkipSegment segment, long durationMs) {
@@ -65,7 +74,14 @@ public final class SegmentSkipPolicy {
     }
 
     public long target(long positionMs, long durationMs, History history) {
-        return target(positionMs, durationMs,
+        SkipSegment segment = match(positionMs, durationMs, history);
+        if (segment == null) return C.TIME_UNSET;
+        consume(segment);
+        return segment.endMs();
+    }
+
+    SkipSegment match(long positionMs, long durationMs, History history) {
+        return match(positionMs, durationMs,
                 history != null && hasManualBoundary(history.getOpening(), history.getOpeningSource()),
                 history != null && hasManualBoundary(history.getEnding(), history.getEndingSource()));
     }

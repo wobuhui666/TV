@@ -8,6 +8,8 @@ import com.fongmi.android.tv.bean.History;
 import com.fongmi.android.tv.bean.Result;
 import com.fongmi.android.tv.bean.Site;
 import com.fongmi.android.tv.bean.Vod;
+import com.fongmi.android.tv.player.skip.SkipSegment;
+import com.fongmi.android.tv.setting.Setting;
 
 import java.util.List;
 import java.util.ArrayList;
@@ -31,6 +33,14 @@ public interface VodPlaybackHost {
     default boolean strictLibraryEpisodeNavigation() { return false; }
 
     default boolean canSkipCommunitySegment() { return false; }
+
+    default boolean shouldPromptCommunitySkip() { return Setting.isCommunitySkipManual(); }
+
+    default void showSkipPrompt(SkipSegment.Type type) {}
+
+    default void hideSkipPrompt() {}
+
+    default void showSkipped(SkipSegment.Type type) {}
 
     default void skipCommunitySegment(long positionMs) {}
 

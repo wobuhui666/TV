@@ -141,13 +141,24 @@ public final class CommunitySkipRuntime {
     }
 
     public long target(long positionMs, long durationMs, History history, boolean playing) {
+        SkipSegment segment = match(positionMs, durationMs, history, playing);
+        if (segment == null) return C.TIME_UNSET;
+        consume(segment);
+        return segment.endMs();
+    }
+
+    public void consume(SkipSegment segment) {
+        if (active != null && active.policy != null) active.policy.consume(segment);
+    }
+
+    public SkipSegment match(long positionMs, long durationMs, History history, boolean playing) {
         Session session = active;
-        if (session == null) return C.TIME_UNSET;
+        if (session == null) return null;
         if (!isActive(session) || session.history != history) {
             stop();
-            return C.TIME_UNSET;
+            return null;
         }
-        if (durationMs <= 0 || durationMs > TimeUnit.DAYS.toMillis(1)) return C.TIME_UNSET;
+        if (durationMs <= 0 || durationMs > TimeUnit.DAYS.toMillis(1)) return null;
         session.durationMs = durationMs;
         resolveWhenReady(session);
         if (session.fetchStarted && Math.abs(session.fetchDurationMs - durationMs) > MAX_DURATION_DRIFT_MS) {
@@ -159,7 +170,7 @@ public final class CommunitySkipRuntime {
             session.api = apiFactory.get();
         }
         fetchWhenReady(session);
-        return playing && session.policy != null ? session.policy.target(positionMs, durationMs, history) : C.TIME_UNSET;
+        return playing && session.policy != null ? session.policy.match(positionMs, durationMs, history) : null;
     }
 
     private boolean isActive(Session session) {
