@@ -4,6 +4,7 @@ import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.Player;
 
+import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.bean.Episode;
 import com.fongmi.android.tv.bean.Flag;
 import com.fongmi.android.tv.bean.History;
@@ -213,6 +214,21 @@ public class VodPlaybackControllerTest {
         fixture.applyPlayerResult(result);
 
         assertEquals(List.of(42_345L), fixture.startPositions);
+    }
+
+    @Test
+    public void shouldShowOnlyTheLocalQuarkHintAfterSwitchingLines() {
+        Fixture fixture = new Fixture();
+        fixture.changeable = true;
+        Flag backup = Flag.create("backup");
+        backup.getEpisodes().add(Episode.create("Episode 1", "backup-1"));
+        fixture.state.getFlags().add(backup);
+
+        fixture.controller.playbackError("[quark](saveDir) 夸克 Cookie 已失效，请重新登录 https://example.invalid/?token=private");
+
+        assertEquals("backup", fixture.request.getFlag());
+        assertEquals(List.of("stop", "request", "hint"), fixture.calls);
+        assertEquals("message-" + R.string.error_play_quark_cookie_expired, fixture.message);
     }
 
     @Test
@@ -539,6 +555,8 @@ public class VodPlaybackControllerTest {
         boolean timeshift;
         boolean playerEmpty;
         boolean playerIdle;
+        boolean changeable;
+        String message;
         boolean repeatOne;
         boolean canSeek = true;
         VodPlayRequest request;
@@ -560,6 +578,12 @@ public class VodPlaybackControllerTest {
                         switch (method.getName()) {
                             case "isPlayerEmpty": return playerEmpty;
                             case "isIdle": return playerIdle;
+                            case "getString": return "message-" + args[0];
+                            case "isSiteChangeable": return changeable;
+                            case "showDetailMessage":
+                                calls.add("hint");
+                                message = (String) args[0];
+                                return null;
                             case "resetPlaybackForError":
                                 // PlaybackReset stops the player but keeps the resolved URL.
                                 playerIdle = true;
