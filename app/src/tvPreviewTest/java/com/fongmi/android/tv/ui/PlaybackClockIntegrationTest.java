@@ -29,6 +29,7 @@ import com.fongmi.android.tv.ui.activity.SettingActivity;
 import com.fongmi.android.tv.ui.activity.VideoActivity;
 import com.fongmi.android.tv.ui.custom.JetStreamSettingView;
 import com.fongmi.android.tv.ui.custom.JetStreamVodControlView;
+import com.fongmi.android.tv.ui.custom.PlaybackFeedbackView;
 import com.fongmi.android.tv.ui.custom.ProgressLayout;
 import com.github.catvod.utils.Prefers;
 
@@ -38,6 +39,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Locale;
@@ -175,7 +177,41 @@ public final class PlaybackClockIntegrationTest {
             });
             showInfo();
             assertClock(true);
+            ArrayList<View> matches = new ArrayList<>();
+            await("Pause in the title row", () -> {
+                matches.clear();
+                controls().findViewsWithText(matches, activity.getString(R.string.pause), View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
+                return matches.size() == 1 && matches.get(0).getWidth() > 0;
+            });
             NativeUiEvidence.capture("playback-clock-" + type.getSimpleName().toLowerCase(Locale.ROOT) + "-paused");
+            main(() -> {
+                View pause = matches.get(0);
+                int[] location = new int[2];
+                pause.getLocationOnScreen(location);
+                assertTrue("Pause leaves the center and subtitles clear", location[0] < controls().getWidth() / 4 && location[1] < controls().getHeight() / 4);
+                assertFalse(pause.isClickable() || pause.isFocusable());
+                controls().showSeekPreview(activity.findViewById(R.id.feedback), 2_000, 499_000, 25_000);
+                assertTrue(controls().isSeekPreviewVisible());
+            });
+            await("Seek feedback", () -> {
+                matches.clear();
+                activity.getWindow().getDecorView().findViewsWithText(matches, "+25 s", View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
+                return matches.size() == 1 && matches.get(0).getWidth() > 0;
+            });
+            NativeUiEvidence.capture("playback-clock-" + type.getSimpleName().toLowerCase(Locale.ROOT) + "-seek");
+            main(() -> {
+                PlaybackFeedbackView feedback = (PlaybackFeedbackView) matches.get(0);
+                assertFalse(feedback.isFocusable());
+                assertFalse(feedback.isClickable());
+                int[] location = new int[2];
+                feedback.getLocationOnScreen(location);
+                int right = location[0] + feedback.getWidth();
+                clock().getLocationOnScreen(location);
+                assertTrue("Seek feedback leaves the clock clear", right < location[0]);
+                assertTrue(clock().isShown());
+                controls().setInfoState(false, false, "", 0, 0);
+                assertFalse(controls().isInfoVisible());
+            });
             showControls();
             assertClock(true);
             if (type == VideoActivity.class) {
@@ -204,8 +240,8 @@ public final class PlaybackClockIntegrationTest {
 
     private void showInfo() {
         main(() -> {
-            invokePlayback("showJetStreamInfo", new Class<?>[]{boolean.class, boolean.class, String.class, CharSequence.class, CharSequence.class},
-                    true, true, JetStreamVodControlView.ACTION_PLAY, "00:10:00", "01:00:00");
+            controls().setInfoState(true, true, "1920 x 1080", 600_000L, 3_600_000L);
+            invokePlayback("updateJetStreamVisibility", new Class<?>[0]);
             assertTrue(controls().isInfoVisible());
             assertFalse(controls().isControlsVisible());
         });

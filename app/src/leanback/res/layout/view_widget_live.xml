@@ -174,4 +174,13 @@
             android:textSize="16sp"
             tools:text="正在播放：人与自然" />
     </com.fongmi.android.tv.ui.custom.JetStreamLiveBottomBarLayout>
+
+    <com.fongmi.android.tv.ui.custom.PlaybackFeedbackView
+        android:id="@+id/feedback"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|center_horizontal"
+        android:layout_marginTop="24dp"
+        android:visibility="gone" />
+
 </com.fongmi.android.tv.ui.custom.JetStreamPlaybackOverlayRootLayout>

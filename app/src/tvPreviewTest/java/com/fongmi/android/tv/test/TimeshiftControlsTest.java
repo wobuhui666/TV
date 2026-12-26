@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.graphics.Bitmap;
 import android.os.Build;
 import android.os.SystemClock;
+import android.view.KeyEvent;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -48,6 +49,15 @@ public class TimeshiftControlsTest {
                 device.pressDPadCenter();
                 waitFor(() -> activity.seekCount == 1, "D-pad seek after touching return to live");
                 assertTrue(activity.lastSeek >= 0 && activity.lastSeek < 3_600_000);
+                // Dispatch the whole burst before Compose can redraw or the 300 ms poll can run.
+                main(() -> {
+                    long before = activity.lastSeek;
+                    press(KeyEvent.KEYCODE_DPAD_LEFT);
+                    press(KeyEvent.KEYCODE_DPAD_LEFT);
+                    press(KeyEvent.KEYCODE_DPAD_CENTER);
+                    assertEquals(2, activity.seekCount);
+                    assertEquals(before - 20_000, activity.lastSeek);
+                });
                 text("返回直播").click();
                 waitFor(() -> activity.returnLiveCount == 2, "Return to live after D-pad replay");
                 capture(light ? "timeshift-light-live" : "timeshift-dark-live");
@@ -65,6 +75,12 @@ public class TimeshiftControlsTest {
                 Setting.putThemeMode(original);
             });
         }
+    }
+
+    private void press(int code) {
+        KeyEvent down = new KeyEvent(KeyEvent.ACTION_DOWN, code);
+        activity.dispatchKeyEvent(down);
+        activity.dispatchKeyEvent(KeyEvent.changeAction(down, KeyEvent.ACTION_UP));
     }
 
     private UiObject2 text(String value) {

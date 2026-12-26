@@ -124,15 +124,15 @@ fun JetStreamInfoScrim(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit = {}
 ) {
-    val colorScheme = MaterialTheme.colorScheme
+    // Keep paused video and subtitles clear, with the same contrast in either app theme.
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(
-                jetStreamVerticalScrimBrush(
-                    startColor = colorScheme.background.copy(alpha = 0.66f),
-                    middleColor = colorScheme.surface.copy(alpha = 0.14f),
-                    endColor = colorScheme.background.copy(alpha = 0.54f)
+                Brush.verticalGradient(
+                    0f to Color.Black.copy(alpha = 0.78f),
+                    0.13f to Color.Black.copy(alpha = 0.51f),
+                    0.34f to Color.Transparent
                 )
             )
     ) {

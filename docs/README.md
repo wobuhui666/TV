@@ -20,6 +20,7 @@
 | WASM 来源 | [模块调用、内存、导入函数及资源生命周期](spider-wasm.md) |
 | 源登录与交互表单 | [弹窗接口与任务生命周期](spider-dialogs.md) |
 | 社区片头片尾跳过 | [三服务接口、匹配与手动优先](community-skip.md) |
+| 播放时钟 | [显示方式和设置](playback-clock.md) |
 | 播放规格胶囊 | [展示内容、动效与元数据规则](playback-specs-capsule.md) |
 | TV 界面 | [UI 改版与验收](ui-redesign/README.md) |
 | 一起看 | [Syncplay 服务端、房间、TLS 与同步行为](syncplay.md) |
@@ -31,6 +32,8 @@
 
 | 主题 | 从这里开始 |
 | --- | --- |
+| 经典模式选集与推荐页 | [长集名、全屏标题和筛选按钮验证](testing/reports/2026-12-25-tv-episode-ui/README.md) |
+| Exo 与 mpv 播放恢复 | [X20 换核、续播、超时与音轨验证](testing/reports/2026-12-23-exo-mpv-recovery/README.md) |
 | 播放恢复、媒体库筛选与应用更新 | [X20 长播、清晰度焦点与签名四包](testing/reports/2026-12-22-playback-ota/README.md) · [#158 共存版签名查询](testing/reports/2026-12-21-issue158-ota-signature/README.md) |
 | 播放回退、媒体库反馈与单集循环 | [同一快照的单测、123 项 Android 检查、双端 APK 与 lint 对照](testing/reports/2026-12-20-playback-recovery/README.md) |
 | Agent 远程构建 | [快照、fork、失败重试与 GitHub 422 验证范围](testing/reports/2026-12-15-agent-gha/README.md) |
