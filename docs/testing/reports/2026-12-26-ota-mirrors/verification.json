@@ -1,0 +1,40 @@
+{
+  "commit": "1e67c2779ebfa44ff2c6cf59c51925a15c30dee2",
+  "run": "https://github.com/wobuhui666/TV/actions/runs/51901114350",
+  "artifactOnly": true,
+  "signingCertificateSha256": "d02c97644246b64be6d3971c7a6604f95b06232d7c33a4333f9b00660a8f7d28",
+  "packages": [
+    {
+      "name": "leanback-arm64_v8a.apk",
+      "package": "com.fongmi.android.tv",
+      "version": "5.8.7+20261226.051033",
+      "code": 221425033,
+      "size": 107237284,
+      "sha256": "eee010ccd8ddf97d456869fb72ed027c69cad9d0aa98be15b10e192b97300366"
+    },
+    {
+      "name": "leanback-armeabi_v7a.apk",
+      "package": "com.fongmi.android.tv",
+      "version": "5.8.7+20261226.051033",
+      "code": 221425033,
+      "size": 103556798,
+      "sha256": "8d1007a73323276acaaf34816a2c423dbe8bd25fb736b305ff17ab263ce1d9d8"
+    },
+    {
+      "name": "leanback-arm64_v8a-coexist.apk",
+      "package": "com.wobuhui666.android.tv",
+      "version": "5.8.7+20261226.051033",
+      "code": 221425033,
+      "size": 107237244,
+      "sha256": "d2f5e67b242094e9916e13e334d1533a7921d6bd0135c294d722e927d1a54d4e"
+    },
+    {
+      "name": "leanback-armeabi_v7a-coexist.apk",
+      "package": "com.wobuhui666.android.tv",
+      "version": "5.8.7+20261226.051033",
+      "code": 221425033,
+      "size": 103556722,
+      "sha256": "973693b2f5393862c021f7a104152e0a8dd817fe2473bc45e45b52282e72ec2a"
+    }
+  ]
+}
