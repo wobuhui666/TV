@@ -76,6 +76,94 @@ public class UpdateDownloaderTest {
         assertFalse(CacheLease.isInUse(new File(target().getPath() + ".part")));
     }
 
+    private static MockResponse sample(byte[] bytes) {
+        return response(Arrays.copyOf(bytes, 131072)).setResponseCode(206)
+                .setHeader("Content-Range", "bytes 0-131071/" + bytes.length);
+    }
+
+    @Test public void fasterValidPrefixWinsWithoutWaitingForSlowOrInvalidMirrors() throws Exception {
+        byte[] large = apk(1024 * 1024);
+        try (MockWebServer stalled = new MockWebServer(); MockWebServer bad = new MockWebServer();
+             MockWebServer winner = new MockWebServer()) {
+            stalled.enqueue(new MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE));
+            bad.enqueue(sample(large).setHeader("Content-Range", "bytes 0-131071/999"));
+            bad.enqueue(new MockResponse().setResponseCode(500));
+            winner.enqueue(sample(large).setBodyDelay(200, TimeUnit.MILLISECONDS));
+            winner.enqueue(response(large));
+            List<String> urls = List.of(stalled.url("/slow").toString(), bad.url("/wrong").toString(),
+                    winner.url("/fast").toString());
+            List<Integer> attempts = new ArrayList<>();
+            downloader().download(urls, target(), large.length, hash(large), file -> {}, new UpdateDownloader.Progress() {
+                @Override public void update(int percent) {}
+                @Override public void onSource(int attempt, int total) { attempts.add(attempt); }
+            });
+            assertEquals(List.of(1), attempts);
+            assertEquals(1, stalled.getRequestCount());
+            assertEquals(1, bad.getRequestCount());
+            assertEquals("bytes=0-131071", winner.takeRequest().getHeader("Range"));
+            assertNull(winner.takeRequest().getHeader("Range"));
+            assertArrayEquals(large, Files.readAllBytes(target().toPath()));
+        }
+    }
+
+    @Test public void checksumFailureUsesNextMeasuredSourceEvenWhenRangeIgnored() throws Exception {
+        byte[] large = apk(1024 * 1024);
+        byte[] corrupt = large.clone();
+        corrupt[large.length - 1] ^= 1;
+        try (MockWebServer first = new MockWebServer(); MockWebServer second = new MockWebServer()) {
+            first.enqueue(sample(large));
+            first.enqueue(response(corrupt));
+            second.enqueue(response(large).setBodyDelay(250, TimeUnit.MILLISECONDS));
+            second.enqueue(response(large));
+            AtomicInteger validations = new AtomicInteger();
+            downloader().download(List.of(first.url("/bad").toString(), second.url("/good").toString()),
+                    target(), large.length, hash(large), file -> validations.incrementAndGet(), null);
+            assertEquals(1, validations.get());
+            assertEquals(2, first.getRequestCount());
+            assertEquals(2, second.getRequestCount());
+            assertArrayEquals(large, Files.readAllBytes(target().toPath()));
+        }
+    }
+
+    @Test public void rangeRejectionFallsBackToGetAndSignerMismatchStopsAllRetries() throws Exception {
+        byte[] large = apk(1024 * 1024);
+        try (MockWebServer server = new MockWebServer()) {
+            server.enqueue(new MockResponse().setResponseCode(416));
+            server.enqueue(new MockResponse().setResponseCode(403));
+            server.enqueue(response(large));
+            server.enqueue(response(large));
+            UpdateApkValidator.ValidationException failure = assertThrows(UpdateApkValidator.ValidationException.class,
+                    () -> downloader().download(sources(server), target(), large.length, hash(large), file ->
+                            UpdateApkValidator.validateSigners(new String[]{"installed"}, new String[]{"other"}), null));
+            assertEquals(UpdateApkValidator.Reason.SIGNATURE, failure.getReason());
+            assertEquals(3, server.getRequestCount());
+            assertClean();
+        }
+    }
+
+    @Test public void cancelStopsAllProbesWithoutStartingFullDownload() throws Exception {
+        byte[] large = apk(1024 * 1024);
+        try (MockWebServer server = new MockWebServer()) {
+            server.enqueue(new MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE));
+            server.enqueue(new MockResponse().setSocketPolicy(SocketPolicy.NO_RESPONSE));
+            UpdateDownloader downloader = downloader();
+            ExecutorService executor = Executors.newSingleThreadExecutor();
+            try {
+                Future<?> task = executor.submit(() -> assertThrows(InterruptedIOException.class, () ->
+                        downloader.download(sources(server), target(), large.length, hash(large),
+                                file -> fail("Cancelled validation"), null)));
+                assertNotNull(server.takeRequest(3, TimeUnit.SECONDS));
+                assertNotNull(server.takeRequest(3, TimeUnit.SECONDS));
+                downloader.cancel();
+                task.get(2, TimeUnit.SECONDS);
+                assertEquals(2, server.getRequestCount());
+                assertClean();
+            } finally {
+                executor.shutdownNow();
+            }
+        }
+    }
+
     @Test public void cleanupCannotRemoveInFlightOrInstallerApk() throws Exception {
         try (MockWebServer server = new MockWebServer()) {
             server.enqueue(response(APK));
