@@ -14,6 +14,8 @@ import java.util.Locale
 /** Bangumi's current weekly broadcast list; it does not promise a dated episode update. */
 object BangumiCalendarApi {
     private val coverHosts = setOf("lain.bgm.tv", "lain.bangumi.tv")
+    private val infoMonth = Regex("""(?:^|/)\s*(\d{4})年(?:0?[1-9]|1[0-2])月\s*(?:/|$)""")
+    private val infoDate = Regex("""(?:^|/)\s*(\d{4}-\d{2}-\d{2})\s*(?:/|$)""")
 
     @JvmStatic
     fun airingOn(date: LocalDate, page: Int, tag: Any, listener: TmdbLibraryApi.Listener<AiringCalendarPage>) {
@@ -66,7 +68,8 @@ object BangumiCalendarApi {
         }.orEmpty().ifBlank { image(item.string("image")) }
         // Collection lists carry short_summary; only the full subject has summary.
         content = item.string("summary").ifBlank { item.string("short_summary") }
-        year = premiere(item)?.year?.toString().orEmpty()
+        // A month-only listing identifies the release year without establishing a premiere day.
+        year = premiere(item)?.year?.toString() ?: infoMonth.find(item.string("info"))?.groupValues?.get(1).orEmpty()
         remarks = rating(item.obj("rating")?.get("score") ?: item.get("score"))
         genreText = facts(item).genres.joinToString(" · ")
     }
@@ -78,6 +81,7 @@ object BangumiCalendarApi {
             val media = parseMedia(subject, entry.remoteId)
             if (media.name.isBlank()) media.name = entry.media.name
             if (media.pic.isBlank()) media.pic = entry.media.pic
+            if (media.year.isBlank()) media.year = entry.media.year
             val detail = facts(subject)
             entry.copy(media = media, facts = detail.copy(heat = entry.facts.heat,
                 genres = entry.facts.genres + detail.genres, countries = entry.facts.countries + detail.countries,
@@ -102,7 +106,9 @@ object BangumiCalendarApi {
 
     private fun premiere(item: JsonObject): LocalDate? = localDate(item.string("air_date").ifBlank { item.string("date") }
         .ifBlank { item.obj("airtime")?.string("date").orEmpty() }) ?: run {
-        val match = Regex("(\\d{4})年(\\d{1,2})月(\\d{1,2})日").find(item.string("info")) ?: return@run null
+        val info = item.string("info")
+        val match = Regex("(\\d{4})年(\\d{1,2})月(\\d{1,2})日").find(info)
+            ?: return@run infoDate.find(info)?.let { localDate(it.groupValues[1]) }
         runCatching { LocalDate.of(match.groupValues[1].toInt(), match.groupValues[2].toInt(), match.groupValues[3].toInt()) }.getOrNull()
     }
 

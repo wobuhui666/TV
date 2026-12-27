@@ -113,6 +113,16 @@ class BangumiCalendarApiTest {
         assertEquals(listOf("10.0", "", "", "", ""), result.items.map { it.media.remarks })
     }
 
+    @Test fun shouldReadYearFromWeeklyInfoWithoutInventingAPremiereDay() {
+        val entries = parse(subject(1, "\"info\":\"2026年10月 / 监督\""),
+            subject(2, "\"info\":\"1话 / 2026-10-31 / 导演\""),
+            subject(3, "\"info\":\"2026年13月 / 未定\""),
+            subject(4, "\"info\":\"1话 / 2026-02-31\"")).items
+        assertEquals(listOf("2026", "2026", "", ""), entries.map { it.media.year })
+        assertNull(entries[0].facts.premiere)
+        assertEquals(LocalDate.of(2026, 10, 31), entries[1].facts.premiere)
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun shouldReportUnexpectedTopLevelResponseAsFailure() {
         BangumiCalendarApi.parse("{\"error\":\"unavailable\"}", monday, today)

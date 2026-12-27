@@ -1,6 +1,6 @@
 # Calendar account privacy / 追更日历账号隐私
 
-Updated: 2026-11-29. This notice covers the Trakt and Bangumi account features in the TV project at [wobuhui666/TV](https://github.com/wobuhui666/TV).
+Updated: 2026-12-27. This notice covers the Trakt and Bangumi account features in the TV project at [wobuhui666/TV](https://github.com/wobuhui666/TV).
 
 ## Trakt
 
@@ -16,6 +16,8 @@ Choose **Calendar → Trakt → Account → Disconnect account** to delete the s
 
 ## Bangumi
 
+Opening a Bangumi calendar card sends its title and, if needed, the original title to the configured TMDB endpoint to find the details page. This lookup excludes your Bangumi account token, follow list and viewing history.
+
 Bangumi connection uses a personal access token created on Bangumi's website. You may enter it on the TV or scan the TV's temporary QR code and paste it on the phone page served by that TV. The phone sends the token to the TV over the local network; this connection uses HTTP, so use a trusted network. The page does not save the account token in browser storage or put it in URLs. A temporary pairing code is kept in the browser tab's session storage to support refreshing the page, and is cleared when the page observes completion or expiry.
 
 The TV checks the account and imports animation titles marked as wish/doing. Explicit follow or pause actions update the selected Bangumi collection entry. The token is encrypted in the device's account storage, separate from favorites and WebDAV. Choose **Calendar → Bangumi → Account → Disconnect account** to remove the saved credentials and imported list. Revoke the personal access token on Bangumi's website if you also want to invalidate it there. Bangumi and Trakt accounts are connected separately; the app does not automatically transfer their account lists between services. Explicit follow actions use the saved destination selection.
@@ -29,6 +31,8 @@ Contact the project through [GitHub Issues](https://github.com/wobuhui666/TV/iss
 追更日历账号连接为可选功能。Trakt 使用官网设备码授权，应用不会接收密码；只读取电视剧 watchlist 与个人排期，并在用户明确点击追剧／取消追剧时修改对应条目，不自动上传观看进度、评分或本地播放历史，不自动搬运账号片单。用户在日历设置中固定多选保存目标后，主动追剧／取消会向所选服务发送可靠作品标识，按目标分别报告结果。
 
 Trakt 已配置 Client ID 时，电视二维码直接打开官网。未配置时，可用手机扫描电视的局域网配对二维码填写 Client ID，再在网页打开官网授权；本地网页只接收公开验证码和官网地址，不接收私有设备码、访问令牌或刷新令牌。取消或失败保留之前的账号连接。
+
+点开日历中的 Bangumi 海报时，应用会向已配置的 TMDB 接口发送该作品的片名，必要时再发送原名以查找详情页。查询不携带 Bangumi 账号令牌、追更列表或观看历史。
 
 Bangumi 使用官网生成的个人访问令牌，可直接在电视输入，或手机扫码后在电视提供的网页粘贴。手机到电视使用局域网 HTTP，请使用信任的网络；网页不将账号令牌写入浏览器存储或 URL，只在当前标签页暂存配对码以支持刷新。校验成功后导入「想看／在看」动画，追剧／搁置仅在用户主动操作时更新选中条目。
 

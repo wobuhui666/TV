@@ -32,6 +32,8 @@
 
 | 主题 | 从这里开始 |
 | --- | --- |
+| 追更日历中的 Bangumi 动画 | [TMDB 匹配与搜索回退验证](testing/reports/2026-12-27-calendar-bangumi-tmdb/README.md) |
+| 应用更新并行下载 | [X20 四路下载、慢速换线与断流续传验证](testing/reports/2026-12-26-ota-adaptive/README.md) |
 | 经典模式选集与推荐页 | [长集名、全屏标题和筛选按钮验证](testing/reports/2026-12-25-tv-episode-ui/README.md) |
 | Exo 与 mpv 播放恢复 | [X20 换核、续播、超时与音轨验证](testing/reports/2026-12-23-exo-mpv-recovery/README.md) |
 | 播放恢复、媒体库筛选与应用更新 | [X20 长播、清晰度焦点与签名四包](testing/reports/2026-12-22-playback-ota/README.md) · [#158 共存版签名查询](testing/reports/2026-12-21-issue158-ota-signature/README.md) |
