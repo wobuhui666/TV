@@ -247,8 +247,11 @@ public class DiscoverApi {
     }
 
     public static List<Vod> parseTmdbResults(String body, String fallbackMediaType) {
+        return parseTmdbItems(getArray(parseObject(body), "results"), fallbackMediaType);
+    }
+
+    static List<Vod> parseTmdbItems(@Nullable JsonArray results, String fallbackMediaType) {
         List<Vod> items = new ArrayList<>();
-        JsonArray results = getArray(parseObject(body), "results");
         if (results == null) return items;
         for (JsonElement element : results) {
             JsonObject result = getObject(element);

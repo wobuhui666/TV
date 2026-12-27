@@ -11,6 +11,7 @@ import com.fongmi.android.tv.api.TmdbLibraryApi
 import com.fongmi.android.tv.bean.DiscoverMediaKey
 import com.fongmi.android.tv.bean.Keep
 import com.fongmi.android.tv.bean.LibraryMedia
+import com.fongmi.android.tv.bean.Vod
 import com.fongmi.android.tv.calendar.AiringCalendarEntry
 import com.fongmi.android.tv.calendar.AiringCalendarRepository
 import com.fongmi.android.tv.calendar.AiringCalendarResult
@@ -86,6 +87,9 @@ class AiringCalendarActivity : BaseActivity(), AiringCalendarView.Listener {
     private var previewKey = ""
     private var enrichmentKey = ""
     private var preview = AiringCalendarPreview()
+    private val openTag = Any()
+    private var opening: AiringCalendarEntry? = null
+    private val openTimeout = Runnable { finishOpening(null) }
     private val artworkTag = Any()
     private var artworkGeneration = 0
     private val logos = linkedMapOf<String, List<String>>()
@@ -204,6 +208,10 @@ class AiringCalendarActivity : BaseActivity(), AiringCalendarView.Listener {
     }
 
     override fun onAction(action: String, key: String) {
+        if (opening != null && action != "logoFailed" && action != "loadMore") {
+            if (action == "open" && key == opening?.stableKey) return
+            cancelOpening()
+        }
         when (action) {
             "provider" -> {
                 val labels = arrayOf(getString(R.string.calendar_aggregate), "TMDB", "Trakt", "Bangumi")
@@ -262,7 +270,8 @@ class AiringCalendarActivity : BaseActivity(), AiringCalendarView.Listener {
             "retry" -> browser.retry()
             "loadMore" -> { visibleLimit += 40; render() }
             "open" -> selectedEntries().firstOrNull { it.stableKey == key }?.let { entry ->
-                if (entry.keep != null) LibraryNavigation.keep(this, entry.keep, null)
+                if (CalendarLocalFollows.nativeProvider(entry.media.id) == CalendarProvider.BANGUMI) openBangumi(entry)
+                else if (entry.keep != null) LibraryNavigation.keep(this, entry.keep, null)
                 else if (DiscoverMediaKey.parse(entry.media.id) == null) SearchActivity.start(this, entry.media.name)
                 else LibraryNavigation.open(this, entry.media, null)
             }
@@ -270,7 +279,33 @@ class AiringCalendarActivity : BaseActivity(), AiringCalendarView.Listener {
         }
     }
 
+    private fun openBangumi(entry: AiringCalendarEntry) {
+        opening = entry
+        render()
+        binding.calendarRoot.postDelayed(openTimeout, 5_000)
+        BangumiTmdbLookup.resolve(entry, { query, listener ->
+            TmdbLibraryApi.searchAnimation(query, BuildConfig.TMDB_API_KEY, openTag, listener)
+        }, ::finishOpening)
+    }
+
+    private fun finishOpening(match: Vod?) {
+        val entry = opening ?: return
+        cancelOpening()
+        if (!resumed || isFinishing || isDestroyed || selectedEntries().none { it.stableKey == entry.stableKey }) return
+        if (match != null) LibraryNavigation.open(this, match, null)
+        else SearchActivity.start(this, entry.media.name)
+    }
+
+    private fun cancelOpening() {
+        if (opening == null) return
+        opening = null
+        binding.calendarRoot.removeCallbacks(openTimeout)
+        TmdbLibraryApi.cancel(openTag)
+        if (resumed) render()
+    }
+
     override fun onFocused(key: String) {
+        if (opening != null && key != "item:${opening?.stableKey}") cancelOpening()
         if (key.startsWith("item:")) selectedEntries().firstOrNull { it.stableKey == key.removePrefix("item:") }?.let {
             if (it.stableKey != previewKey || enrichmentKey != it.stableKey) {
                 setPreview(it)
@@ -283,6 +318,7 @@ class AiringCalendarActivity : BaseActivity(), AiringCalendarView.Listener {
 
     private fun load(sync: Boolean = false) {
         if (!::browser.isInitialized) return
+        cancelOpening()
         repository.cancel()
         browser.cancel()
         projection.cancel()
@@ -349,7 +385,7 @@ class AiringCalendarActivity : BaseActivity(), AiringCalendarView.Listener {
             items = cardItems(entries),
             // A rejected token is shown as a reconnect prompt; retrying the same token cannot help.
             preview = preview.copy(backdrop = artwork(preview.backdrop)), loading = result.loading, failed = result.failed,
-            enriching = result.enriching,
+            enriching = result.enriching || opening != null,
             hasKeeps = result.hasKeeps, hasMore = entries.size > visibleLimit,
             emptyMessage = getString(when {
                 remoteFollowing() && !connected -> R.string.calendar_connected_required
@@ -547,6 +583,7 @@ class AiringCalendarActivity : BaseActivity(), AiringCalendarView.Listener {
 
     override fun onPause() {
         resumed = false
+        cancelOpening()
         reloadOnResume = result.loading || result.failed || result.enriching
         loadGeneration++; keepGeneration++; projection.cancel()
         if (::repository.isInitialized) repository.cancel()

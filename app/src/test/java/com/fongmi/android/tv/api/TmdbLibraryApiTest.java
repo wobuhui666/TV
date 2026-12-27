@@ -10,6 +10,26 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class TmdbLibraryApiTest {
+    @Test public void shouldCheckEveryGenreAndKeepOnlyValidAnimationSearchResults() {
+        var items = TmdbLibraryApi.parseAnimationResults("""
+                {"results":[
+                    {"id":7,"media_type":"tv","genre_ids":[18,35,16],"name":"剧集","original_name":"Series","first_air_date":"2024-01-01"},
+                    {"id":8,"media_type":"movie","genre_ids":[16],"title":"特别篇","release_date":"2026-10-01"},
+                    {"id":9,"media_type":"tv","genre_ids":[18],"name":"真人版"},
+                    {"id":10,"media_type":"person","genre_ids":[16],"name":"演员"},
+                    {"id":11,"media_type":"tv","genre_ids":[16],"adult":true,"name":"隐藏"},
+                    {"id":12.5,"media_type":"tv","genre_ids":[16],"name":"无效编号"},
+                    {"id":13,"media_type":"tv","genre_ids":null,"name":"未知类型"}
+                ]}
+                """);
+        assertEquals(2, items.size());
+        assertEquals("tmdb:tv:7", items.get(0).getId());
+        assertEquals("Series", items.get(0).getOriginalName());
+        assertEquals("2024", items.get(0).getYear());
+        assertEquals("tmdb:movie:8", items.get(1).getId());
+        assertEquals("2026", items.get(1).getYear());
+    }
+
     @Test public void shouldCarryReportedNetworksWithoutImplyingMovieAvailability() {
         var metadata = TmdbLibraryApi.parseMetadata(DiscoverMediaKey.of("tv", 8),
                 "{\"id\":8,\"name\":\"作品\",\"networks\":[{\"name\":\"NHK\"},{\"name\":\" NHK \"},{\"name\":\"Netflix\"}]}");
