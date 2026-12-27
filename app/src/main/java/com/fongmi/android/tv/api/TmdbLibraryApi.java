@@ -69,8 +69,36 @@ public final class TmdbLibraryApi {
 
     public static void search(String query, String type, int page, String apiKey, Object tag, Listener<Page> listener) {
         String path = "search/" + ("movie".equals(type) || "tv".equals(type) ? type : "multi");
-        get(path, Map.of("query", query, "page", String.valueOf(Math.max(1, page)), "include_adult", "false"), apiKey, tag,
-                body -> parsePage(body, type), listener);
+        get(path, searchParams(query, page), apiKey, tag, body -> parsePage(body, type), listener);
+    }
+
+    private static Map<String, String> searchParams(String query, int page) {
+        return Map.of("query", query, "page", String.valueOf(Math.max(1, page)), "include_adult", "false");
+    }
+
+    public static void searchAnimation(String query, String apiKey, Object tag, Listener<List<Vod>> listener) {
+        get("search/multi", searchParams(query, 1), apiKey, tag, TmdbLibraryApi::parseAnimationResults, listener);
+    }
+
+    static List<Vod> parseAnimationResults(String body) {
+        JsonObject root = object(body);
+        JsonArray animations = new JsonArray();
+        // The display caption only includes two genres. Check the complete list before mapping to Vod.
+        for (JsonElement element : array(root, "results")) {
+            if (!element.isJsonObject()) continue;
+            JsonObject item = element.getAsJsonObject();
+            String type = string(item, "media_type");
+            if (!DiscoverMediaKey.TV.equals(type) && !DiscoverMediaKey.MOVIE.equals(type)) continue;
+            Integer id = coordinate(item, "id");
+            if (id == null || id <= 0 || bool(item, "adult")) continue;
+            for (JsonElement genre : array(item, "genre_ids")) {
+                if (genre.isJsonPrimitive() && "16".equals(genre.getAsString())) {
+                    animations.add(item);
+                    break;
+                }
+            }
+        }
+        return DiscoverApi.parseTmdbItems(animations, "");
     }
 
     /** A dated TV schedule, independent of each show's original premiere date. */
