@@ -49,7 +49,7 @@ public final class UpdateSources {
         List<String> sources = mirrors(asset.url);
         sources.remove(asset.url);
         for (String host : new String[]{"gh-proxy.org", "v4.gh-proxy.org", "v6.gh-proxy.org",
-                "cdn.gh-proxy.org", "ghproxy.net", "ghfile.geekertao.top"}) {
+                "cdn.gh-proxy.org", "ghproxy.net", "ghfile.geekertao.top", "gh.jsdelivr.fyi"}) {
             sources.add("https://" + host + "/" + asset.url);
         }
         // Immutable Hub commit, never a mirror-supplied host, branch or filename.

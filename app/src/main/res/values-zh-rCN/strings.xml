@@ -287,6 +287,7 @@
     <string name="update_check_failed">检查更新失败，请稍后重试</string>
     <string name="update_download_failed">所有线路均未能下载完整安装包，请重试</string>
     <string name="update_selecting">正在选择最快线路…</string>
+    <string name="update_parallel">%1$d 路并行下载</string>
     <string name="update_speed">%1$s/s</string>
     <string name="update_download_verifying">正在校验安装包…</string>
     <string name="update_download_wrong_package">下载的安装包属于其他应用，无法更新</string>

@@ -163,6 +163,13 @@ public class Updater implements UpdateListener, DefaultLifecycleObserver {
                             }
 
                             @Override
+                            public void onConnections(int count, String host) {
+                                App.post(() -> {
+                                    if (!closed && dialog != null) dialog.setConnections(count, host);
+                                });
+                            }
+
+                            @Override
                             public void onSpeed(long bytesPerSecond) {
                                 App.post(() -> {
                                     if (!closed && dialog != null) dialog.setSpeed(bytesPerSecond);
