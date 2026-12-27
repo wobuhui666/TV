@@ -83,9 +83,9 @@ public class UpdateDownloaderTest {
                 .setHeader("Content-Range", "bytes 0-131071/" + bytes.length);
     }
 
-    /** Non-uniform bytes and uneven thirds catch gaps and misaligned takeovers. */
+    /** Uneven ranges catch gaps, and each quarter exceeds the 6 MiB tail-sharing threshold. */
     private static byte[] segmentedApk() {
-        byte[] data = apk(20 * 1024 * 1024 + 5);
+        byte[] data = apk(28 * 1024 * 1024 + 1);
         for (int i = 4; i < data.length; i++) data[i] = (byte) (i ^ (i >>> 13));
         return data;
     }
@@ -115,6 +115,48 @@ public class UpdateDownloaderTest {
         abstract MockResponse serve(int start, int end, MockResponse range) throws InterruptedException;
     }
 
+    @Test public void automaticDownloadsUseAtMostFourRangesWithMoreMirrorsAvailable() throws Exception {
+        assertParallelDownload(downloader(), 4);
+    }
+
+    @Test public void explicitComparisonsCanUseThreeOrFiveRanges() throws Exception {
+        assertParallelDownload(new UpdateDownloader(new OkHttpClient(), 3), 3);
+        assertParallelDownload(new UpdateDownloader(new OkHttpClient(), 5), 5);
+    }
+
+    @Test public void comparisonOnlyConstructorRejectsUnsupportedParallelism() {
+        OkHttpClient client = new OkHttpClient();
+        assertThrows(IllegalArgumentException.class, () -> new UpdateDownloader(client, 1));
+        assertThrows(IllegalArgumentException.class, () -> new UpdateDownloader(client, 6));
+    }
+
+    private void assertParallelDownload(UpdateDownloader downloader, int expected) throws Exception {
+        CountDownLatch initial = new CountDownLatch(expected);
+        RangeServer ranges = new RangeServer() {
+            @Override MockResponse serve(int start, int end, MockResponse range) throws InterruptedException {
+                initial.countDown();
+                if (!initial.await(5, TimeUnit.SECONDS)) return new MockResponse().setResponseCode(503);
+                return range;
+            }
+        };
+        try (MockWebServer server = new MockWebServer()) {
+            server.setDispatcher(ranges);
+            List<String> urls = new ArrayList<>();
+            for (int i = 0; i < 6; i++) urls.add(server.url("/mirror" + i + ".apk").toString());
+            AtomicInteger maximum = new AtomicInteger();
+            downloader.download(urls, target(), ranges.data.length, hash(ranges.data), file -> {
+                assertArrayEquals(ranges.data, Files.readAllBytes(file.toPath()));
+            }, new UpdateDownloader.Progress() {
+                @Override public void update(int value) {}
+                @Override public void onConnections(int count, String host) {
+                    maximum.accumulateAndGet(count, Math::max);
+                }
+            });
+            assertEquals(expected, maximum.get());
+            assertEquals(0, ranges.full.get());
+        }
+    }
+
     @Test public void slowRangeHandsOffRemainingBytesWithoutLosingProgress() throws Exception {
         CountDownLatch parallel = new CountDownLatch(3);
         AtomicInteger resumed = new AtomicInteger();
@@ -122,8 +164,8 @@ public class UpdateDownloaderTest {
             @Override MockResponse serve(int start, int end, MockResponse range) throws InterruptedException {
                 parallel.countDown();
                 if (!parallel.await(5, TimeUnit.SECONDS)) return new MockResponse().setResponseCode(503);
-                if (start == 0) return range.throttleBody(65536, 250, TimeUnit.MILLISECONDS);
-                if (start < data.length / 3) resumed.incrementAndGet();
+                if (start == 0) return range.throttleBody(32768, 333, TimeUnit.MILLISECONDS);
+                if (start > 0 && start < data.length / 4) resumed.incrementAndGet();
                 return range;
             }
         };
@@ -153,7 +195,7 @@ public class UpdateDownloaderTest {
         RangeServer ranges = new RangeServer() {
             @Override MockResponse serve(int start, int end, MockResponse range) {
                 if (start == 0) return range.setSocketPolicy(SocketPolicy.DISCONNECT_DURING_RESPONSE_BODY);
-                if (start < data.length / 3) resumed.incrementAndGet();
+                if (start > 0 && start < data.length / 4) resumed.incrementAndGet();
                 return range;
             }
         };
@@ -214,7 +256,7 @@ public class UpdateDownloaderTest {
                     () -> downloader().download(sources(server), target(), ranges.data.length, hash(ranges.data),
                             file -> UpdateApkValidator.validateSigners(new String[]{"release"}, new String[]{"other"}), null));
             assertEquals(UpdateApkValidator.Reason.SIGNATURE, failure.getReason());
-            assertTrue(ranges.slices.get() >= 3);
+            assertTrue(ranges.slices.get() >= 4);
             assertEquals(0, ranges.full.get());
             assertClean();
         }

@@ -20,7 +20,8 @@ import java.util.concurrent.TimeUnit
 internal class UpdateRanges(
     private val client: OkHttpClient,
     private val size: Long,
-    private val ready: BlockingQueue<Request>
+    private val ready: BlockingQueue<Request>,
+    parallelism: Int
 ) {
     fun interface Listener {
         @Throws(IOException::class)
@@ -37,13 +38,38 @@ internal class UpdateRanges(
         // An idle worker may later take the tail. Validate against the original HTTP request.
         val requestedEnd = part.end
         fun average(time: Long) = rate(part.next - start, time - since)
-        var sampledAt = since
-        var sampledBytes = start
+        val speeds = SpeedWindow(since, start)
+    }
+
+    internal enum class Action { KEEP, USE_IDLE, TRY_SPARE }
+
+    /** Only complete, non-overlapping windows count. A new request always starts with a clean slate. */
+    internal class SpeedWindow(private var time: Long, private var offset: Long) {
+        private var previous: Long? = null
+
+        fun evaluate(now: Long, next: Long, left: Long, idleSpeed: Long): Action {
+            val elapsed = now - time
+            if (elapsed < 3_000) return Action.KEEP
+            val speed = rate(next - offset, elapsed)
+            time = now
+            offset = next
+            val last = previous
+            previous = speed
+            if (last == null || left <= speed * 2) return Action.KEEP
+            // Give a ramping connection another window even when it is still below the threshold.
+            if (speed - last >= 128 * 1024 && speed > last * 3 / 2) return Action.KEEP
+            val fasterSample = maxOf(speed, last)
+            return when {
+                idleSpeed > fasterSample * 3 / 2 -> Action.USE_IDLE
+                fasterSample < SLOW_BYTES_PER_SECOND -> Action.TRY_SPARE
+                else -> Action.KEEP
+            }
+        }
     }
 
     private class Block(val transfer: Transfer, val data: ByteArray?)
 
-    private val parts = List(PARALLELISM) { Part(size * it / PARALLELISM, size * (it + 1) / PARALLELISM) }
+    private val parts = List(parallelism) { Part(size * it / parallelism, size * (it + 1) / parallelism) }
     private val queue = ArrayBlockingQueue<Block>(12)
     private val idle = mutableMapOf<Request, Long>()
     private val retired = ArrayDeque<Request>()
@@ -112,20 +138,10 @@ internal class UpdateRanges(
             val request = if (current == null) {
                 best?.key ?: ready.poll() ?: retired.removeFirstOrNull() ?: continue
             } else {
-                val elapsed = time - current.sampledAt
-                if (elapsed < 1_500) continue
-                val speed = rate(part.next - current.sampledBytes, elapsed)
-                val sampled = elapsed >= 3_000
-                if (sampled) {
-                    current.sampledAt = time
-                    current.sampledBytes = part.next
-                }
-                // Switch earlier only for a proven faster source. Leave the last two seconds alone.
-                if (part.left <= speed * 2) continue
-                val replacement = when {
-                    best != null && best.value > speed * 3 / 2 -> best.key
-                    sampled && speed < 768 * 1024 -> ready.poll() ?: continue
-                    else -> continue
+                val replacement = when (current.speeds.evaluate(time, part.next, part.left, best?.value ?: 0L)) {
+                    Action.KEEP -> continue
+                    Action.USE_IDLE -> best?.key ?: continue
+                    Action.TRY_SPARE -> ready.poll() ?: continue
                 }
                 current.call.cancel()
                 retired.addLast(current.request)
@@ -201,7 +217,7 @@ internal class UpdateRanges(
     private class RangeFailure(message: String) : IOException(message)
 
     private companion object {
-        const val PARALLELISM = 3
+        const val SLOW_BYTES_PER_SECOND = 768L * 1024
         fun now() = TimeUnit.NANOSECONDS.toMillis(System.nanoTime())
         fun rate(bytes: Long, millis: Long) = bytes * 1000 / maxOf(1L, millis)
     }

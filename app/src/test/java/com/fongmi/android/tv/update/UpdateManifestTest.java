@@ -46,7 +46,7 @@ public class UpdateManifestTest {
             assertTrue(urls.contains("https://" + host + "/datasets/tvdistribution/tv-ota/resolve/" + sha + "/" + file));
         }
         for (String host : List.of("gh-proxy.com", "gh-proxy.org", "v4.gh-proxy.org", "v6.gh-proxy.org",
-                "cdn.gh-proxy.org", "ghproxy.net", "ghfile.geekertao.top")) {
+                "cdn.gh-proxy.org", "ghproxy.net", "ghfile.geekertao.top", "gh.jsdelivr.fyi")) {
             assertTrue(urls.contains("https://" + host + "/" + RELEASE + file));
         }
         assertEquals(RELEASE + file, urls.get(urls.size() - 1));

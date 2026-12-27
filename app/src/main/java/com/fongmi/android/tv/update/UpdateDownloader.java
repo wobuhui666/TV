@@ -28,10 +28,12 @@ public final class UpdateDownloader {
 
     private static final byte[] APK_HEADER = {'P', 'K', 3, 4};
     private static final int SAMPLE_BYTES = 128 * 1024;
+    private static final int MAX_AUTO_RANGES = 4;
     private static final long RANGE_THRESHOLD = 16L * 1024 * 1024;
     private static final long MAX_SIZE = 512L * 1024 * 1024;
 
     private final OkHttpClient client;
+    private final int parallelism;
     private final Object lock = new Object();
     private volatile boolean cancelled;
     private Call activeCall;
@@ -39,6 +41,13 @@ public final class UpdateDownloader {
     private Thread worker;
 
     public UpdateDownloader(OkHttpClient client) {
+        this(client, MAX_AUTO_RANGES);
+    }
+
+    /** Package-private for controlled comparisons only. Automatic downloads never use five ranges. */
+    UpdateDownloader(OkHttpClient client, int parallelism) {
+        if (parallelism < 2 || parallelism > 5) throw new IllegalArgumentException("Unsupported update parallelism");
+        this.parallelism = parallelism;
         this.client = client.newBuilder()
                 .connectTimeout(6, TimeUnit.SECONDS)
                 .readTimeout(12, TimeUnit.SECONDS)
@@ -219,7 +228,7 @@ public final class UpdateDownloader {
     private void downloadRanges(BlockingQueue<Request> ranges, File partial, long size, String hash,
                                 Progress progress) throws IOException {
         TransferProgress reporter = new TransferProgress(progress, size);
-        new UpdateRanges(client, size, ranges).download(partial, (bytes, connections, host) -> {
+        new UpdateRanges(client, size, ranges, parallelism).download(partial, (bytes, connections, host) -> {
             checkCancelled();
             reporter.connections(connections, host);
             reporter.update(bytes);
