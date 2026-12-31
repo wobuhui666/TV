@@ -49,6 +49,12 @@ abstract class TvPlaybackActivity : PlaybackActivity() {
         resetPauseScreensaver()
     }
 
+    // Use one controller snapshot for the key event and subsequent overlay updates.
+    protected fun isPausedForInfo(): Boolean {
+        val current = controller() ?: return false
+        return current.playbackState == Player.STATE_READY && !current.playWhenReady && isNativePlaybackCurrent
+    }
+
     protected open fun supportsPauseScreensaver() = true
 
     private fun canShowScreensaver() = screen == PlaybackScreen.PAUSED && delayMs > 0 &&
