@@ -1,5 +1,31 @@
 # FongMi MPV native bundle
 
+## Optional modern MPV runtime
+
+`mpv-android-fongmi-52555150091.zip` is retained byte-for-byte from the public
+FongMi/mpv-android workflow run 52555150091. Its SHA-256, source revisions and
+license are recorded in `mpv-android-fongmi-52555150091.json`. The build contains
+MPV 0.42 development code and FFmpeg 9.1 with Dolby Vision Profile 7 FEL,
+Dolby Vision to HDR10+ metadata conversion, and Android MediaCodec direct-output
+options.
+
+The application keeps the existing split FFmpeg and extended JNI bridge as its
+compatibility runtime. A small loader in the `mpv` module forwards the stable
+libmpv client ABI to the new runtime when direct output is enabled or a selected
+decoder needs its options. Automatic mode and FFmpeg video alone retain the
+compatibility runtime, including the HiSilicon NV21 and Mali workarounds.
+Preferences that require a runtime change take effect when MPV is reopened.
+The two runtimes share the newer libc++ but keep their FFmpeg objects separate.
+
+The Exo renderer also opens the bundled `libffmpeg.so` independently for its
+`dovi_rpu` bitstream filter. It converts dynamic metadata only on clear PQ
+streams with a compatible base layer (P7, P8.1 or P10.1), an HDR10+ display
+and an HDR10+ hardware decoder. MediaCodec still decodes the pictures. A
+failed filter leaves the input intact. A native DV decoder error can retry
+the hardware base layer, and an HDR10+ decoder error can retry plain HDR10
+before the existing per-track software fallback. The P7 HEVC switch applies
+only to Profile 7. Exo does not reconstruct the FEL enhancement layer.
+
 `mpv-android-ffmpeg9-native.zip` starts from `FongMi/mpv-android` workflow run
 `31346106984` at commit `99a60ad214` and retains its libc++ runtime.
 MPV is rebuilt from the same `cca559b41` revision with the format and Mali

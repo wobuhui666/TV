@@ -1,5 +1,6 @@
 package com.fongmi.android.tv.player.subtitle;
 
+import android.app.ActivityManager;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.util.Log;
@@ -54,6 +55,8 @@ public final class AssTextRenderer extends BaseRenderer {
     private Format format;
     private int fontVersion = -1;
     private int eventBytes;
+    private static final int MAX_RENDER_PIXELS = 3840 * 2160;
+    private static final int LOW_RAM_MAX_RENDER_PIXELS = 1920 * 1080;
     private volatile int width = 1920;
     private volatile int height = 1080;
     private volatile int generation;
@@ -76,7 +79,9 @@ public final class AssTextRenderer extends BaseRenderer {
     public void refresh() { refresh.set(true); }
     public void size(int width, int height) {
         if (width <= 0 || height <= 0) return;
-        double scale = Math.min(1, Math.sqrt(1920d * 1080 / ((double) width * height)));
+        ActivityManager manager = com.fongmi.android.tv.App.get().getSystemService(ActivityManager.class);
+        int maxPixels = manager != null && manager.isLowRamDevice() ? LOW_RAM_MAX_RENDER_PIXELS : MAX_RENDER_PIXELS;
+        double scale = Math.min(1, Math.sqrt((double) maxPixels / ((double) width * height)));
         this.width = Math.max(1, (int) (width * scale));
         this.height = Math.max(1, (int) (height * scale));
         refresh();
