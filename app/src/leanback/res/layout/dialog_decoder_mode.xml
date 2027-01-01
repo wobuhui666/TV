@@ -1,0 +1,83 @@
+<com.fongmi.android.tv.ui.custom.JetStreamPlaybackSheetLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <com.google.android.material.textview.MaterialTextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:padding="24dp"
+        android:text="@string/decoder_setting"
+        android:textAppearance="?attr/textAppearanceHeadlineSmall" />
+
+    <com.google.android.material.button.MaterialButtonToggleGroup
+        android:id="@+id/tabGroup"
+        android:layout_marginHorizontal="16dp"
+        app:singleSelection="true"
+        app:selectionRequired="true"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/tabVideo"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/decoder_tab_video" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/tabAudio"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/decoder_tab_audio" />
+    </com.google.android.material.button.MaterialButtonToggleGroup>
+
+    <androidx.core.widget.NestedScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:fillViewport="true"
+        android:padding="16dp">
+
+        <androidx.appcompat.widget.LinearLayoutCompat
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <include
+                android:id="@+id/auto"
+                layout="@layout/view_decoder_mode_row" />
+
+            <include
+                android:id="@+id/hardware"
+                layout="@layout/view_decoder_mode_row" />
+
+            <include
+                android:id="@+id/software"
+                layout="@layout/view_decoder_mode_row" />
+
+            <include
+                android:id="@+id/ffmpeg"
+                layout="@layout/view_decoder_mode_row" />
+
+            <include
+                android:id="@+id/preferred"
+                layout="@layout/view_decoder_mode_row" />
+            <androidx.appcompat.widget.LinearLayoutCompat
+                android:id="@+id/decoderNames"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone" />
+            <com.google.android.material.textview.MaterialTextView
+                android:id="@+id/unavailable"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:padding="16dp"
+                android:text="@string/decoder_mode_unavailable"
+                android:visibility="gone" />
+        </androidx.appcompat.widget.LinearLayoutCompat>
+    </androidx.core.widget.NestedScrollView>
+</com.fongmi.android.tv.ui.custom.JetStreamPlaybackSheetLayout>

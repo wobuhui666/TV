@@ -4,9 +4,21 @@ plugins {
 
 android {
     namespace = 'is.xyz.mpv.compat'
+    ndkVersion '29.0.14206865'
+    externalNativeBuild {
+        cmake {
+            path file('src/main/cpp/CMakeLists.txt')
+            version '3.22.1'
+        }
+    }
     compileSdk libs.versions.compileSdk.get().toInteger()
 
+    def media3 = rootProject.file(providers.environmentVariable('MEDIA3_SOURCE_DIR').getOrElse('.media3'))
     defaultConfig {
+        externalNativeBuild {
+            cmake { arguments "-DMEDIA3_SOURCE_DIR=${media3.absolutePath}" }
+        }
+        ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' }
         minSdk libs.versions.minSdk.get().toInteger()
     }
 
@@ -19,13 +31,18 @@ android {
 def baseAar = rootProject.file('app/libs/mpv-android-lib-v0.0.3.aar')
 def ffmpeg9Archive = rootProject.file('third_party/mpv/mpv-android-ffmpeg9-native.zip')
 def ffmpeg9Bridge = rootProject.file('third_party/mpv/mpv-android-ffmpeg9-bridge.zip')
+def fongmiArchive = rootProject.file('third_party/mpv/mpv-android-fongmi-52555150091.zip')
 def generatedDir = layout.buildDirectory.dir('generated/ffmpeg9')
 
 def prepareFfmpeg9 = tasks.register('prepareFfmpeg9') {
-    inputs.files(baseAar, ffmpeg9Archive, ffmpeg9Bridge)
+    inputs.files(baseAar, ffmpeg9Archive, ffmpeg9Bridge, fongmiArchive)
     outputs.dir(generatedDir)
 
     doLast {
+        def hash = java.security.MessageDigest.getInstance('SHA-256').digest(fongmiArchive.bytes).encodeHex().toString()
+        if (hash != 'd064e23079d5112ba033d37aded01095b47cc67f56b6f81c34ebfc889c11a75d') {
+            throw new GradleException('FongMi MPV native archive hash mismatch')
+        }
         def output = generatedDir.get().asFile
         delete(output)
         copy {
@@ -38,7 +55,16 @@ def prepareFfmpeg9 = tasks.register('prepareFfmpeg9') {
             from zipTree(ffmpeg9Archive)
             into new File(output, 'jni')
             // Use the extended bridge rebuilt against this FFmpeg major version.
-            exclude '**/libplayer.so'
+            exclude '**/libplayer.so', '**/libc++_shared.so'
+            rename 'libmpv.so', 'libmpv_compat.so'
+        }
+        copy {
+            from zipTree(fongmiArchive)
+            into new File(output, 'jni')
+            // The new shared STL is backwards compatible. Both MPV runtimes
+            // need it, and the older STL lacks std::__ndk1::__hash_memory.
+            include '**/libmpv.so', '**/libffmpeg.so', '**/libc++_shared.so'
+            rename 'libmpv.so', 'libmpv_fongmi.so'
         }
         copy {
             from zipTree(ffmpeg9Bridge)

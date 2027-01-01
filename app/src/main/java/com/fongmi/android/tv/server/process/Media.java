@@ -45,6 +45,7 @@ public class Media implements Process {
         MediaItem item = player.getCurrentMediaItem();
         MediaMetadata meta = item != null ? item.mediaMetadata : MediaMetadata.EMPTY;
         JsonObject result = new JsonObject();
+        result.addProperty("mediaKey", player.getRemoteMediaKey());
         result.addProperty("state", getState(player));
         result.addProperty("speed", player.getSpeed());
         result.addProperty("duration", player.getDuration());

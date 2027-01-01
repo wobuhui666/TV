@@ -166,7 +166,7 @@ jobs:
           case "$VALIDATION_TASK" in
             test) tasks=(:catvod:testDebugUnitTest :quickjs:testDebugUnitTest :app:testLeanbackArm64_v8aDebugUnitTest) ;;
             lint) tasks=(:app:lintLeanbackArm64_v8aDebug) ;;
-            tv) tasks=(:app:assembleLeanbackArm64_v8aDebug) ;;
+            tv) tasks=(:app:assembleLeanbackArm64_v8aDebug :app:assembleLeanbackArm64_v8aDebugAndroidTest) ;;
             mobile) tasks=(:app:assembleMobileArm64_v8aDebug) ;;
             *) exit 1 ;;
           esac
@@ -184,6 +184,98 @@ jobs:
         with:
           name: agent-${{ env.VALIDATION_TASK }}-${{ github.run_id }}
           path: app/build/outputs/apk/${{ env.VALIDATION_TASK == 'tv' && 'leanback' || 'mobile' }}Arm64_v8a/debug/*.apk
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Prepare isolated ARM64 Dolby Vision instrumentation
+        if: matrix.package == 'agent' && env.VALIDATION_TASK == 'tv'
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          df -h "$GITHUB_WORKSPACE"
+          cat > "$RUNNER_TEMP/dolby-native.sh" <<'DOLBY'
+          set -euo pipefail
+          pkg=com.fongmi.android.tv.agent
+          runner="$pkg.test/androidx.test.runner.AndroidJUnitRunner"
+          class=com.fongmi.android.tv.player.exo.DolbyVisionNativeTest
+          classes="$class,com.fongmi.android.tv.player.exo.FelNativeTest,com.fongmi.android.tv.player.exo.FelCompositionTest,com.fongmi.android.tv.player.exo.ExoDecodeSelectionAndroidTest,com.fongmi.android.tv.player.exo.SoftwareDecoderSelectionTest"
+          out=artifacts/dolby-native
+          mkdir -p "$out"
+          shopt -s nullglob
+          app=(app/build/outputs/apk/leanbackArm64_v8a/debug/*.apk)
+          tests=(app/build/outputs/apk/androidTest/leanbackArm64_v8a/debug/*.apk)
+          [[ ${#app[@]} == 1 && ${#tests[@]} == 1 ]]
+          tools="$ANDROID_HOME/build-tools/37.0.0"
+          certificate() {
+              "$tools/apksigner" verify --print-certs "$1" | sed -n 's/.*certificate SHA-256 digest: //p'
+          }
+          app_cert=$(certificate "${app[0]}")
+          test_cert=$(certificate "${tests[0]}")
+          [[ -n "$app_cert" && "$app_cert" == "$test_cert" ]]
+          sha256sum "${app[0]}" "${tests[0]}" | tee "$out/apks.txt"
+          abis=$(adb shell getprop ro.product.cpu.abilist | tr -d '\r')
+          bridge=$(adb shell getprop ro.dalvik.vm.native.bridge | tr -d '\r')
+          printf 'source=%s\nabis=%s\nbridge=%s\n' "$GITHUB_SHA" "$abis" "$bridge" | tee "$out/runtime.txt"
+          [[ ",$abis," == *,arm64-v8a,* && -n "$bridge" && "$bridge" != 0 ]]
+          adb install --abi arm64-v8a -r "${app[0]}"
+          adb install --abi arm64-v8a -r "${tests[0]}"
+          adb shell pm list instrumentation "$pkg" | tr -d '\r' | grep -Fx "instrumentation:$runner (target=$pkg)"
+          adb logcat -c
+          collect() {
+              adb logcat -d -v brief DolbyVisionNativeTest:V FelGpu:V DolbyVisionNative:V MpvRuntime:V AndroidRuntime:E libc:F DEBUG:F '*:S' | tail -n 120 | tee "$out/diagnostics.txt" || true
+          }
+          trap collect EXIT
+          timeout 180s adb shell am instrument -w -r -e class "$classes" "$runner" | tr -d '\r' | tee "$out/result.txt"
+          grep -Fxq "INSTRUMENTATION_STATUS: class=$class" "$out/result.txt"
+          grep -Fxq 'INSTRUMENTATION_STATUS_CODE: 0' "$out/result.txt"
+          grep -Eq '^OK \(32 tests?\)[[:space:]]*$' "$out/result.txt"
+          DOLBY
+
+      - name: Run Dolby Vision native test through Android ARM64 translation
+        if: matrix.package == 'agent' && env.VALIDATION_TASK == 'tv'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          emulator-boot-timeout: 300
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          script: bash "$RUNNER_TEMP/dolby-native.sh"
+
+      - name: Upload isolated Dolby Vision test results
+        if: "!cancelled() && matrix.package == 'agent' && env.VALIDATION_TASK == 'tv'"
+        uses: actions/upload-artifact@v4
+        with:
+          name: dolby-native-${{ github.run_id }}
+          path: artifacts/dolby-native/
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Check the ARMv7 TV build and both packaged native runtimes
+        if: matrix.package == 'agent' && env.VALIDATION_TASK == 'tv'
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./gradlew -I "$RUNNER_TEMP/tv-validation.init.gradle" :app:assembleLeanbackArmeabi_v7aDebug --no-daemon --build-cache --max-workers=2
+          python3 - <<'PYTHON'
+          import glob,zipfile
+          for variant,abi in [('Arm64_v8a','arm64-v8a'),('Armeabi_v7a','armeabi-v7a')]:
+              apk, = glob.glob(f'app/build/outputs/apk/leanback{variant}/debug/*.apk')
+              with zipfile.ZipFile(apk) as archive:
+                  for name in ('mpv','mpv_compat','mpv_fongmi','player','dovi_hdr10plus','dovi_fel','ffmpeg','c++_shared'):
+                      print(abi, name, archive.getinfo(f'lib/{abi}/lib{name}.so').file_size)
+          PYTHON
+
+      - name: Upload ARMv7 TV validation package
+        if: matrix.package == 'agent' && env.VALIDATION_TASK == 'tv'
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-tv-armv7-${{ github.run_id }}
+          path: app/build/outputs/apk/leanbackArmeabi_v7a/debug/*.apk
           if-no-files-found: error
           retention-days: 7
 
