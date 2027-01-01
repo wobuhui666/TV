@@ -36,6 +36,10 @@ public final class LivePlayRequest {
         return channel;
     }
 
+    public boolean isCatchup() {
+        return data != null;
+    }
+
     @NonNull
     public EpgData getCatchupData() {
         if (data == null) throw new IllegalStateException("Not a catchup request");
