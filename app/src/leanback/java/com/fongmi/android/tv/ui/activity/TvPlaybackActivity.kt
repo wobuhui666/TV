@@ -12,6 +12,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.media3.common.Player
 import com.fongmi.android.tv.R
 import com.fongmi.android.tv.setting.PauseScreensaver
+import com.fongmi.android.tv.utils.PlaybackKeyEvents
 
 abstract class TvPlaybackActivity : PlaybackActivity() {
     private var screen = PlaybackScreen.IDLE
@@ -20,6 +21,7 @@ abstract class TvPlaybackActivity : PlaybackActivity() {
     private var cover: View? = null
     private var wakeKey: Int? = null
     private var wakeTouch = false
+    private val playbackKeys = PlaybackKeyEvents()
 
     private val back = object : OnBackPressedCallback(true) {
         override fun handleOnBackPressed() = resetPauseScreensaver()
@@ -84,6 +86,7 @@ abstract class TvPlaybackActivity : PlaybackActivity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus) playbackKeys.reset()
         resetPauseScreensaver()
     }
 
@@ -96,7 +99,7 @@ abstract class TvPlaybackActivity : PlaybackActivity() {
         }
         val waking = cover != null
         if (waking || canShowScreensaver()) resetPauseScreensaver()
-        if (!waking) return dispatchPlaybackKeyEvent(event)
+        if (!waking) return dispatchPlaybackKeyEvent(playbackKeys.pairRelease(event))
         if (event.action == KeyEvent.ACTION_DOWN) wakeKey = event.keyCode
         return true
     }

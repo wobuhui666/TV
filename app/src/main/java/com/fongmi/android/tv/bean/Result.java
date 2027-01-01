@@ -5,6 +5,7 @@ import android.os.Parcelable;
 import android.text.TextUtils;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.api.config.VodConfig;
@@ -13,9 +14,13 @@ import com.fongmi.android.tv.gson.FilterAdapter;
 import com.fongmi.android.tv.gson.HeaderAdapter;
 import com.fongmi.android.tv.gson.MsgAdapter;
 import com.fongmi.android.tv.gson.UrlAdapter;
+import com.fongmi.android.tv.player.PlaybackReporter;
 import com.fongmi.android.tv.setting.DanmakuSetting;
 import com.fongmi.android.tv.utils.Util;
+import com.github.catvod.crawler.Spider;
+import com.github.catvod.utils.Auth;
 import com.github.catvod.utils.Trans;
+import com.google.gson.JsonElement;
 import com.google.gson.annotations.JsonAdapter;
 import com.google.gson.annotations.SerializedName;
 
@@ -98,6 +103,10 @@ public class Result implements Parcelable {
     private Drm drm;
     @SerializedName("timeshift")
     private Timeshift timeshift;
+    private transient PlaybackReporter.Target playbackReporter;
+
+    @SerializedName("playbackReport")
+    private JsonElement playbackReport;
 
     public Result() {
     }
@@ -118,6 +127,27 @@ public class Result implements Parcelable {
     public static Result fromJson(String str) {
         Result result = objectFrom(str);
         return result == null ? empty() : result.trans();
+    }
+
+    public boolean hasPlaybackReport() {
+        return playbackReport != null && playbackReport.isJsonObject();
+    }
+
+    public void bindPlaybackReporter(Spider spider, PlaybackReporter.Action action) {
+        if (hasPlaybackReport()) playbackReporter = new PlaybackReporter.Target(spider, action, playbackReport.getAsJsonObject());
+    }
+
+    /** Consume the private payload once, even for remote sources or malformed opt-ins. */
+    public boolean consumePlaybackReport(@Nullable Spider spider) {
+        if (playbackReport == null) return false;
+        if (spider != null) bindPlaybackReporter(spider, spider::action);
+        playbackReport = null;
+        return true;
+    }
+
+    @Nullable
+    public PlaybackReporter.Target getPlaybackReporter() {
+        return playbackReporter;
     }
 
     public static Result fromXml(String str) {
@@ -234,7 +264,7 @@ public class Result implements Parcelable {
     }
 
     public String getArtwork() {
-        return TextUtils.isEmpty(artwork) ? "" : artwork;
+        return artwork == null || artwork.isEmpty() ? "" : artwork;
     }
 
     public String getJxFrom() {
@@ -324,6 +354,10 @@ public class Result implements Parcelable {
 
     public void setTimeshift(Timeshift timeshift) {
         this.timeshift = timeshift;
+    }
+
+    public Auth.Context getSmbAuth() {
+        return url == null ? null : url.getSmbAuth();
     }
 
     public boolean hasMsg() {
