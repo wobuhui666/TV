@@ -89,6 +89,7 @@ import com.fongmi.android.tv.ui.dialog.PlayerEngineDialog;
 import com.fongmi.android.tv.ui.dialog.ReceiveDialog;
 import com.fongmi.android.tv.ui.dialog.SubtitleDialog;
 import com.fongmi.android.tv.ui.dialog.TrackDialog;
+import com.fongmi.android.tv.ui.dialog.DecoderSettingDialog;
 import com.fongmi.android.tv.playback.PlaybackAction;
 import com.fongmi.android.tv.playback.PlaybackOrientation;
 import com.fongmi.android.tv.playback.PlaybackReset;
@@ -353,8 +354,12 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, C
         if (TextUtils.isEmpty(id) || (sameVideo && !intent.hasExtra("history") && TextUtils.isEmpty(intent.getStringExtra("playId")))) return;
         mBinding.swipeLayout.setRefreshing(true);
         saveHistory(false);
+        if (isAudioOnly()) {
+            if (isBindingOwner()) stopPlaybackForRefresh();
+            setAudioOnly(false);
+        }
         if (sameVideo && !intent.hasExtra("sources") && getIntent().hasExtra("sources")) intent.putParcelableArrayListExtra("sources", getIntent().getParcelableArrayListExtra("sources"));
-        setIntent(intent);
+        setPlaybackIntent(intent);
         preparePlaybackIntent();
         mVod.reset();
         setOrient();
@@ -590,7 +595,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, C
     @Override
     public boolean preloadPlayback(Result result, long position, History history, Episode episode) {
         return player() != null && player().preload(result, position,
-                VodPlaybackMedia.metadata(history, episode));
+                VodPlaybackMedia.metadata(history, episode, result));
     }
 
     @Override
@@ -655,7 +660,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, C
     public void startPlayback(Result result, boolean useParse, long startPositionMs, History history, Episode episode) {
         onSpeedEnd();
         claimLocalPlayback();
-        startPlayer(getHistoryKey(), result, useParse, getSite().getTimeout(), startPositionMs, VodPlaybackMedia.metadata(history, episode));
+        startPlayer(getHistoryKey(), result, useParse, getSite().getTimeout(), startPositionMs, VodPlaybackMedia.metadata(history, episode, result));
     }
 
     @Override
@@ -1087,9 +1092,8 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, C
     }
 
     private void onDecode() {
-        mClock.setCallback(null);
-        PlaybackAction.toggleDecode(player());
-        setR1Callback();
+        DecoderSettingDialog.show(this, player());
+        hideControl();
     }
 
     private void onEnding() {
@@ -1391,8 +1395,8 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, C
 
         @Override
         public void onAudio() {
-            Util.moveToBackground(VideoActivity.this);
             setAudioOnly(true);
+            Util.moveToBackground(VideoActivity.this);
         }
     };
 
@@ -1476,7 +1480,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, C
 
     private void updatePlayControl(boolean isPlaying) {
         mBinding.control.play.setImageResource(isPlaying ? androidx.media3.ui.R.drawable.exo_icon_pause : androidx.media3.ui.R.drawable.exo_icon_play);
-        mPiP.update(this, isPlaying);
+        mPiP.update(this, isPlaying, getPlaybackControlId());
     }
 
     @Override
@@ -1566,6 +1570,10 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, C
 
     private void onPlay() {
         if (!isNativePlaybackCurrent()) return;
+        if (!player().isEmpty() && player().getCurrentMediaItem() == null) {
+            mVod.refresh();
+            return;
+        }
         if (mHistory != null && isEnded()) controller().seekTo(mHistory.getOpening());
         if (!player().isEmpty() && isIdle()) controller().prepare();
         controller().play();
@@ -1607,7 +1615,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, C
 
     @Override
     public void onCasted() {
-        if (isOwner() && !isStop()) player().stop();
+        completeCast();
     }
 
     @Override
@@ -1623,7 +1631,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, C
 
     @Override
     public Object getCastPlaybackIdentity() {
-        return isOwner() && !isStop() ? player().getPlayer().getCurrentMediaItem() : null;
+        return isNativePlaybackCurrent() && !isStop() ? player().getCurrentMediaItem() : null;
     }
 
     @Override
@@ -1722,7 +1730,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, C
     @Override
     protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (resultCode == RESULT_OK && requestCode == 1001) PlayerHelper.onExternalResult(data, service()::dispatchNext, controller()::seekTo);
+        if (resultCode == RESULT_OK && requestCode == 1001 && isNativePlaybackCurrent() && isPlaybackReady()) PlayerHelper.onExternalResult(data, service()::dispatchNext, controller()::seekTo);
     }
 
     @Override
@@ -1730,14 +1738,18 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, C
         super.onUserLeaveHint();
         if (isRedirect()) return;
         if (isLock()) App.post(this::onLock, 500);
-        if (service() != null && player().haveTrack(C.TRACK_TYPE_VIDEO)) mPiP.enter(this, player().getVideoWidth(), player().getVideoHeight(), getScale());
+        if (!isNativePlaybackCurrent() || !player().haveTrack(C.TRACK_TYPE_VIDEO)) return;
+        mPiP.update(this, player().isPlaying(), getPlaybackControlId());
+        mPiP.enter(this, player().getVideoWidth(), player().getVideoHeight(), getScale());
     }
 
     @Override
     public void onPictureInPictureModeChanged(boolean isInPictureInPictureMode, @NonNull Configuration newConfig) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig);
+        if (!isBindingOwner()) return;
         if (!isFullscreen()) setVideoView(isInPictureInPictureMode);
         if (isInPictureInPictureMode) {
+            setAudioOnly(false);
             hideControl();
             hideDanmaku();
             hideSheet();
@@ -1766,7 +1778,6 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, C
         super.onStart();
         AiSubtitlePlaybackUi.refresh(mBinding.control.action.aiSubtitle, mBinding.control.action.aiLanguage);
         mClock.stop().start();
-        setAudioOnly(false);
         setStop(false);
     }
 
@@ -1797,7 +1808,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, C
         if (mVod != null && isBindingOwner()) mVod.clearPreload();
         mClock.release();
         saveHistory(true);
-        Timer.get().reset();
+        Timer.get().reset(getPlaybackControlId());
         if (isBindingOwner()) DanmakuApi.cancel();
         RefreshEvent.keep();
         App.removeCallbacks(mR1, mR2, mR3, mR4);

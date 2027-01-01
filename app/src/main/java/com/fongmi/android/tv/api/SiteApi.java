@@ -25,6 +25,7 @@ import com.fongmi.android.tv.utils.Sniffer;
 import com.github.catvod.crawler.Spider;
 import com.github.catvod.crawler.SpiderDebug;
 import com.github.catvod.net.OkHttp;
+import com.github.catvod.utils.Auth;
 import com.github.catvod.utils.Prefers;
 import com.github.catvod.utils.Util;
 
@@ -143,7 +144,7 @@ public class SiteApi {
 
     @NonNull
     public static Result detailContent(@NonNull String key, @NonNull String id) throws Exception {
-        SpiderDebug.log("detail", "key=%s,id=%s", key, id);
+        SpiderDebug.log("detail", "key=%s,id=%s", key, safeId(id));
         Site site = VodConfig.get().getSite(key);
         if (site.isEmpty() && PUSH.equals(key)) {
             Vod vod = new Vod();
@@ -187,15 +188,16 @@ public class SiteApi {
 
     @NonNull
     public static Result playerContent(@Nullable Source.ResolveRequest resolveRequest, @NonNull String key, @NonNull String flag, @NonNull String id) throws Exception {
-        SpiderDebug.log("player", "key=%s,flag=%s,id=%s", key, flag, id);
+        SpiderDebug.log("player", "key=%s,flag=%s,id=%s", key, flag, safeId(id));
         Site site = VodConfig.get().getSite(key);
         Source source = Source.get();
         if (site.getType() == 3) {
-            String playerContent = site.recent().spider().playerContent(flag, id, VodConfig.get().getFlags());
-            SpiderDebug.log("player", playerContent);
+            Spider spider = site.recent().spider();
+            String playerContent = spider.playerContent(flag, id, VodConfig.get().getFlags());
             Result result = Result.fromJson(playerContent);
             if (result.getFlag().isEmpty()) result.setFlag(flag);
             if (resolveRequest != null) result.setUrl(source.fetch(resolveRequest, result));
+            finishPlayerResult(result, playerContent, spider);
             result.setHeader(site.getHeader());
             result.setKey(key);
             return withLocalSubtitles(result, id);
@@ -204,10 +206,10 @@ public class SiteApi {
             params.put("play", id);
             params.put("flag", flag);
             String playerContent = call(site, params);
-            SpiderDebug.log("player", playerContent);
             Result result = Result.fromJson(playerContent);
             if (result.getFlag().isEmpty()) result.setFlag(flag);
             if (resolveRequest != null) result.setUrl(source.fetch(resolveRequest, result));
+            finishPlayerResult(result, playerContent, null);
             result.setHeader(site.getHeader());
             return withLocalSubtitles(result, id);
         } else if (site.isEmpty() && "push_agent".equals(key)) {
@@ -216,7 +218,7 @@ public class SiteApi {
             result.setParse(0);
             result.setFlag(flag);
             if (resolveRequest != null) result.setUrl(source.fetch(resolveRequest, result));
-            SpiderDebug.log("player", result.toString());
+            finishPlayerResult(result, null, null);
             return withLocalSubtitles(result, id);
         } else {
             Result result = new Result();
@@ -226,9 +228,19 @@ public class SiteApi {
             result.setPlayUrl(site.getPlayUrl());
             result.setParse(Sniffer.isVideoFormat(id) && result.getPlayUrl().isEmpty() ? 0 : 1);
             if (resolveRequest != null) result.setUrl(source.fetch(resolveRequest, result));
-            SpiderDebug.log("player", result.toString());
+            finishPlayerResult(result, null, null);
             return withLocalSubtitles(result, id);
         }
+    }
+
+    private static String safeId(String id) {
+        return id.trim().regionMatches(true, 0, "smb:", 0, 4) ? Auth.stripSmbUserInfo(Uri.parse(id.trim())).toString() : id;
+    }
+
+    private static void finishPlayerResult(Result result, @Nullable String raw, @Nullable Spider spider) {
+        boolean smb = result.getUrl().captureSmbAuth();
+        if (result.consumePlaybackReport(spider)) SpiderDebug.log("player", "parse=%d", result.getParse());
+        else SpiderDebug.log("player", smb || raw == null ? result.toString() : raw);
     }
 
     private static Result withLocalSubtitles(Result result, String original) {

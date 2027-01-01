@@ -58,6 +58,7 @@ public class SettingPlayerFragment extends BaseFragment implements UaListener, S
         mBinding.communitySkipText.setText(Setting.getSwitch(Setting.isCommunitySkipEnabled()));
         mBinding.mpvAnime4KText.setText((mpvAnime4K = ResUtil.getStringArray(R.array.select_mpv_anime4k))[PlayerSetting.getMpvAnime4K()]);
         mBinding.mpvVulkanText.setText(Setting.getSwitch(PlayerSetting.isMpvVulkan()));
+        mBinding.mpvDirectText.setText(Setting.getSwitch(PlayerSetting.isMpvDirectVideoOutput()));
         mBinding.mpvGpuNextText.setText(Setting.getSwitch(PlayerSetting.isMpvGpuNext()));
         mBinding.mpvHdrText.setText((mpvHdr = ResUtil.getStringArray(R.array.select_mpv_hdr))[PlayerSetting.getMpvHdr()]);
         mBinding.scaleText.setText((scale = ResUtil.getStringArray(R.array.select_scale))[PlayerSetting.getScale()]);
@@ -70,6 +71,10 @@ public class SettingPlayerFragment extends BaseFragment implements UaListener, S
         mBinding.engine.setOnClickListener(this::setEngine);
         mBinding.mpvConf.setOnClickListener(this::onMpvConf);
         mBinding.mpvAnime4K.setOnClickListener(this::onMpvAnime4K);
+        mBinding.mpvDirect.setOnClickListener(view -> {
+            PlayerSetting.putMpvDirectVideoOutput(!PlayerSetting.isMpvDirectVideoOutput());
+            mBinding.mpvDirectText.setText(Setting.getSwitch(PlayerSetting.isMpvDirectVideoOutput()));
+        });
         mBinding.mpvGpuNext.setOnClickListener(this::setMpvGpuNext);
         mBinding.mpvVulkan.setOnClickListener(this::setMpvVulkan);
         mBinding.mpvHdr.setOnClickListener(this::onMpvHdr);
@@ -92,6 +97,7 @@ public class SettingPlayerFragment extends BaseFragment implements UaListener, S
         mBinding.mpvConf.setVisibility(exo ? View.GONE : View.VISIBLE);
         mBinding.mpvAnime4K.setVisibility(exo ? View.GONE : View.VISIBLE);
         mBinding.mpvVulkan.setVisibility(exo ? View.GONE : View.VISIBLE);
+        mBinding.mpvDirect.setVisibility(exo ? View.GONE : View.VISIBLE);
         mBinding.mpvGpuNext.setVisibility(exo ? View.GONE : View.VISIBLE);
         mBinding.mpvHdr.setVisibility(exo ? View.GONE : View.VISIBLE);
         mBinding.decode.setVisibility(View.VISIBLE);
