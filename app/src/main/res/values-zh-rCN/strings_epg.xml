@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="epg_today">今天</string>
+    <string name="epg_tomorrow">明天</string>
+    <string name="epg_yesterday">昨天</string>
+    <string name="epg_day_before_yesterday">前天</string>
+    <string name="epg_outside_catchup_range">超出设置的回看范围</string>
+</resources>

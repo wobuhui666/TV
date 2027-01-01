@@ -182,6 +182,11 @@ jobs:
                   with zipfile.ZipFile(source) as bundle:
                       names = set(bundle.namelist())
                       required = ['lib/arm64-v8a/libmpv.so', 'lib/arm64-v8a/libplayer.so']
+                      # The comparison checkout can predate runtime selection.
+                      if (root / 'mpv/src/main/cpp/mpv_runtime.c').is_file():
+                          required.extend(f'lib/arm64-v8a/lib{name}.so' for name in (
+                              'mpv_compat', 'mpv_fongmi', 'ffmpeg', 'dovi_hdr10plus', 'c++_shared'
+                          ))
                       missing = [name for name in required if name not in names]
                       if missing:
                           raise SystemExit('Native MPV library missing: ' + ', '.join(missing))
