@@ -557,6 +557,7 @@ class JetStreamSettingView @JvmOverloads constructor(
                     RowSpec(KEY_COMMUNITY_SKIP, context.getString(R.string.player_community_skip), toggle = true),
                     RowSpec(KEY_MPV_CONF, context.getString(R.string.player_mpv_conf)),
                     RowSpec(KEY_MPV_ANIME4K, context.getString(R.string.player_mpv_anime4k)),
+                    RowSpec(KEY_MPV_DIRECT, context.getString(R.string.player_mpv_direct_video_output), toggle = true),
                     RowSpec(KEY_MPV_GPU_NEXT, context.getString(R.string.player_mpv_gpu_next), toggle = true),
                     RowSpec(KEY_MPV_VULKAN, context.getString(R.string.player_mpv_vulkan), toggle = true),
                     RowSpec(KEY_MPV_HDR, context.getString(R.string.player_mpv_hdr)),
@@ -690,6 +691,7 @@ class JetStreamSettingView @JvmOverloads constructor(
         const val KEY_DV7 = "dv7_hevc"
         const val KEY_MPV_CONF = "mpv_conf"
         const val KEY_MPV_ANIME4K = "mpv_anime4k"
+        const val KEY_MPV_DIRECT = "output_mpv_direct_video_output"
         const val KEY_MPV_GPU_NEXT = "mpv_gpu_next"
         const val KEY_MPV_VULKAN = "mpv_vulkan"
         const val KEY_MPV_HDR = "mpv_hdr"

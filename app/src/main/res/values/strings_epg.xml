@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="epg_today">Today</string>
+    <string name="epg_tomorrow">Tomorrow</string>
+    <string name="epg_yesterday">Yesterday</string>
+    <string name="epg_day_before_yesterday">Day before yesterday</string>
+    <string name="epg_outside_catchup_range">Outside the configured catch-up range</string>
+</resources>

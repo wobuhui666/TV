@@ -18,6 +18,7 @@ public class CustomKeyDownVod extends GestureDetector.SimpleOnGestureListener {
     private final TouchSwipeDetector swipe;
     private final Listener listener;
     private final PendingSeek pendingSeek;
+    private final SeekKeySequence centerKeys = new SeekKeySequence();
     private final SeekKeySequence seekKeys = new SeekKeySequence();
     private boolean changeSpeed;
     private boolean full;
@@ -85,15 +86,18 @@ public class CustomKeyDownVod extends GestureDetector.SimpleOnGestureListener {
             onSeekKey(event);
             return;
         }
-        if (KeyUtil.isActionDown(event)) cancelSeek();
+        if (KeyUtil.isActionDown(event)) {
+            if (event.getRepeatCount() == 0) cancelSeek();
+            if (KeyUtil.isEnterKey(event)) centerKeys.down(event.getKeyCode(), event.getDeviceId(), event.getDownTime(), event.getRepeatCount());
+        }
         if (KeyUtil.isActionUp(event) && KeyUtil.isUpKey(event)) {
             if (changeSpeed) endSpeed();
-            else listener.onKeyUp();
+            else if (!event.isCanceled()) listener.onKeyUp();
             changeSpeed = false;
         } else if (KeyUtil.isActionUp(event) && KeyUtil.isDownKey(event)) {
-            listener.onKeyDown();
+            if (!event.isCanceled()) listener.onKeyDown();
         } else if (KeyUtil.isActionUp(event) && KeyUtil.isEnterKey(event)) {
-            listener.onKeyCenter();
+            if (centerKeys.up(event.getKeyCode(), event.getDeviceId(), event.getDownTime()) && !event.isCanceled()) listener.onKeyCenter();
         } else if (event.isLongPress() && KeyUtil.isUpKey(event)) {
             if (!changeSpeed) changeSpeed = listener.onSpeedUp();
         }
@@ -173,6 +177,7 @@ public class CustomKeyDownVod extends GestureDetector.SimpleOnGestureListener {
     }
 
     public void cancelSeek() {
+        centerKeys.clear();
         seekKeys.clear();
         pendingSeek.clear();
     }
