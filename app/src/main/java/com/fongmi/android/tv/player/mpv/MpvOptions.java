@@ -65,8 +65,15 @@ final class MpvOptions {
         set("icc-cache-dir", cacheDir.getAbsolutePath());
         set("profile", "fast");
         set("vo", videoOutputDriver());
+        // This is an MPV option, so it must be configured before init. Surface
+        // callbacks may repeat the request after init, but cannot enable it
+        // there on runtimes that reject post-init option changes.
+        setDirectVideoOutput(PlayerSetting.isMpvDirectVideoOutput());
         applyVideoOutputOptions();
         applyHdrHint();
+        // Probe the demux policy before init. Surface and display capabilities are
+        // re-evaluated before each loadfile, including in-place decoder changes.
+        MpvNativeFeatures.setOptionalOption("demuxer-dovi-profile7", "auto-hdr10");
         applyDecode(decode);
         set("hwdec-codecs", HWDEC_CODECS);
         set("ao", "audiotrack,opensles");
@@ -113,8 +120,26 @@ final class MpvOptions {
     }
 
     static void applyDolbyVisionSoftwareDecode(String driver) {
-        MPVLib.INSTANCE.setPropertyString("hwdec", "no");
+        MpvDecoderOptions.useSoftwareVideo();
         MPVLib.INSTANCE.setPropertyString("vo", driver);
+    }
+
+    static boolean hasNativeDolbyPolicy() {
+        return MpvNativeFeatures.hasOptionalOption("demuxer-dovi-profile7");
+    }
+
+    static void applyDolbyVisionFeatures(MpvDolbyPolicy.Options options) {
+        if (!MpvNativeFeatures.setOptionalOption("demuxer-dovi-profile7", options.profile7Mode())) return;
+        MpvNativeFeatures.setOptionalOption("android-dolby-vision-output", options.directDolby() ? "direct" : "configured");
+        MpvNativeFeatures.setOptionalOption("android-dovi-fel", options.fel() ? "auto" : "no");
+        // libmpv checks the individual track's PQ base layer, RPU, seekability and decoder support.
+        MpvNativeFeatures.setOptionalOption("demuxer-dovi-hdr10plus", options.hdr10Plus() ? "yes" : "no");
+    }
+
+    /** Called when both video and transparent OSD surfaces are attached. */
+    static boolean setDirectVideoOutput(boolean enabled) {
+        return MpvNativeFeatures.setOptionalOption(
+                "android-prefer-direct-video-output", enabled ? "yes" : "no");
     }
 
     /** Recreate the VO in the existing native player, keeping demux/network options intact. */

@@ -12,6 +12,7 @@ import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 import android.view.TextureView;
 
+import androidx.annotation.Keep;
 import androidx.annotation.Nullable;
 import androidx.media3.common.C;
 import androidx.media3.common.Format;
@@ -35,6 +36,7 @@ import com.fongmi.android.tv.BuildConfig;
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.bean.Sub;
 import com.fongmi.android.tv.cache.CacheLease;
+import com.fongmi.android.tv.player.HdrDisplayCapabilities;
 import com.fongmi.android.tv.player.PlaybackSpecs;
 import com.fongmi.android.tv.player.audio.AudioSpectrumSource;
 import com.fongmi.android.tv.player.engine.PlayerEngine;
@@ -65,7 +67,7 @@ import is.xyz.mpv.MPVLib.MpvLogLevel;
 import is.xyz.mpv.MPVNode;
 
 @UnstableApi
-final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, MPVLib.LogObserver, AudioSpectrumSource {
+public final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, MPVLib.LogObserver, AudioSpectrumSource {
 
     private static final int[] SELECTABLE_TRACK_TYPES = {C.TRACK_TYPE_VIDEO, C.TRACK_TYPE_AUDIO, C.TRACK_TYPE_TEXT};
     private static final Object NATIVE_LOCK = new Object();
@@ -143,8 +145,15 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
     private long textOffsetMs;
     private float volume;
     private int decode;
-    private @Nullable String dolbyDecoderOverride;
+    private boolean dolbySoftwareOverride;
+    private int dolbyHardwareProfile = -1;
     private boolean dolbyPlatformFallbackRequested;
+    private @Nullable SurfaceView osdSurfaceView;
+    private @Nullable SurfaceHolder.Callback osdSurfaceCallback;
+    private boolean osdSurfaceAttached;
+    private boolean videoSurfaceIsSurfaceView;
+    private @Nullable MpvDolbyPolicy.Options dolbyOptions;
+    private final Runnable loadWithoutOsd = () -> loadPendingUrl(false);
     private final MpvAudioSpectrum spectrum = new MpvAudioSpectrum();
 
     @Override
@@ -176,6 +185,103 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
         this.pendingSeekAfterLoadMs = C.TIME_UNSET;
         this.volume = 1f;
         initialize();
+    }
+
+    /**
+     * Called reflectively by Media3's PlayerView when the MPV runtime supports a
+     * transparent OSD surface. The old bridge simply has no matching JNI method,
+     * in which case the configured GPU path remains active.
+     */
+    @Keep
+    public void setOsdSurfaceView(SurfaceView view) {
+        runOnApplicationThread(() -> setOsdSurfaceViewInternal(view));
+    }
+
+    /** Removes the transparent OSD plane owned by {@code view}. */
+    @Keep
+    public void clearOsdSurfaceView(@Nullable SurfaceView view) {
+        runOnApplicationThread(() -> {
+            if (view != null && view != osdSurfaceView) return;
+            clearOsdSurfaceViewInternal();
+        });
+    }
+
+    private void setOsdSurfaceViewInternal(SurfaceView view) {
+        if (closed || view == null) return;
+        if (view == osdSurfaceView) {
+            attachOsdSurfaceIfReady();
+            return;
+        }
+        clearOsdSurfaceViewInternal();
+        osdSurfaceView = view;
+        osdSurfaceCallback = new SurfaceHolder.Callback() {
+            @Override public void surfaceCreated(SurfaceHolder holder) { attachOsdSurfaceIfReady(); }
+            @Override public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
+                if (closed || holder != view.getHolder() || osdSurfaceView != view) return;
+                attachOsdSurfaceIfReady();
+                if (width > 0 && height > 0) MPVLib.INSTANCE.setPropertyString("android-osd-surface-size", width + "x" + height);
+            }
+            @Override public void surfaceDestroyed(SurfaceHolder holder) {
+                if (closed || osdSurfaceView != view) return;
+                MpvNativeFeatures.detachOsdSurface();
+                osdSurfaceAttached = false;
+                updateDirectOutput();
+            }
+        };
+        view.getHolder().addCallback(osdSurfaceCallback);
+        attachOsdSurfaceIfReady();
+    }
+
+    private void attachOsdSurfaceIfReady() {
+        if (closed || osdSurfaceView == null) return;
+        Surface surface = osdSurfaceView.getHolder().getSurface();
+        if (surface == null || !surface.isValid()) return;
+        boolean attached = osdSurfaceAttached
+                ? MpvNativeFeatures.replaceOsdSurface(surface)
+                : MpvNativeFeatures.attachOsdSurface(surface);
+        osdSurfaceAttached = attached;
+        updateDirectOutput();
+        if (attached) {
+            Rect frame = osdSurfaceView.getHolder().getSurfaceFrame();
+            if (frame.width() > 0 && frame.height() > 0) {
+                MPVLib.INSTANCE.setPropertyString("android-osd-surface-size", frame.width() + "x" + frame.height());
+            }
+            loadPendingUrl();
+        }
+    }
+
+    private void clearOsdSurfaceViewInternal() {
+        if (osdSurfaceView != null && osdSurfaceCallback != null) {
+            osdSurfaceView.getHolder().removeCallback(osdSurfaceCallback);
+        }
+        if (osdSurfaceAttached) MpvNativeFeatures.detachOsdSurface();
+        osdSurfaceAttached = false;
+        osdSurfaceCallback = null;
+        osdSurfaceView = null;
+        updateDirectOutput();
+    }
+
+    private void updateDirectOutput() {
+        if (closed) return;
+        boolean ready = PlayerSetting.isMpvDirectVideoOutput() && videoSurfaceIsSurfaceView
+                && attachedSurface != null && attachedSurface.isValid() && osdSurfaceAttached;
+        boolean direct = MpvOptions.setDirectVideoOutput(ready) && ready;
+        if (!MpvOptions.hasNativeDolbyPolicy()) return;
+        boolean hardware = wantsDolbyHardware();
+        boolean hdrDirect = hardware && direct && PlayerSetting.getMpvHdr() != PlayerSetting.MPV_HDR_OFF;
+        boolean dolbyDisplay = hdrDirect && HdrDisplayCapabilities.supportsDolbyVision(context);
+        boolean hdr10PlusDisplay = hdrDirect && !dolbyDisplay && HdrDisplayCapabilities.supportsHdr10Plus(context);
+        MpvDolbyPolicy.Options options = MpvDolbyPolicy.options(hardware, hdrDirect, dolbyDisplay,
+                hdr10PlusDisplay, PlayerSetting.getMpvAnime4K() != PlayerSetting.MPV_ANIME4K_OFF);
+        if (!options.equals(dolbyOptions)) {
+            MpvOptions.applyDolbyVisionFeatures(options);
+            dolbyOptions = options;
+        }
+    }
+
+    private boolean wantsDolbyHardware() {
+        return !dolbySoftwareOverride && !MpvDecoderOptions.softwareVideoRequested(decode)
+                && PlayerSetting.isMpvDolbyHwdecEnabled();
     }
 
     void start(PlaySpec spec, long startPositionMs, int decode, boolean playWhenReady) {
@@ -361,6 +467,7 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
     @Override
     protected ListenableFuture<?> handleRelease() {
         if (closed) return Futures.immediateVoidFuture();
+        App.removeCallbacks(loadWithoutOsd);
         reportPlaybackDiagnostics("release", 0);
         closed = true;
         spectrum.close();
@@ -372,6 +479,7 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
         }
         try {
             clearVideoOutputInternal(null);
+            clearOsdSurfaceViewInternal();
         } catch (Throwable ignored) {
         }
         try {
@@ -547,6 +655,8 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
         runForPlayback(() -> {
             if (outputReloadPending) return;
             if ("speed".equals(property)) readPlaybackSpeed();
+            if ("hwdec-current".equals(property) && "no".equals(value) && fileLoaded
+                    && !awaitingOutputStart && applyDolbyPolicy()) return;
             invalidateState();
         });
     }
@@ -634,6 +744,10 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
         boolean ownsNative = false;
         boolean initialized = false;
         try {
+            boolean modern = MpvDecoderOptions.requiresModernEngine()
+                    || PlayerSetting.isMpvDirectVideoOutput();
+            int runtime = MpvNativeFeatures.selectRuntime(context, modern);
+            MpvLogCollector.log("MpvPlayer", "native runtime=" + (runtime > 0 ? "fongmi" : "compat"));
             createNative(context);
             ownsNative = true;
             MpvLogCollector.log("MpvPlayer", "MPVLib.create 完成");
@@ -893,11 +1007,25 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
     }
 
     private void loadPendingUrl() {
-        if (TextUtils.isEmpty(pendingUrl)) return;
+        loadPendingUrl(true);
+    }
+
+    private void loadPendingUrl(boolean waitForOsd) {
+        if (closed || TextUtils.isEmpty(pendingUrl)) return;
         if (attachedSurface == null || !attachedSurface.isValid()) {
             MpvLogCollector.log("MpvPlayer", "延迟加载: Surface未准备好");
             return;
         }
+        // The two SurfaceViews are created independently. Direct HDR10+ conversion is
+        // selected at demux open, so give the overlay a frame to attach, with a GPU fallback.
+        if (waitForOsd && !osdSurfaceAttached && osdSurfaceView != null && videoSurfaceIsSurfaceView
+                && PlayerSetting.isMpvDirectVideoOutput() && MpvOptions.hasNativeDolbyPolicy()) {
+            awaitingOutputStart = true;
+            App.post(loadWithoutOsd, 100);
+            return;
+        }
+        App.removeCallbacks(loadWithoutOsd);
+        updateDirectOutput();
         spectrum.beforeMediaChange();
         String url = pendingUrl;
         long startPositionMs = pendingStartPositionMs;
@@ -996,8 +1124,9 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
                 } else if (!finishResumeSeek()) return;
                 seekAfterLoadIfNeeded();
                 readRuntimeState();
+                if (applyDolbyPolicy()) return;
                 // The first reconfiguration can precede the first decoded frame.
-                if (!videoPath.isReported()) reportVideoPath();
+                if (!videoPath.isReported() || dolbyHardwareProfile > 0) reportVideoPath();
                 updateBufferingState();
                 invalidateState();
             }
@@ -1007,7 +1136,8 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
                     handleEndFile(MpvEndFile.REASON_EOF, /*error*/ 0, null);
                 } else {
                     String reason = nodeString(data, "reason");
-                    String errorMsg = nodeString(data, "error");
+                    String errorMsg = nodeString(data, "file_error");
+                    if (errorMsg.isEmpty()) errorMsg = nodeString(data, "error");
                     int fileError = nodeInt(data, "file_error", 0);
                     handleEndFile(MpvEndFile.mapReason(reason), fileError, errorMsg.isEmpty() ? reason : errorMsg);
                 }
@@ -1054,6 +1184,10 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
 
             int errorCode = PlaybackException.ERROR_CODE_IO_UNSPECIFIED;
             String errorLower = errorMsg.toLowerCase(Locale.US);
+            if (dolbyHardwareProfile > 0 && MpvDolbyPolicy.videoFailure(fileError, errorLower)) {
+                requestDolbyPlatformFallback(dolbyHardwareProfile);
+                return;
+            }
             if (errorLower.contains("decode") || errorLower.contains("codec")) {
                 errorCode = PlaybackException.ERROR_CODE_DECODING_FAILED;
             } else if (errorLower.contains("format") || errorLower.contains("demux")) {
@@ -1219,7 +1353,12 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
 
     /** A wrong picture on one device depends on which of these paths decoded and converted it. */
     private void reportVideoPath() {
-        String line = videoPath.changed(MpvVideoPath.describe(name -> propString(name, null), selectedVideoDolbyProfile()));
+        int profile = selectedVideoDolbyProfile();
+        String description = MpvVideoPath.describe(name -> propString(name, null), profile);
+        if (profile > 0 && !description.isEmpty() && MpvOptions.hasNativeDolbyPolicy()) {
+            description += MpvVideoPath.dolbyDetails(name -> propString(name, null));
+        }
+        String line = videoPath.changed(description);
         if (line != null) MpvLogCollector.log("MpvPlayer", "视频链路: " + line);
     }
 
@@ -1505,6 +1644,9 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
         MPVLib.INSTANCE.observeProperty("speed", MpvFormat.MPV_FORMAT_DOUBLE);
         MPVLib.INSTANCE.observeProperty("audio-delay", MpvFormat.MPV_FORMAT_DOUBLE);
         MPVLib.INSTANCE.observeProperty("sub-delay", MpvFormat.MPV_FORMAT_DOUBLE);
+        if (MpvOptions.hasNativeDolbyPolicy()) {
+            MPVLib.INSTANCE.observeProperty("hwdec-current", MpvFormat.MPV_FORMAT_STRING);
+        }
         // Prefer flag/none notify; gold has no node format requirement for refresh.
         // MPV_FORMAT_NONE (0) if present triggers eventProperty(name) only.
         try {
@@ -1556,6 +1698,8 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
     }
 
     private void beginVideoOutputPlayback() {
+        App.removeCallbacks(loadWithoutOsd);
+        dolbyHardwareProfile = -1;
         nativeLive = false;
         fullySeekable = false;
         videoOutputRecovery.beginPlayback();
@@ -1573,6 +1717,16 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
         if (!videoOutputRecovery.hasFailure() || awaitingOutputStart || closed || mediaItem == null
                 || playbackState == Player.STATE_IDLE || playbackState == Player.STATE_ENDED
                 || attachedSurface == null || !attachedSurface.isValid()) return false;
+        if (MpvOptions.hasNativeDolbyPolicy() && wantsDolbyHardware()) {
+            int profile = selectedVideoDolbyProfile();
+            if (profile > 0) {
+                // Direct MediaCodec and FEL can log VO errors before mpv retries the
+                // configured renderer/base layer. Wait for hwdec-current or END_FILE.
+                dolbyHardwareProfile = profile;
+                videoOutputRecovery.clearFailure();
+                return false;
+            }
+        }
         // A missing size alone is not a GPU failure, and audio/cover-art-only files must not reload.
         if (!recoveryHasVideo) {
             for (int i = 0; i < trackListCount(); i++) {
@@ -1595,6 +1749,7 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
         if (driver == null) {
             outputReloadPending = false; awaitingOutputStart = false;
             try { MPVLib.INSTANCE.command(new String[]{"stop"}); } catch (RuntimeException ignored) { }
+            if (dolbyHardwareProfile > 0) return requestDolbyPlatformFallback(dolbyHardwareProfile);
             fail(new PlaybackException("MPV播放失败: 视频输出初始化失败，兼容 OpenGL 输出也不可用", null,
                     PlaybackException.ERROR_CODE_VIDEO_FRAME_PROCESSOR_INIT_FAILED));
             return true;
@@ -1697,57 +1852,58 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
     }
 
     private boolean applyDolbyPolicy() {
+        if (dolbyPlatformFallbackRequested) return true;
         int profile = selectedVideoDolbyProfile();
-        boolean hardDecode = decode == PlayerEngine.HARD;
-        boolean dolbyHwdecEnabled = PlayerSetting.isMpvDolbyHwdecEnabled();
-        if (profile < 0) return false;
-        if (MpvDolbyPolicy.shouldUsePlatformDecoder(hardDecode, dolbyHwdecEnabled, profile)) {
-            if (dolbyPlatformFallbackRequested) return true;
-            dolbyPlatformFallbackRequested = true;
-            MpvDolbyVisionException cause = new MpvDolbyVisionException(profile);
-            fail(new PlaybackException(cause.getMessage(), cause,
-                    PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED));
-            return true;
+        if (profile <= 0) {
+            // A temporarily detached surface can leave the video unselected.
+            if (dolbyHardwareProfile > 0 && propBoolean("current-tracks/video/selected")) dolbyHardwareProfile = -1;
+            return false;
         }
-        if (!MpvDolbyPolicy.shouldUseSoftwareDecoder(hardDecode, dolbyHwdecEnabled, profile)) return false;
-        if ("no".equals(dolbyDecoderOverride)) return false;
-        dolbyDecoderOverride = "no";
-        MpvLogCollector.log("MpvPlayer", "Dolby Vision profile " + profile
-                + ": reload with hwdec=no, vo=gpu-next");
-        if (profile == 7) {
-            MpvLogCollector.log("MpvPlayer", "Dolby Vision profile 7 enhancement layer is unsupported; using BL/RPU");
-        }
+        boolean software = dolbySoftwareOverride || MpvDecoderOptions.softwareVideoRequested(decode);
+        boolean enabled = PlayerSetting.isMpvDolbyHwdecEnabled();
+        dolbyHardwareProfile = enabled && !software ? profile : -1;
+        // FILE_LOADED and track notifications can precede the first decoded picture.
+        String hwdec = fileLoaded && !TextUtils.isEmpty(propString("video-dec-params/pixelformat", null))
+                ? propString("hwdec-current", "") : "";
+        MpvDolbyPolicy.Action action = MpvDolbyPolicy.action(profile, software, enabled,
+                MpvOptions.hasNativeDolbyPolicy(), hwdec);
+        if (action == MpvDolbyPolicy.Action.KEEP) return false;
+        if (action == MpvDolbyPolicy.Action.PLATFORM) return requestDolbyPlatformFallback(profile);
+        dolbySoftwareOverride = true;
         reloadForDecoderChange("Dolby Vision 软件解码", () ->
                 MpvOptions.applyDolbyVisionSoftwareDecode(videoOutputRecovery.driver("gpu-next")));
         return true;
     }
 
+    private boolean requestDolbyPlatformFallback(int profile) {
+        if (dolbyPlatformFallbackRequested) return true;
+        dolbyPlatformFallbackRequested = true;
+        MpvDolbyVisionException cause = new MpvDolbyVisionException(profile);
+        fail(new PlaybackException(cause.getMessage(), cause, PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED));
+        return true;
+    }
+
     private void restorePlaybackOptions() {
-        dolbyDecoderOverride = null;
+        dolbySoftwareOverride = false;
+        dolbyHardwareProfile = -1;
         dolbyPlatformFallbackRequested = false;
         try {
             MpvOptions.applyPlaybackDefaults(decode, videoOutputRecovery.openGlDriver());
+            MpvDecoderOptions.apply(decode);
         } catch (Throwable e) {
             MpvLogCollector.logError("MpvPlayer", "恢复默认视频输出失败: " + e.getMessage());
         }
     }
 
     private String activeVideoOutputDriver() {
-        return videoOutputRecovery.driver("no".equals(dolbyDecoderOverride) ? "gpu-next" : MpvOptions.videoOutputDriver());
+        return videoOutputRecovery.driver(dolbySoftwareOverride ? "gpu-next" : MpvOptions.videoOutputDriver());
     }
 
     private int selectedVideoDolbyProfile() {
-        try {
-            int count = trackListCount();
-            for (int i = 0; i < count; i++) {
-                String prefix = "track-list/" + i + "/";
-                if (!"video".equals(propString(prefix + "type", ""))) continue;
-                if (!propBoolean(prefix + "selected")) continue;
-                return propInt(prefix + "dolby-vision-profile", -1);
-            }
-        } catch (Throwable ignored) {
-        }
-        return -1;
+        int profile = propInt("current-tracks/video/dolby-vision-profile", -1);
+        int source = MpvOptions.hasNativeDolbyPolicy()
+                ? propInt("current-tracks/video/source-dolby-vision-profile", -1) : -1;
+        return MpvDolbyPolicy.sourceProfile(profile, source);
     }
 
     private void setVideoOutputInternal(Object output) {
@@ -1850,6 +2006,7 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
         }
         detachSurface(true);
         attachedSurface = surface;
+        videoSurfaceIsSurfaceView = surfaceHolder != null;
         this.ownsSurface = ownsSurface;
         renderedFirstFrame = false;
 
@@ -1859,6 +2016,7 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
 
         MPVLib.INSTANCE.attachSurface(surface);
         MPVLib.INSTANCE.setOptionString("force-window", "yes");
+        updateDirectOutput();
         updateSurfaceSize(width, height);
         if (TextUtils.isEmpty(pendingUrl)) MPVLib.INSTANCE.setPropertyString("vo", activeVideoOutputDriver());
         if (suspendedVideoTrack != null && fileLoaded) readPosition();
@@ -1894,6 +2052,8 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
         }
         attachedSurface = null;
         ownsSurface = false;
+        videoSurfaceIsSurfaceView = false;
+        updateDirectOutput();
     }
 
     private boolean restoreSuspendedVideoTrack() {
@@ -1987,6 +2147,8 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
             };
             case C.TRACK_TYPE_AUDIO -> switch (normalized) {
                 case "aac" -> MimeTypes.AUDIO_AAC;
+                case "amr_nb" -> MimeTypes.AUDIO_AMR_NB;
+                case "amr_wb" -> MimeTypes.AUDIO_AMR_WB;
                 case "ac3" -> MimeTypes.AUDIO_AC3;
                 case "eac3" -> MimeTypes.AUDIO_E_AC3;
                 case "dts" -> MimeTypes.AUDIO_DTS;
@@ -2072,8 +2234,9 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
 
     private void refreshTracksOnApplicationThread() {
         runForPlayback(() -> {
-            if (outputReloadPending) return;
+            if (outputReloadPending || awaitingOutputStart) return;
             readTracks();
+            if (fileLoaded && applyDolbyPolicy()) return;
             if (recoverVideoOutputIfNeeded()) return;
             invalidateState();
         });
