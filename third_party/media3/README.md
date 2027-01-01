@@ -6,12 +6,15 @@
 
 | 补丁 | SHA-256 |
 | --- | --- |
+| `video-renderer-factory.patch` | `f9aec419a66d6e7dfb1e36f1a35e2ea9f7b6c5732185859bc683d6eb56d20917` |
 | `paused-danmaku-toggle.patch` | `463eba72b1c56c19e38065a8d1f4476ed7a8e6b0d5bd39f0a8c05ceb47c169d7` |
 | `danmaku-render-index.patch` | `22343b0223dc63ebffe4e2f9ba76b408356269f172784597e799a6e38b212eda` |
 
+`video-renderer-factory.patch` 为 `DefaultRenderersFactory` 增加一个可覆盖的构造方法。应用可复用原有 MediaCodec 参数，在硬解兼容基础层时按需转换杜比视界动态元数据。未覆盖时仍使用原渲染器。
+
 `paused-danmaku-toggle.patch` 修复暂停播放时关闭弹幕再开启后，画面中有效弹幕没有重新建立的问题，改动 `libraries/ui_danmaku/src/main/java/androidx/media3/ui/danmaku/` 下的 `DanmakuController.java` 和 `DanmakuView.java`。
 
-`danmaku-render-index.patch` 改动同目录的 `DanmakuRenderPool.java`。分块在测量线程排序成数组，绘制时先检查首尾时间，再二分查询当前范围；历史分块不再逐帧创建 `subMap`、迭代器和装箱键，命中单个分块时不再重复排序。相同时间的输入顺序、查询起点排除/终点包含、回退、重测量与过期任务拦截保持一致。历史仍保留；查询仍遍历分块的首尾索引，不声称内存有界或整个查询与分块数无关。两份补丁保留原上游许可。
+`danmaku-render-index.patch` 改动同目录的 `DanmakuRenderPool.java`。分块在测量线程排序成数组，绘制时先检查首尾时间，再二分查询当前范围；历史分块不再逐帧创建 `subMap`、迭代器和装箱键，命中单个分块时不再重复排序。相同时间的输入顺序、查询起点排除/终点包含、回退、重测量与过期任务拦截保持一致。历史仍保留；查询仍遍历分块的首尾索引，不声称内存有界或整个查询与分块数无关。补丁均保留原上游许可。
 
 TV 根 `settings.gradle` 在 `includeBuild(MEDIA3_SOURCE_DIR)` 前调用 `apply_patches.py`。CI、现有本地构建模板和手工构建使用同一入口，无需在各工作流复制应用命令。也可对选定 checkout 显式预检/应用：
 
