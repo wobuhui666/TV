@@ -61,6 +61,7 @@ public final class ExoHighBitratePlaybackTest {
     private CorePlaybackActivity activity;
     private final JSONArray cases = new JSONArray();
     private File fixtureRoot;
+    private boolean allowRecovery;
     private long windowMs = 10_000;
 
     @Test(timeout = 1_500_000)
@@ -70,8 +71,10 @@ public final class ExoHighBitratePlaybackTest {
         String profile = InstrumentationRegistry.getArguments().getString("playback_profile",
                 regressionOnly ? "regression" : "comparison");
         fixtureRoot = new File(instrumentation.getTargetContext().getFilesDir(), "core-fixtures");
-        JSONObject manifest = new JSONObject(Files.readString(new File(fixtureRoot, "manifest.json").toPath()));
-        assertEquals(4, manifest.getJSONArray("files").length());
+        boolean emulator = profile.equals("api30");
+        boolean dolby = emulator || profile.equals("h3s");
+        JSONObject manifest = dolby ? new JSONObject() : new JSONObject(Files.readString(new File(fixtureRoot, "manifest.json").toPath()));
+        if (!dolby) assertEquals(4, manifest.getJSONArray("files").length());
         CoreFixtureServer.ensureStarted();
         activity = (CorePlaybackActivity) instrumentation.startActivitySync(new Intent(
                 instrumentation.getTargetContext(), CorePlaybackActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
@@ -90,6 +93,52 @@ public final class ExoHighBitratePlaybackTest {
                 Prefers.put("ai_subtitle_enabled", false); Prefers.put("audio_effect_preset", 0);
                 activity.view.setDanmakuEnabled(false);
             });
+            if (dolby) {
+                if (emulator) assertEquals(30, Build.VERSION.SDK_INT);
+                allowRecovery = emulator;
+                main(() -> {
+                    Prefers.put("dv7_hevc", false);
+                    com.fongmi.android.tv.player.engine.DecoderChoice.save(
+                            com.fongmi.android.tv.setting.PlayerSetting.ENGINE_EXO, C.TRACK_TYPE_VIDEO,
+                            com.fongmi.android.tv.player.engine.DecoderChoice.AUTO);
+                });
+                windowMs = 5500;
+                var args = InstrumentationRegistry.getArguments();
+                String plan = args.getString("sequence", "ABBA");
+                String pipeline = args.getString("pipeline", "production");
+                assertTrue(plan.matches("[AB]{1,6}"));
+                boolean texture = "1".equals(args.getString("texture"));
+                SystemClock.sleep(Integer.parseInt(args.getString("delay", "0")));
+                for (int trial = 0; trial < plan.length(); trial++) {
+                    runCase(plan.charAt(trial) == 'A' ? "base.mp4" : "fel.mp4", pipeline,
+                            texture, false, "none", trial);
+                }
+                assertEquals(plan.length(), cases.length());
+                for (int i = 0; i < cases.length(); i++) {
+                    JSONObject r = cases.getJSONObject(i);
+                    assertEquals(r.toString(), "measured", r.getString("status"));
+                    assertTrue(r.toString(), r.getLong("firstFrameMs") >= 0);
+                    assertTrue(r.toString(), r.getInt("decoderRenderedBuffers") > (emulator ? 20 : 50));
+                    assertTrue(r.toString(), r.getLong("positionAdvanceMs") > 3000);
+                    if (!pipeline.equals("production")) continue;
+                    if (!emulator) assertTrue(r.toString(), r.getBoolean("hardware"));
+                    assertTrue(r.toString(), r.getString("videoDecoder").toLowerCase(java.util.Locale.ROOT).contains("hevc"));
+                    if (plan.charAt(i) == 'A' || "1".equals(args.getString("hevcOnly"))) {
+                        assertEquals(r.toString(), "video/hevc", r.getString("inputMime"));
+                        assertEquals(r.toString(), 0, r.getInt("inputProfile"));
+                    } else {
+                        assertEquals(r.toString(), "video/dolby-vision", r.getString("inputMime"));
+                        assertEquals(r.toString(), 7, r.getInt("inputProfile"));
+                        if (emulator) {
+                            assertFalse(r.toString(), r.getString("dvOutput").equals("FEL"));
+                        } else if (Build.VERSION.SDK_INT < 33) {
+                            assertEquals(r.toString(), "BASE", r.getString("dvOutput"));
+                        }
+                    }
+                }
+                report.put("controlsPassed", true);
+                return;
+            }
             if (profile.equals("benchmark") || profile.equals("live")) {
                 windowMs = Long.parseLong(InstrumentationRegistry.getArguments().getString("playback_window_ms", "60000"));
                 assertTrue(windowMs >= 10_000 && windowMs <= 300_000);
@@ -198,6 +247,7 @@ public final class ExoHighBitratePlaybackTest {
         long beforeGc = runtimeStat("art.gc.gc-count"), beforeGcTime = runtimeStat("art.gc.gc-time");
         long started = SystemClock.elapsedRealtime();
         boolean ready = false;
+        boolean lateView = "1".equals(InstrumentationRegistry.getArguments().getString("lateView"));
         try {
             main(() -> {
                 if (nativeAss) assertTrue("Pinned native libass must be available for this comparison",
@@ -211,8 +261,10 @@ public final class ExoHighBitratePlaybackTest {
                                         .getConstructor(int.class, Player.Listener.class).newInstance(1, metrics);
                     } catch (ReflectiveOperationException failure) { throw new AssertionError(failure); }
                     player[0] = (ExoPlayer) engine[0].getPlayer();
-                    activity.view.setPlayer(player[0]);
-                    engine[0].bindPlayerView(activity.view);
+                    if (!lateView) {
+                        activity.view.setPlayer(player[0]);
+                        engine[0].bindPlayerView(activity.view);
+                    }
                 } else {
                     DefaultRenderersFactory renderers = new DefaultRenderersFactory(activity);
                     if (mode.equals("async_reference")) renderers.forceEnableMediaCodecAsynchronousQueueing();
@@ -225,7 +277,14 @@ public final class ExoHighBitratePlaybackTest {
                 }
                 player[0].setVolume(1f); // Exercise normal AudioTrack writes.
                 player[0].addAnalyticsListener(metrics);
-                player[0].setVideoFrameMetadataListener((pts, release, format, codecFormat) -> metrics.frame());
+                if ("1".equals(InstrumentationRegistry.getArguments().getString("noRate"))) {
+                    player[0].setVideoChangeFrameRateStrategy(C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF);
+                }
+                metrics.probe.start(player[0].getPlaybackLooper());
+                player[0].setVideoFrameMetadataListener((pts, release, format, codecFormat) -> {
+                    metrics.probe.frame(pts, release);
+                    metrics.frame();
+                });
                 metrics.startMs = SystemClock.elapsedRealtime();
                 if (engine[0] != null) engine[0].start(PlaySpec.from("stutter-" + file,
                         url, headers, MediaMetadata.EMPTY), live ? C.TIME_UNSET : 0);
@@ -233,14 +292,74 @@ public final class ExoHighBitratePlaybackTest {
                 if (nativeAss) player[0].setTrackSelectionParameters(player[0].getTrackSelectionParameters()
                         .buildUpon().setPreferredTextLanguage("en").build());
             });
+            if (lateView) {
+                long attachDeadline = SystemClock.elapsedRealtime() + 10_000;
+                boolean[] advanced = new boolean[1];
+                while (!advanced[0] && SystemClock.elapsedRealtime() < attachDeadline) {
+                    SystemClock.sleep(50);
+                    main(() -> advanced[0] = player[0].getCurrentPosition() > 1_000);
+                }
+                main(() -> {
+                    activity.view.setPlayer(player[0]);
+                    engine[0].bindPlayerView(activity.view);
+                });
+                assertTrue("Playback must have started before attachment", advanced[0]);
+            }
+            String[] retry = new String[]{"none"};
             long deadline = SystemClock.elapsedRealtime() + (live ? 90_000 : 20_000);
-            while (SystemClock.elapsedRealtime() < deadline && metrics.error == null) {
+            while (SystemClock.elapsedRealtime() < deadline) {
+                if (metrics.error != null) {
+                    if (!allowRecovery || !retry[0].equals("none")) break;
+                    main(() -> {
+                        var action = engine[0].handleError(metrics.error);
+                        retry[0] = metrics.videoDecoder + "/" + metrics.error.getErrorCodeName() + "/" + action.name();
+                        android.util.Log.i("HighBitrateMetrics", file + " retry=" + retry[0]);
+                        if (action != PlayerEngine.ErrorAction.DECODE_TRACK) return;
+                        assertEquals(PlaybackException.ERROR_CODE_DECODING_FAILED, metrics.error.errorCode);
+                        assertEquals("OMX.google.hevc.decoder", metrics.videoDecoder);
+                        activity.view.setPlayer(null);
+                        player[0] = (ExoPlayer) engine[0].rebuild();
+                        metrics.firstFrameMs = -1;
+                        metrics.error = null;
+                        metrics.videoDecoder = "unknown";
+                        metrics.inputProfile = -1;
+                        metrics.inputMime = null;
+                        activity.view.setPlayer(player[0]);
+                        engine[0].bindPlayerView(activity.view);
+                        player[0].addAnalyticsListener(metrics);
+                        player[0].setVideoFrameMetadataListener((pts, release, format, codecFormat) -> metrics.frame());
+                        engine[0].start(PlaySpec.from("stutter-" + file,
+                                url, headers, MediaMetadata.EMPTY), 0);
+                    });
+                    if (metrics.error != null) break;
+                }
                 boolean[] state = new boolean[1];
                 main(() -> state[0] = player[0].getPlaybackState() == Player.STATE_READY && metrics.firstFrameMs >= 0);
                 if (state[0]) { ready = true; break; }
                 SystemClock.sleep(100);
             }
             long preparationMs = SystemClock.elapsedRealtime() - started;
+            if (ready && "1".equals(InstrumentationRegistry.getArguments().getString("pauseSeek"))) {
+                main(() -> player[0].pause());
+                SystemClock.sleep(300);
+                long[] paused = new long[2];
+                main(() -> paused[0] = player[0].getCurrentPosition());
+                SystemClock.sleep(300);
+                main(() -> {
+                    paused[1] = player[0].getCurrentPosition();
+                    player[0].seekTo(1000);
+                    player[0].play();
+                });
+                assertTrue(Math.abs(paused[0] - paused[1]) < 50);
+                long resume = SystemClock.elapsedRealtime();
+                boolean[] playing = new boolean[1];
+                while (!playing[0] && SystemClock.elapsedRealtime() - resume < 5000) {
+                    SystemClock.sleep(50);
+                    main(() -> playing[0] = player[0].isPlaying() && player[0].getCurrentPosition() >= 1100);
+                }
+                assertTrue("Playback did not resume after seek", playing[0]);
+                android.util.Log.i("HighBitrateMetrics", "pauseSeekMs=" + (SystemClock.elapsedRealtime() - resume));
+            }
             long overlayPreparationMs = 0;
             if (!danmaku.equals("none") && ready) {
                 long overlayStarted = SystemClock.elapsedRealtime();
@@ -327,6 +446,12 @@ public final class ExoHighBitratePlaybackTest {
                     DecoderCounters counters = player[0].getVideoDecoderCounters();
                     if (counters != null) {
                         counters.ensureUpdated();
+                        result.put("initCount", counters.decoderInitCount)
+                                .put("releaseCount", counters.decoderReleaseCount)
+                                .put("dropIn", counters.droppedInputBufferCount)
+                                .put("dropTotal", counters.droppedBufferCount)
+                                .put("dropKey", counters.droppedToKeyframeCount)
+                                .put("maxDrop", counters.maxConsecutiveDroppedBufferCount);
                         result.put("decoderRenderedBuffers", counters.renderedOutputBufferCount - initialCounters[0])
                                 .put("decoderDroppedBuffers", counters.droppedBufferCount - initialCounters[1])
                                 .put("decoderSkippedBuffers", counters.skippedOutputBufferCount - initialCounters[2]);
@@ -335,10 +460,29 @@ public final class ExoHighBitratePlaybackTest {
                     if (nativeAss) assertTrue("ASS comparison must select text", result.getBoolean("selectedText"));
                 } catch (Exception failure) { throw new AssertionError(failure); }
             });
+            if (engine[0] instanceof ExoPlayerEngine) {
+                var field = ExoPlayerEngine.class.getDeclaredField("decodeFallback");
+                field.setAccessible(true);
+                var fallback = (ExoDecodeFallback) field.get(engine[0]);
+                result.put("initialErrorAndAction", retry[0]);
+                result.put("dvOutput", fallback.getDolby().getOutput().name());
+                result.put("inputProfile", metrics.inputProfile);
+                result.put("inputMime", metrics.inputMime);
+                result.put("codecs", metrics.codecs);
+                boolean hw = false;
+                if (Build.VERSION.SDK_INT >= 29) {
+                    for (var codec : new android.media.MediaCodecList(android.media.MediaCodecList.ALL_CODECS).getCodecInfos()) {
+                        if (codec.getName().equals(metrics.videoDecoder)) hw = codec.isHardwareAccelerated() && !codec.isSoftwareOnly();
+                    }
+                }
+                result.put("hardware", hw);
+            }
+            metrics.probe.record(result);
             cases.put(result);
             if (activeCount != null) assertTrue("Danmaku comparison must draw active items: " + result, activeRange[1] > 0);
-            android.util.Log.i("HighBitrateMetrics", result.toString());
+            android.util.Log.i("HighBitrateMetrics", file + " trace saved");
         } finally {
+            metrics.probe.stop();
             main(() -> {
                 if (overlay[0] != null) {
                     try { overlay[0].getClass().getMethod("release").invoke(overlay[0]); }
@@ -401,8 +545,12 @@ public final class ExoHighBitratePlaybackTest {
     private void main(Runnable job) { instrumentation.runOnMainSync(job); }
 
     private static final class Metrics implements Player.Listener, AnalyticsListener {
+        final TimingProbe probe = new TimingProbe();
+        @Override public void onVideoEnabled(EventTime t, DecoderCounters c) { probe.counters = c; }
         volatile PlaybackException error;
         String videoDecoder = "unknown", audioDecoder = "unknown";
+        int inputProfile;
+        String inputMime, codecs;
         int width, height, dropped, buffering, underruns;
         float fps;
         long maxAudioFeedGapMs;
@@ -440,10 +588,98 @@ public final class ExoHighBitratePlaybackTest {
         @Override public void onVideoDecoderInitialized(EventTime time, String name, long when, long duration) { videoDecoder = name; }
         @Override public void onAudioDecoderInitialized(EventTime time, String name, long when, long duration) { audioDecoder = name; }
         @Override public void onVideoInputFormatChanged(EventTime time, Format format, DecoderReuseEvaluation reuse) {
+            inputMime = format.sampleMimeType;
+            codecs = format.codecs;
+            var dv = DolbyVisionRoute.Companion.from(format);
+            inputProfile = dv == null ? 0 : dv.getProfile();
             width = format.width; height = format.height; fps = format.frameRate;
         }
         @Override public void onDroppedVideoFrames(EventTime time, int count, long elapsed) { dropped += count; }
         @Override public void onAudioUnderrun(EventTime time, int bytes, long duration, long elapsed) { underruns++; maxAudioFeedGapMs = Math.max(maxAudioFeedGapMs, elapsed); }
+    }
+
+    private static final class TimingProbe implements Runnable {
+        final long[][] frames = new long[256][3];
+        final long[][] samples = new long[400][8];
+        final ArrayList<String> blocked = new ArrayList<>();
+        volatile int count;
+        volatile DecoderCounters counters;
+        volatile boolean done;
+        volatile long beat;
+        int size;
+        long epoch;
+        Thread playback, watcher;
+        android.os.Handler handler;
+        final Runnable pulse = new Runnable() {
+            public void run() {
+                beat = System.nanoTime();
+                if (!done) handler.postDelayed(this, 35);
+            }
+        };
+
+        void start(android.os.Looper looper) {
+            epoch = System.nanoTime();
+            playback = looper.getThread();
+            handler = new android.os.Handler(looper);
+            watcher = new Thread(this, "FrameWatch");
+            watcher.start();
+        }
+
+        void frame(long pts, long release) {
+            int n = count;
+            if (n >= frames.length) return;
+            long[] f = frames[n];
+            f[0] = System.nanoTime(); f[1] = pts; f[2] = release;
+            count = n + 1;
+        }
+
+        @Override public void run() {
+            while (!done && size < samples.length) {
+                SystemClock.sleep(30);
+                DecoderCounters c = counters;
+                int n = count;
+                if (n == 0 || c == null || done) continue;
+                if (size == 0) handler.post(pulse);
+                long now = System.nanoTime();
+                c.ensureUpdated();
+                long[] s = samples[size++];
+                s[0] = (now - epoch) / 1000;
+                s[1] = (now - frames[n - 1][0]) / 1000;
+                s[2] = beat == 0 ? -1 : (now - beat) / 1000;
+                s[3] = c.queuedInputBufferCount;
+                s[4] = c.renderedOutputBufferCount;
+                s[5] = c.droppedBufferCount;
+                s[6] = c.skippedOutputBufferCount;
+                s[7] = n;
+                if (s[1] > 110000 && blocked.size() < 14) {
+                    var stack = playback.getStackTrace();
+                    StringBuilder text = new StringBuilder().append(s[0]).append(" ");
+                    for (int i = 0; i < Math.min(stack.length, 15); i++) {
+                        text.append(stack[i].toString()).append(" / ");
+                    }
+                    blocked.add(text.toString());
+                }
+            }
+        }
+
+        void stop() {
+            done = true;
+            if (handler != null) handler.removeCallbacks(pulse);
+        }
+
+        void record(JSONObject result) throws Exception {
+            stop();
+            if (watcher == null) return;
+            watcher.join(1500);
+            JSONArray fs = new JSONArray(), cs = new JSONArray();
+            int limit = count;
+            for (int i = 0; i < limit; i++) {
+                long[] f = frames[i];
+                fs.put(new JSONArray().put((f[0] - epoch) / 1000).put(f[1]).put((f[2] - f[0]) / 1000));
+            }
+            for (int i = 0; i < size; i++) cs.put(new JSONArray(samples[i]));
+            result.put("framesUs", fs).put("counterSamples", cs).put("stackSamples", new JSONArray(blocked));
+        }
     }
 
     private static final class UiFrames implements Choreographer.FrameCallback {
