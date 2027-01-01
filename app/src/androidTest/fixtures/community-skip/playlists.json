@@ -2,6 +2,162 @@
   "schema": "tv.community-skip-playlist-fixture.v1",
   "cases": [
     {
+      "caseId": "blue-box",
+      "scope": "synthetic",
+      "title": "青之箱第二季",
+      "year": "2026",
+      "typeName": "日韩动漫",
+      "flags": [
+        {
+          "name": "分季样例",
+          "episodes": [
+            "第01集",
+            "第12集",
+            "第13集"
+          ]
+        }
+      ],
+      "probes": [
+        {
+          "flagIndex": 0,
+          "episodeIndex": 0,
+          "expectIdentity": "MATCHED",
+          "expectedTmdbId": 207347,
+          "expectedSeason": 1,
+          "expectedEpisode": 26,
+          "expectedParsedSeason": 2
+        },
+        {
+          "flagIndex": 0,
+          "episodeIndex": 1,
+          "expectIdentity": "MATCHED",
+          "expectedTmdbId": 207347,
+          "expectedSeason": 1,
+          "expectedEpisode": 37,
+          "expectedParsedSeason": 2
+        },
+        {
+          "flagIndex": 0,
+          "episodeIndex": 2,
+          "expectIdentity": "REJECT"
+        }
+      ]
+    },
+    {
+      "caseId": "frieren",
+      "scope": "synthetic",
+      "title": "葬送的芙莉莲 第二季",
+      "year": "2026",
+      "typeName": "日韩动漫",
+      "flags": [
+        {
+          "name": "分季样例",
+          "episodes": [
+            "第1话",
+            "第10话"
+          ]
+        }
+      ],
+      "probes": [
+        {
+          "flagIndex": 0,
+          "episodeIndex": 0,
+          "expectIdentity": "MATCHED",
+          "expectedTmdbId": 209867,
+          "expectedSeason": 1,
+          "expectedEpisode": 29,
+          "expectedParsedSeason": 2
+        },
+        {
+          "flagIndex": 0,
+          "episodeIndex": 1,
+          "expectIdentity": "MATCHED",
+          "expectedTmdbId": 209867,
+          "expectedSeason": 1,
+          "expectedEpisode": 38,
+          "expectedParsedSeason": 2
+        }
+      ]
+    },
+    {
+      "caseId": "jujutsu",
+      "scope": "synthetic",
+      "title": "咒术回战 第二季",
+      "year": "2023",
+      "typeName": "日韩动漫",
+      "flags": [
+        {
+          "name": "分季样例",
+          "episodes": [
+            "01"
+          ]
+        }
+      ],
+      "probes": [
+        {
+          "flagIndex": 0,
+          "episodeIndex": 0,
+          "expectIdentity": "MATCHED",
+          "expectedTmdbId": 95479,
+          "expectedSeason": 1,
+          "expectedEpisode": 25,
+          "expectedParsedSeason": 2
+        }
+      ]
+    },
+    {
+      "caseId": "demon-slayer",
+      "scope": "synthetic",
+      "title": "鬼灭之刃第二季",
+      "year": "2021",
+      "typeName": "日韩动漫",
+      "flags": [
+        {
+          "name": "分季样例",
+          "episodes": [
+            "第18集"
+          ]
+        }
+      ],
+      "probes": [
+        {
+          "flagIndex": 0,
+          "episodeIndex": 0,
+          "expectIdentity": "MATCHED",
+          "expectedTmdbId": 85937,
+          "expectedSeason": 3,
+          "expectedEpisode": 11,
+          "expectedParsedSeason": 2
+        }
+      ]
+    },
+    {
+      "caseId": "spy-family",
+      "scope": "synthetic",
+      "title": "间谍过家家 第二季",
+      "year": "2023",
+      "typeName": "日韩动漫",
+      "flags": [
+        {
+          "name": "分季样例",
+          "episodes": [
+            "S02E01"
+          ]
+        }
+      ],
+      "probes": [
+        {
+          "flagIndex": 0,
+          "episodeIndex": 0,
+          "expectIdentity": "MATCHED",
+          "expectedTmdbId": 120089,
+          "expectedSeason": 2,
+          "expectedEpisode": 1,
+          "expectedParsedSeason": 2
+        }
+      ]
+    },
+    {
       "caseId": "lianhua",
       "sourceIndex": 15,
       "sourceName": "非凡｜无广(JX)",
@@ -887,12 +1043,86 @@
         {
           "flagIndex": 0,
           "episodeIndex": 0,
+          "expectIdentity": "MATCHED",
+          "expectedTmdbId": 154770,
+          "expectedSeason": 1,
+          "expectedEpisode": 38
+        },
+        {
+          "flagIndex": 0,
+          "episodeIndex": 4,
           "expectIdentity": "REJECT"
+        },
+        {
+          "flagIndex": 0,
+          "episodeIndex": 5,
+          "expectIdentity": "MATCHED",
+          "expectedTmdbId": 154770,
+          "expectedSeason": 1,
+          "expectedEpisode": 42
+        },
+        {
+          "flagIndex": 0,
+          "episodeIndex": 9,
+          "expectIdentity": "REJECT"
+        },
+        {
+          "flagIndex": 0,
+          "episodeIndex": 10,
+          "expectIdentity": "MATCHED",
+          "expectedTmdbId": 154770,
+          "expectedSeason": 1,
+          "expectedEpisode": 45
+        },
+        {
+          "flagIndex": 0,
+          "episodeIndex": 11,
+          "expectIdentity": "MATCHED",
+          "expectedTmdbId": 154770,
+          "expectedSeason": 1,
+          "expectedEpisode": 46
         },
         {
           "flagIndex": 1,
           "episodeIndex": 0,
+          "expectIdentity": "MATCHED",
+          "expectedTmdbId": 154770,
+          "expectedSeason": 1,
+          "expectedEpisode": 38
+        },
+        {
+          "flagIndex": 1,
+          "episodeIndex": 4,
           "expectIdentity": "REJECT"
+        },
+        {
+          "flagIndex": 1,
+          "episodeIndex": 5,
+          "expectIdentity": "MATCHED",
+          "expectedTmdbId": 154770,
+          "expectedSeason": 1,
+          "expectedEpisode": 42
+        },
+        {
+          "flagIndex": 1,
+          "episodeIndex": 9,
+          "expectIdentity": "REJECT"
+        },
+        {
+          "flagIndex": 1,
+          "episodeIndex": 10,
+          "expectIdentity": "MATCHED",
+          "expectedTmdbId": 154770,
+          "expectedSeason": 1,
+          "expectedEpisode": 45
+        },
+        {
+          "flagIndex": 1,
+          "episodeIndex": 11,
+          "expectIdentity": "MATCHED",
+          "expectedTmdbId": 154770,
+          "expectedSeason": 1,
+          "expectedEpisode": 46
         }
       ]
     },

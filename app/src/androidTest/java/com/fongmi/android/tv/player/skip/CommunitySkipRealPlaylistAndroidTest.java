@@ -250,7 +250,7 @@ public final class CommunitySkipRealPlaylistAndroidTest {
                         parsed == null ? null : parsed.season());
             }
             long identityStart = SystemClock.elapsedRealtime();
-            EpisodeIdentity identity = realIdentity(media, episode);
+            EpisodeIdentity identity = realIdentity(media, flag, episode);
             stage.put("identityMs", SystemClock.elapsedRealtime() - identityStart)
                     .put("identityStatus", identity == null ? expectation.equals("REJECT") ? "REJECTED" : "UNCONFIRMED" : "MATCHED");
             if (expectation.equals("MATCHED")) {
@@ -319,12 +319,13 @@ public final class CommunitySkipRealPlaylistAndroidTest {
         }
     }
 
-    private EpisodeIdentity realIdentity(Vod media, Episode episode) throws Exception {
+    private EpisodeIdentity realIdentity(Vod media, Flag flag, Episode episode) throws Exception {
         EpisodeIdentityResolver resolver = new EpisodeIdentityResolver(tmdbKey);
         Future<EpisodeIdentity> lookup = worker.submit(() -> {
             observeWorker();
             return resolver.resolve(media.getId(), media.getName(), media.getYear(), media.getTypeName(),
-                    episode.getName(), !episode.isGeneratedLabel());
+                    episode.getName(), !episode.isGeneratedLabel(),
+                    CommunitySkipRuntime.continuousEpisodeCount(media.getName(), flag.getEpisodes()));
         });
         try { return lookup.get(12, TimeUnit.SECONDS); }
         finally { resolver.cancel(); if (!lookup.isDone()) lookup.cancel(true); }
