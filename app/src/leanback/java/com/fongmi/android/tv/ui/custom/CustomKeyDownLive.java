@@ -18,6 +18,7 @@ public class CustomKeyDownLive extends GestureDetector.SimpleOnGestureListener {
     private final StringBuilder text;
     private final Listener listener;
     private final PendingSeek pendingSeek;
+    private final SeekKeySequence centerKeys = new SeekKeySequence();
     private final SeekKeySequence seekKeys = new SeekKeySequence();
 
     private final Runnable runnable = new Runnable() {
@@ -68,17 +69,21 @@ public class CustomKeyDownLive extends GestureDetector.SimpleOnGestureListener {
             onSeekKey(event);
             return;
         }
-        if (KeyUtil.isActionDown(event)) cancelSeek();
+        if (KeyUtil.isActionDown(event)) {
+            if (event.getRepeatCount() == 0) cancelSeek();
+            if (KeyUtil.isEnterKey(event)) centerKeys.down(event.getKeyCode(), event.getDeviceId(), event.getDownTime(), event.getRepeatCount());
+        }
         if (KeyUtil.isActionDown(event) && KeyUtil.isUpKey(event)) {
             listener.onKeyUp();
         } else if (KeyUtil.isActionDown(event) && KeyUtil.isDownKey(event)) {
             listener.onKeyDown();
         } else if (KeyUtil.isActionUp(event) && KeyUtil.isDigitKey(event)) {
-            onKeyDown(event.getKeyCode());
+            if (!event.isCanceled()) onKeyDown(event.getKeyCode());
         } else if (KeyUtil.isActionUp(event) && KeyUtil.isEnterKey(event)) {
-            listener.onKeyCenter();
+            if (centerKeys.up(event.getKeyCode(), event.getDeviceId(), event.getDownTime()) && !event.isCanceled()) listener.onKeyCenter();
         } else if (KeyUtil.isMenuKey(event) || event.isLongPress() && KeyUtil.isEnterKey(event)) {
-            listener.onMenu();
+            centerKeys.clear();
+            if (!event.isCanceled()) listener.onMenu();
         }
     }
 
@@ -162,6 +167,7 @@ public class CustomKeyDownLive extends GestureDetector.SimpleOnGestureListener {
     }
 
     public void cancelSeek() {
+        centerKeys.clear();
         seekKeys.clear();
         pendingSeek.clear();
     }

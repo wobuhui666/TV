@@ -7,7 +7,6 @@ import android.os.Handler;
 import androidx.annotation.NonNull;
 import androidx.media3.common.AudioAttributes;
 import androidx.media3.common.C;
-import androidx.media3.common.DolbyVisionOutputPolicy;
 import androidx.media3.common.Format;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.MimeTypes;
@@ -52,6 +51,8 @@ import com.fongmi.android.tv.ai.subtitle.AiAudioTrackBufferSizeProvider;
 import com.fongmi.android.tv.ai.subtitle.AiSubtitleRuntime;
 import com.fongmi.android.tv.ai.subtitle.AiSubtitleSettings;
 import com.fongmi.android.tv.ai.subtitle.PcmTapAudioProcessor;
+import com.fongmi.android.tv.player.engine.DecoderChoice;
+import com.fongmi.android.tv.player.engine.DecoderMode;
 import com.fongmi.android.tv.player.engine.PlayerEngine;
 import com.fongmi.android.tv.player.track.LangUtil;
 import com.fongmi.android.tv.setting.PlayerSetting;
@@ -100,26 +101,37 @@ public class ExoUtil {
         return extras.keySet().stream().filter(key -> extras.getString(key) != null).collect(Collectors.toMap(key -> key, extras::getString));
     }
 
+    private static DecoderChoice decoderChoice(int decode, @C.TrackType int type) {
+        // A temporary software retry keeps the existing FFmpeg-first policy for this track.
+        return decode == PlayerEngine.SOFT ? new DecoderChoice(DecoderMode.FFMPEG)
+                : DecoderChoice.get(PlayerSetting.ENGINE_EXO, type);
+    }
+
+    private static boolean softwareOnly(DecoderChoice choice) {
+        return choice.getMode() == DecoderMode.SOFTWARE || choice.getMode() == DecoderMode.FFMPEG;
+    }
+
     static int effectiveAudioDecode(int audioDecode) {
-        return audioDecode == PlayerEngine.SOFT || PlayerSetting.isAudioPrefer() ? PlayerEngine.SOFT : PlayerEngine.HARD;
+        return softwareOnly(decoderChoice(audioDecode, C.TRACK_TYPE_AUDIO)) ? PlayerEngine.SOFT : PlayerEngine.HARD;
     }
 
     static int effectiveVideoDecode(int videoDecode) {
-        return videoDecode == PlayerEngine.SOFT || PlayerSetting.isVideoPrefer() ? PlayerEngine.SOFT : PlayerEngine.HARD;
+        return softwareOnly(decoderChoice(videoDecode, C.TRACK_TYPE_VIDEO)) ? PlayerEngine.SOFT : PlayerEngine.HARD;
     }
 
     static boolean isTunnelingActive(int audioDecode, int videoDecode) {
-        return isTunnelingActive(effectiveAudioDecode(audioDecode) == PlayerEngine.SOFT,
-                effectiveVideoDecode(videoDecode) == PlayerEngine.SOFT);
+        return isTunnelingActive(decoderChoice(audioDecode, C.TRACK_TYPE_AUDIO),
+                decoderChoice(videoDecode, C.TRACK_TYPE_VIDEO));
     }
 
-    static boolean isTunnelingActive(boolean softwareAudio, boolean softwareVideo) {
-        return !softwareAudio && !softwareVideo && PlayerSetting.isTunnelingEnabled()
+    private static boolean isTunnelingActive(DecoderChoice audio, DecoderChoice video) {
+        return audio.getAutomatic() && video.getAutomatic() && PlayerSetting.isTunnelingEnabled()
                 && !com.fongmi.android.tv.setting.AudioEffectSetting.enabled();
     }
 
-    private static int getRenderMode(boolean software) {
-        return software ? DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER : DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON;
+    private static int getRenderMode(DecoderChoice choice) {
+        return choice.getMode() == DecoderMode.FFMPEG ? DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER
+                : DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON;
     }
 
     static TrackSelector buildTrackSelector(int decode) {
@@ -127,18 +139,18 @@ public class ExoUtil {
     }
 
     static TrackSelector buildTrackSelector(int audioDecode, int videoDecode) {
-        int effectiveAudio = effectiveAudioDecode(audioDecode);
-        int effectiveVideo = effectiveVideoDecode(videoDecode);
-        boolean softwareAudio = effectiveAudio == PlayerEngine.SOFT;
-        boolean softwareVideo = effectiveVideo == PlayerEngine.SOFT;
+        DecoderChoice audio = decoderChoice(audioDecode, C.TRACK_TYPE_AUDIO);
+        DecoderChoice video = decoderChoice(videoDecode, C.TRACK_TYPE_VIDEO);
+        boolean softwareAudio = softwareOnly(audio);
+        boolean softwareVideo = softwareOnly(video);
         DecodeTrackSelector trackSelector = softwareAudio || softwareVideo
                 ? new SoftwareTrackSelector(App.get(), softwareAudio, softwareVideo) : new DecodeTrackSelector(App.get());
-        trackSelector.setRendererDecodePreferences(getDecodeMode(effectiveAudio), getDecodeMode(effectiveVideo));
+        trackSelector.setRendererDecodePreferences(getDecodeMode(audio), getDecodeMode(video));
         DefaultTrackSelector.Parameters.Builder builder = trackSelector.buildUponParameters();
         if (PlayerSetting.isPreferAAC()) builder.setPreferredAudioMimeType(MimeTypes.AUDIO_AAC);
         else if (PlayerSetting.isAv3a()) builder.setPreferredAudioMimeType(MimeTypes.AUDIO_AV3A);
         builder.setPreferredTextLanguages(LangUtil.getPreferredTextLanguages(LangUtil.getLocale()));
-        builder.setTunnelingEnabled(isTunnelingActive(softwareAudio, softwareVideo));
+        builder.setTunnelingEnabled(isTunnelingActive(audio, video));
         if (softwareAudio) builder.setAudioOffloadPreferences(AudioOffloadPreferences.DEFAULT);
         trackSelector.setParameters(builder.build());
         return trackSelector;
@@ -159,31 +171,46 @@ public class ExoUtil {
 
     static RenderersFactory buildPlaybackRenderersFactory(int audioDecode, int videoDecode, ExoAudioSpectrum spectrum,
             @androidx.annotation.Nullable Hdr10DecodeCompatibility hdr10, boolean capabilitiesOnly) {
-        boolean softwareAudio = effectiveAudioDecode(audioDecode) == PlayerEngine.SOFT;
-        boolean softwareVideo = effectiveVideoDecode(videoDecode) == PlayerEngine.SOFT;
-        return buildRenderersFactory(softwareAudio, softwareVideo, capabilitiesOnly ? null : spectrum, hdr10, capabilitiesOnly);
+        return buildPlaybackRenderersFactory(audioDecode, videoDecode, spectrum, hdr10, capabilitiesOnly, new DolbyVisionRecovery());
     }
 
-    private static @C.DecodeMode int getDecodeMode(int decode) {
-        return decode == PlayerEngine.HARD ? C.DECODE_HARDWARE : C.DECODE_SOFTWARE;
+    static RenderersFactory buildPlaybackRenderersFactory(int audioDecode, int videoDecode, ExoAudioSpectrum spectrum,
+            @androidx.annotation.Nullable Hdr10DecodeCompatibility hdr10, boolean capabilitiesOnly, DolbyVisionRecovery dolby) {
+        return buildRenderersFactory(decoderChoice(audioDecode, C.TRACK_TYPE_AUDIO),
+                decoderChoice(videoDecode, C.TRACK_TYPE_VIDEO), capabilitiesOnly ? null : spectrum, hdr10, capabilitiesOnly, dolby);
+    }
+
+    private static @C.DecodeMode int getDecodeMode(DecoderChoice choice) {
+        // In this Media3 fork DECODE_HARDWARE prefers the MediaCodec renderer. For SOFTWARE
+        // its codec list is already limited to platform software decoders by softwareCodecSelector.
+        return choice.getMode() == DecoderMode.FFMPEG ? C.DECODE_SOFTWARE : C.DECODE_HARDWARE;
     }
 
     /** Side-effect-free renderers factory for capability queries (PreCache / Preload). */
     static RenderersFactory buildRenderersFactory() {
-        boolean softwareAudio = PlayerSetting.isAudioPrefer();
-        boolean softwareVideo = PlayerSetting.isVideoPrefer();
-        return buildRenderersFactory(softwareAudio, softwareVideo, null, null, true);
+        return buildPlaybackRenderersFactory(PlayerEngine.HARD, PlayerEngine.HARD, null, null, true);
     }
 
-    private static RenderersFactory buildRenderersFactory(boolean softwareAudio, boolean softwareVideo,
+    private static RenderersFactory buildRenderersFactory(DecoderChoice audio, DecoderChoice video,
             ExoAudioSpectrum spectrum, @androidx.annotation.Nullable Hdr10DecodeCompatibility hdr10,
-            boolean capabilitiesOnly) {
-        boolean tunnelingActive = isTunnelingActive(softwareAudio, softwareVideo);
+            boolean capabilitiesOnly, DolbyVisionRecovery dolby) {
+        boolean softwareAudio = softwareOnly(audio);
+        boolean softwareVideo = softwareOnly(video);
+        boolean tunnelingActive = isTunnelingActive(audio, video);
+        // A named audio decoder requires PCM, otherwise Media3 may bypass the selected codec.
+        boolean requirePcm = softwareAudio || !audio.getAutomatic();
+        boolean forceHevc = PlayerSetting.isDv7HevcFallback();
         DefaultRenderersFactory factory = new DefaultRenderersFactory(App.get()) {
+            @Override
+            protected MediaCodecVideoRenderer buildMediaCodecVideoRenderer(MediaCodecVideoRenderer.Builder builder) {
+                if (softwareVideo) return super.buildMediaCodecVideoRenderer(builder);
+                return new DolbyVisionVideoRenderer(builder, App.get(), forceHevc, dolby, video);
+            }
+
             @Override
             protected void buildVideoRenderers(Context context, int extensionRendererMode, MediaCodecSelector mediaCodecSelector, boolean enableDecoderFallback, Handler eventHandler, VideoRendererEventListener eventListener, long allowedVideoJoiningTimeMs, ArrayList<Renderer> out) {
                 int first = out.size();
-                super.buildVideoRenderers(context, getRenderMode(softwareVideo), mediaCodecSelector, enableDecoderFallback,
+                super.buildVideoRenderers(context, getRenderMode(video), mediaCodecSelector, enableDecoderFallback,
                         eventHandler, eventListener, allowedVideoJoiningTimeMs, out);
                 if (softwareVideo || tunnelingActive) return;
                 boolean rockchip = RockchipVideoCompatibility.isAffectedDevice();
@@ -201,12 +228,12 @@ public class ExoUtil {
 
             @Override
             protected AudioSink buildAudioSink(@NonNull Context context, boolean enableFloatOutput, boolean enableAudioOutputPlaybackParams) {
-                return ExoUtil.buildAudioSink(context, enableFloatOutput, enableAudioOutputPlaybackParams, softwareAudio, spectrum, capabilitiesOnly);
+                return ExoUtil.buildAudioSink(context, enableFloatOutput, enableAudioOutputPlaybackParams, requirePcm, spectrum, capabilitiesOnly);
             }
 
             @Override
             protected void buildAudioRenderers(Context context, int extensionRendererMode, MediaCodecSelector mediaCodecSelector, boolean enableDecoderFallback, AudioSink audioSink, Handler eventHandler, AudioRendererEventListener eventListener, ArrayList<Renderer> out) {
-                super.buildAudioRenderers(context, getRenderMode(softwareAudio), mediaCodecSelector, enableDecoderFallback, audioSink, eventHandler, eventListener, out);
+                super.buildAudioRenderers(context, getRenderMode(audio), mediaCodecSelector, enableDecoderFallback, audioSink, eventHandler, eventListener, out);
                 // AV3A is opt-in (default off) and its native library loads lazily. When the setting
                 // is off, or libav3aJNI is unavailable on this device, the renderer chain is identical
                 // to stock, so machines without AV3A support are unaffected. This renderer only claims
@@ -216,11 +243,9 @@ public class ExoUtil {
                 }
             }
         };
-        // Exo keeps its Profile-7 fallback independent from MPV's hwdec codec allow-list.
-        boolean dv7 = PlayerSetting.isDv7HevcFallback();
         return factory.setEnableDecoderFallback(true)
-                .setMediaCodecSelector(softwareCodecSelector(MediaCodecSelector.DEFAULT, softwareAudio, softwareVideo))
-                .setDolbyVisionOutputPolicy(dv7 ? DolbyVisionOutputPolicy.ASSUME_UNSUPPORTED : DolbyVisionOutputPolicy.AUTO)
+                .setMediaCodecSelector(new PreferredCodecSelector(
+                        softwareCodecSelector(MediaCodecSelector.DEFAULT, softwareAudio, softwareVideo), audio, video))
                 .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON);
     }
 
