@@ -65,8 +65,13 @@ final class MpvOptions {
         set("icc-cache-dir", cacheDir.getAbsolutePath());
         set("profile", "fast");
         set("vo", videoOutputDriver());
+        // This is an MPV option, so it must be configured before init. Surface
+        // callbacks may repeat the request after init, but cannot enable it
+        // there on runtimes that reject post-init option changes.
+        set("android-prefer-direct-video-output", PlayerSetting.isMpvDirectVideoOutput() ? "yes" : "no");
         applyVideoOutputOptions();
         applyHdrHint();
+        applyDolbyVisionFeatures();
         applyDecode(decode);
         set("hwdec-codecs", HWDEC_CODECS);
         set("ao", "audiotrack,opensles");
@@ -115,6 +120,22 @@ final class MpvOptions {
     static void applyDolbyVisionSoftwareDecode(String driver) {
         MPVLib.INSTANCE.setPropertyString("hwdec", "no");
         MPVLib.INSTANCE.setPropertyString("vo", driver);
+    }
+
+    /**
+     * Enable the native FongMi Dolby Vision paths when the bundled runtime exports them.
+     * The options were added after the first FFmpeg 9 bundle, so probing the return code
+     * avoids claiming HDR10+ or FEL on older installations.
+     */
+    private static void applyDolbyVisionFeatures() {
+        MpvNativeFeatures.setOptionalOption("demuxer-dovi-hdr10plus", "yes");
+        MpvNativeFeatures.setOptionalOption("android-dovi-fel", "auto");
+    }
+
+    /** Called when both video and transparent OSD surfaces are attached. */
+    static boolean setDirectVideoOutput(boolean enabled) {
+        return MpvNativeFeatures.setOptionalOption(
+                "android-prefer-direct-video-output", enabled ? "yes" : "no");
     }
 
     /** Recreate the VO in the existing native player, keeping demux/network options intact. */

@@ -259,7 +259,7 @@ public class ExoPlayerEngine implements PlayerEngine {
             player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
                     .setPreferredTextLanguages(LangUtil.getPreferredTextLanguages(locale)).build());
         }
-        MediaItem item = MediaItemFactory.from(spec);
+        MediaItem item = MediaItemFactory.forExo(spec);
         if (next.hdr10 != null) next.hdr10.begin(item);
         subtitles.activate(item);
         androidx.media3.exoplayer.source.MediaSource prepared = next.take(item);
@@ -273,7 +273,7 @@ public class ExoPlayerEngine implements PlayerEngine {
     }
 
     @Override public boolean preload(PlaySpec spec, long position) {
-        next.preload(MediaItemFactory.from(spec), position);
+        next.preload(MediaItemFactory.forExo(spec), position);
         return true;
     }
 

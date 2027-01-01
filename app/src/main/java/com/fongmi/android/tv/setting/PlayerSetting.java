@@ -3,7 +3,11 @@ package com.fongmi.android.tv.setting;
 import android.content.Intent;
 import android.provider.Settings;
 
+import androidx.media3.common.C;
+
 import com.fongmi.android.tv.App;
+import com.fongmi.android.tv.player.engine.DecoderChoice;
+import com.fongmi.android.tv.player.engine.DecoderMode;
 import com.github.catvod.utils.Prefers;
 
 public class PlayerSetting {
@@ -45,6 +49,14 @@ public class PlayerSetting {
 
     public static boolean isMpv() {
         return getEngine() == ENGINE_MPV;
+    }
+
+    public static boolean isMpvDirectVideoOutput() {
+        return Prefers.getBoolean("output_mpv_direct_video_output", false);
+    }
+
+    public static void putMpvDirectVideoOutput(boolean enabled) {
+        Prefers.put("output_mpv_direct_video_output", enabled);
     }
 
     public static boolean isMpvGpuNext() {
@@ -208,7 +220,7 @@ public class PlayerSetting {
     }
 
     public static void putAudioPrefer(boolean audioPrefer) {
-        Prefers.put("audio_prefer", audioPrefer);
+        DecoderChoice.save(ENGINE_EXO, C.TRACK_TYPE_AUDIO, new DecoderChoice(audioPrefer ? DecoderMode.FFMPEG : DecoderMode.AUTO));
     }
 
     public static boolean isVideoPrefer() {
@@ -216,7 +228,7 @@ public class PlayerSetting {
     }
 
     public static void putVideoPrefer(boolean videoPrefer) {
-        Prefers.put("video_prefer", videoPrefer);
+        DecoderChoice.save(ENGINE_EXO, C.TRACK_TYPE_VIDEO, new DecoderChoice(videoPrefer ? DecoderMode.FFMPEG : DecoderMode.AUTO));
     }
 
     public static boolean isPreferAAC() {

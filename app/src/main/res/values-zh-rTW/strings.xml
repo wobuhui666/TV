@@ -318,11 +318,6 @@
     <string name="times">倍</string>
     <string name="lines">行</string>
 
-    <string-array name="select_decode">
-        <item>軟解</item>
-        <item>硬解</item>
-    </string-array>
-
     <string-array name="select_size">
         <item>小</item>
         <item>中</item>

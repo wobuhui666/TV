@@ -319,11 +319,6 @@
     <string name="times">times</string>
     <string name="lines">lines</string>
 
-    <string-array name="select_decode">
-        <item>Soft</item>
-        <item>Hard</item>
-    </string-array>
-
     <string-array name="select_engine">
         <item>EXO</item>
         <item>MPV</item>

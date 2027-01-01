@@ -65,7 +65,7 @@ import is.xyz.mpv.MPVLib.MpvLogLevel;
 import is.xyz.mpv.MPVNode;
 
 @UnstableApi
-final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, MPVLib.LogObserver, AudioSpectrumSource {
+public final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, MPVLib.LogObserver, AudioSpectrumSource {
 
     private static final int[] SELECTABLE_TRACK_TYPES = {C.TRACK_TYPE_VIDEO, C.TRACK_TYPE_AUDIO, C.TRACK_TYPE_TEXT};
     private static final Object NATIVE_LOCK = new Object();
@@ -145,6 +145,10 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
     private int decode;
     private @Nullable String dolbyDecoderOverride;
     private boolean dolbyPlatformFallbackRequested;
+    private @Nullable SurfaceView osdSurfaceView;
+    private @Nullable SurfaceHolder.Callback osdSurfaceCallback;
+    private boolean osdSurfaceAttached;
+    private boolean videoSurfaceIsSurfaceView;
     private final MpvAudioSpectrum spectrum = new MpvAudioSpectrum();
 
     @Override
@@ -176,6 +180,72 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
         this.pendingSeekAfterLoadMs = C.TIME_UNSET;
         this.volume = 1f;
         initialize();
+    }
+
+    /**
+     * Called reflectively by Media3's PlayerView when the MPV runtime supports a
+     * transparent OSD surface. The old bridge simply has no matching JNI method,
+     * in which case the configured GPU path remains active.
+     */
+    public void setOsdSurfaceView(SurfaceView view) {
+        runOnApplicationThread(() -> setOsdSurfaceViewInternal(view));
+    }
+
+    /** Removes the transparent OSD plane owned by {@code view}. */
+    public void clearOsdSurfaceView(@Nullable SurfaceView view) {
+        runOnApplicationThread(() -> {
+            if (view != null && view != osdSurfaceView) return;
+            clearOsdSurfaceViewInternal();
+        });
+    }
+
+    private void setOsdSurfaceViewInternal(SurfaceView view) {
+        if (view == null) return;
+        if (view == osdSurfaceView) {
+            attachOsdSurfaceIfReady();
+            return;
+        }
+        clearOsdSurfaceViewInternal();
+        osdSurfaceView = view;
+        osdSurfaceCallback = new SurfaceHolder.Callback() {
+            @Override public void surfaceCreated(SurfaceHolder holder) { attachOsdSurfaceIfReady(); }
+            @Override public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
+                attachOsdSurfaceIfReady();
+                if (width > 0 && height > 0) MPVLib.INSTANCE.setPropertyString("android-osd-surface-size", width + "x" + height);
+            }
+            @Override public void surfaceDestroyed(SurfaceHolder holder) { MpvNativeFeatures.detachOsdSurface(); osdSurfaceAttached = false; }
+        };
+        view.getHolder().addCallback(osdSurfaceCallback);
+        attachOsdSurfaceIfReady();
+    }
+
+    private void attachOsdSurfaceIfReady() {
+        if (osdSurfaceView == null) return;
+        Surface surface = osdSurfaceView.getHolder().getSurface();
+        if (surface == null || !surface.isValid()) return;
+        boolean attached = osdSurfaceAttached
+                ? MpvNativeFeatures.replaceOsdSurface(surface)
+                : MpvNativeFeatures.attachOsdSurface(surface);
+        osdSurfaceAttached = attached;
+        if (attached) {
+            MpvOptions.setDirectVideoOutput(PlayerSetting.isMpvDirectVideoOutput() && videoSurfaceIsSurfaceView
+                    && attachedSurface != null && attachedSurface.isValid());
+            Rect frame = osdSurfaceView.getHolder().getSurfaceFrame();
+            if (frame.width() > 0 && frame.height() > 0) {
+                MPVLib.INSTANCE.setPropertyString("android-osd-surface-size", frame.width() + "x" + frame.height());
+            }
+        }
+    }
+
+    private void clearOsdSurfaceViewInternal() {
+        if (osdSurfaceView != null && osdSurfaceCallback != null) {
+            osdSurfaceView.getHolder().removeCallback(osdSurfaceCallback);
+        }
+        if (osdSurfaceAttached) MpvNativeFeatures.detachOsdSurface();
+        osdSurfaceAttached = false;
+        osdSurfaceCallback = null;
+        osdSurfaceView = null;
+        MpvOptions.setDirectVideoOutput(false);
     }
 
     void start(PlaySpec spec, long startPositionMs, int decode, boolean playWhenReady) {
@@ -372,6 +442,7 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
         }
         try {
             clearVideoOutputInternal(null);
+            clearOsdSurfaceViewInternal();
         } catch (Throwable ignored) {
         }
         try {
@@ -634,6 +705,10 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
         boolean ownsNative = false;
         boolean initialized = false;
         try {
+            boolean modern = MpvDecoderOptions.requiresModernEngine()
+                    || PlayerSetting.isMpvDirectVideoOutput();
+            int runtime = MpvNativeFeatures.selectRuntime(context, modern);
+            MpvLogCollector.log("MpvPlayer", "native runtime=" + (runtime > 0 ? "fongmi" : "compat"));
             createNative(context);
             ownsNative = true;
             MpvLogCollector.log("MpvPlayer", "MPVLib.create 完成");
@@ -1727,6 +1802,7 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
         dolbyPlatformFallbackRequested = false;
         try {
             MpvOptions.applyPlaybackDefaults(decode, videoOutputRecovery.openGlDriver());
+            MpvDecoderOptions.apply(decode);
         } catch (Throwable e) {
             MpvLogCollector.logError("MpvPlayer", "恢复默认视频输出失败: " + e.getMessage());
         }
@@ -1807,6 +1883,7 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
     private void attachHolderSurface(SurfaceHolder holder) {
         Surface surface = holder.getSurface();
         if (surface == null || !surface.isValid()) return;
+        videoSurfaceIsSurfaceView = true;
         Rect frame = holder.getSurfaceFrame();
         attachSurface(surface, frame.width(), frame.height(), false);
     }
@@ -1817,6 +1894,7 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
             @Override
             public void onSurfaceTextureAvailable(SurfaceTexture surfaceTexture, int width, int height) {
                 if (view != textureView) return;
+                videoSurfaceIsSurfaceView = false;
                 attachSurface(new Surface(surfaceTexture), width, height, true);
             }
 
@@ -1859,6 +1937,9 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
 
         MPVLib.INSTANCE.attachSurface(surface);
         MPVLib.INSTANCE.setOptionString("force-window", "yes");
+        if (osdSurfaceAttached) {
+            MpvOptions.setDirectVideoOutput(PlayerSetting.isMpvDirectVideoOutput() && videoSurfaceIsSurfaceView);
+        }
         updateSurfaceSize(width, height);
         if (TextUtils.isEmpty(pendingUrl)) MPVLib.INSTANCE.setPropertyString("vo", activeVideoOutputDriver());
         if (suspendedVideoTrack != null && fileLoaded) readPosition();
@@ -1886,6 +1967,7 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
             MPVLib.INSTANCE.setPropertyString("vo", "null");
             MPVLib.INSTANCE.setOptionString("force-window", "no");
             MPVLib.INSTANCE.detachSurface();
+            if (osdSurfaceAttached) MpvOptions.setDirectVideoOutput(false);
         } catch (RuntimeException e) {
             MpvLogCollector.logError("MpvPlayer", "分离Surface异常: " + e.getMessage());
         }
@@ -1894,6 +1976,7 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
         }
         attachedSurface = null;
         ownsSurface = false;
+        videoSurfaceIsSurfaceView = false;
     }
 
     private boolean restoreSuspendedVideoTrack() {
@@ -1987,6 +2070,8 @@ final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObserver, 
             };
             case C.TRACK_TYPE_AUDIO -> switch (normalized) {
                 case "aac" -> MimeTypes.AUDIO_AAC;
+                case "amr_nb" -> MimeTypes.AUDIO_AMR_NB;
+                case "amr_wb" -> MimeTypes.AUDIO_AMR_WB;
                 case "ac3" -> MimeTypes.AUDIO_AC3;
                 case "eac3" -> MimeTypes.AUDIO_E_AC3;
                 case "dts" -> MimeTypes.AUDIO_DTS;
