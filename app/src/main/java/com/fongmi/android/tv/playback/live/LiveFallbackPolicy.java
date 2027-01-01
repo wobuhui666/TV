@@ -23,16 +23,17 @@ class LiveFallbackPolicy {
     }
 
     void playbackEnded() {
-        if (host.isPlayerLive()) checkNext();
+        LivePlayRequest active = state.getActiveRequest();
+        if (host.isPlayerLive() || (active != null && active.isCatchup())) checkNext();
         else controller.nextChannel();
     }
 
     private void checkNext() {
         Channel channel = state.getChannel();
         if (channel == null) return;
-        EpgData data = host.getNextEpgData(channel);
+        EpgData data = LiveEpgPolicy.next(channel, host.getZoneId(), state.getActiveRequest());
         if (data != null && controller.selectEpg(data)) return;
-        data = host.getCurrentEpgData(channel);
+        data = LiveEpgPolicy.current(channel, host.getZoneId());
         if (data != null) host.renderEpgSelection(channel, data);
         controller.refresh();
     }

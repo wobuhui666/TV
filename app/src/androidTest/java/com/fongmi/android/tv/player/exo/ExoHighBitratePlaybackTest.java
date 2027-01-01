@@ -70,8 +70,8 @@ public final class ExoHighBitratePlaybackTest {
         String profile = InstrumentationRegistry.getArguments().getString("playback_profile",
                 regressionOnly ? "regression" : "comparison");
         fixtureRoot = new File(instrumentation.getTargetContext().getFilesDir(), "core-fixtures");
-        JSONObject manifest = new JSONObject(Files.readString(new File(fixtureRoot, "manifest.json").toPath()));
-        assertEquals(4, manifest.getJSONArray("files").length());
+        JSONObject manifest = profile.equals("h3s") ? new JSONObject() : new JSONObject(Files.readString(new File(fixtureRoot, "manifest.json").toPath()));
+        if (!profile.equals("h3s")) assertEquals(4, manifest.getJSONArray("files").length());
         CoreFixtureServer.ensureStarted();
         activity = (CorePlaybackActivity) instrumentation.startActivitySync(new Intent(
                 instrumentation.getTargetContext(), CorePlaybackActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
@@ -90,6 +90,27 @@ public final class ExoHighBitratePlaybackTest {
                 Prefers.put("ai_subtitle_enabled", false); Prefers.put("audio_effect_preset", 0);
                 activity.view.setDanmakuEnabled(false);
             });
+            if (profile.equals("h3s")) {
+                windowMs = 5500;
+                runCase("base.mp4", "production", false, false, "none", 0);
+                runCase("fel.mp4", "production", false, false, "none", 0);
+                for (int i = 0; i < cases.length(); i++) {
+                    JSONObject r = cases.getJSONObject(i);
+                    assertEquals(r.toString(), "measured", r.getString("status"));
+                    assertTrue(r.toString(), r.getInt("decoderRenderedBuffers") > 50);
+                    assertTrue(r.toString(), r.getLong("positionAdvanceMs") > 3000);
+                    assertTrue(r.toString(), r.getBoolean("hardware"));
+                    if (i == 1) {
+                        assertEquals(r.toString(), 7, r.getInt("inputProfile"));
+                        if (Build.VERSION.SDK_INT < 33) {
+                            assertEquals(r.toString(), "BASE", r.getString("dvOutput"));
+                            assertTrue(r.toString(), r.getString("videoDecoder").contains("hevc"));
+                        }
+                    }
+                }
+                report.put("controlsPassed", true);
+                return;
+            }
             if (profile.equals("benchmark") || profile.equals("live")) {
                 windowMs = Long.parseLong(InstrumentationRegistry.getArguments().getString("playback_window_ms", "60000"));
                 assertTrue(windowMs >= 10_000 && windowMs <= 300_000);
@@ -335,6 +356,22 @@ public final class ExoHighBitratePlaybackTest {
                     if (nativeAss) assertTrue("ASS comparison must select text", result.getBoolean("selectedText"));
                 } catch (Exception failure) { throw new AssertionError(failure); }
             });
+            if (engine[0] instanceof ExoPlayerEngine) {
+                var field = ExoPlayerEngine.class.getDeclaredField("decodeFallback");
+                field.setAccessible(true);
+                var fallback = (ExoDecodeFallback) field.get(engine[0]);
+                result.put("dvOutput", fallback.getDolby().getOutput().name());
+                result.put("inputProfile", metrics.inputProfile);
+                result.put("inputMime", metrics.inputMime);
+                result.put("codecs", metrics.codecs);
+                boolean hw = false;
+                if (Build.VERSION.SDK_INT >= 29) {
+                    for (var codec : new android.media.MediaCodecList(android.media.MediaCodecList.ALL_CODECS).getCodecInfos()) {
+                        if (codec.getName().equals(metrics.videoDecoder)) hw = codec.isHardwareAccelerated() && !codec.isSoftwareOnly();
+                    }
+                }
+                result.put("hardware", hw);
+            }
             cases.put(result);
             if (activeCount != null) assertTrue("Danmaku comparison must draw active items: " + result, activeRange[1] > 0);
             android.util.Log.i("HighBitrateMetrics", result.toString());
@@ -403,6 +440,8 @@ public final class ExoHighBitratePlaybackTest {
     private static final class Metrics implements Player.Listener, AnalyticsListener {
         volatile PlaybackException error;
         String videoDecoder = "unknown", audioDecoder = "unknown";
+        int inputProfile;
+        String inputMime, codecs;
         int width, height, dropped, buffering, underruns;
         float fps;
         long maxAudioFeedGapMs;
@@ -440,6 +479,10 @@ public final class ExoHighBitratePlaybackTest {
         @Override public void onVideoDecoderInitialized(EventTime time, String name, long when, long duration) { videoDecoder = name; }
         @Override public void onAudioDecoderInitialized(EventTime time, String name, long when, long duration) { audioDecoder = name; }
         @Override public void onVideoInputFormatChanged(EventTime time, Format format, DecoderReuseEvaluation reuse) {
+            inputMime = format.sampleMimeType;
+            codecs = format.codecs;
+            var dv = DolbyVisionRoute.Companion.from(format);
+            inputProfile = dv == null ? 0 : dv.getProfile();
             width = format.width; height = format.height; fps = format.frameRate;
         }
         @Override public void onDroppedVideoFrames(EventTime time, int count, long elapsed) { dropped += count; }

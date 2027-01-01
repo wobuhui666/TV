@@ -77,7 +77,7 @@ public class ExoPlayerEngine implements PlayerEngine {
         this.subtitles = new com.fongmi.android.tv.player.subtitle.AdvancedSubtitleController();
         this.preloadCoordinator = new PreloadCoordinator();
         this.decodeFallback = new ExoDecodeFallback(decode);
-        this.next = new NextMediaPreload(decode, decode, listener, subtitles, preloadCoordinator);
+        this.next = new NextMediaPreload(decode, decode, listener, subtitles, preloadCoordinator, decodeFallback.getDolby());
         this.subtitleLocale = LangUtil.getLocale();
         this.player = next.player;
         player.addListener(formatListener);
@@ -131,7 +131,7 @@ public class ExoPlayerEngine implements PlayerEngine {
         subtitles.release();
         subtitles = new com.fongmi.android.tv.player.subtitle.AdvancedSubtitleController();
         next = new NextMediaPreload(decodeFallback.getAudioDecode(), decodeFallback.getVideoDecode(),
-                listener, subtitles, preloadCoordinator);
+                listener, subtitles, preloadCoordinator, decodeFallback.getDolby());
         subtitleLocale = LangUtil.getLocale();
         player = next.player;
         player.addListener(formatListener);
@@ -147,6 +147,7 @@ public class ExoPlayerEngine implements PlayerEngine {
 
     @Override
     public boolean resetDecodeFallback() {
+        if (decode == SOFT) return setDecode(HARD);
         return decodeFallback.reset();
     }
 
@@ -197,6 +198,10 @@ public class ExoPlayerEngine implements PlayerEngine {
 
     @Override
     public ErrorAction handleError(PlaybackException e) {
+        if (decode == HARD && decodeFallback.getDolby().retryFelFailure(e)) {
+            DiagnosticLog.record("exo-video", "FEL unavailable, retrying hardware base layer");
+            return ErrorAction.RETRY_DOLBY_BASE;
+        }
         if (ExoTunnelFallback.shouldFallback(ExoUtil.isTunnelingActive(decodeFallback.getAudioDecode(), decodeFallback.getVideoDecode()), e.errorCode)) {
             return ErrorAction.TUNNEL;
         }
@@ -245,6 +250,13 @@ public class ExoPlayerEngine implements PlayerEngine {
                 ? ExoUtil.effectiveAudioDecode(decodeFallback.getAudioDecode())
                 : ExoUtil.effectiveVideoDecode(decodeFallback.getVideoDecode());
         if (effective == SOFT) return ErrorAction.FATAL;
+        if (type == C.TRACK_TYPE_VIDEO && (rendererError.rendererFormat == null
+                || MimeTypes.VIDEO_DOLBY_VISION.equals(rendererError.rendererFormat.sampleMimeType))
+                && decodeFallback.getDolby().retryHardware()) {
+            DiagnosticLog.record("exo-video", "Retry Dolby Vision on hardware base layer, plain="
+                    + decodeFallback.getDolby().getPlainOnly());
+            return ErrorAction.RETRY_DOLBY_BASE;
+        }
         if (!decodeFallback.tryFallback(type)) return ErrorAction.FATAL;
         DiagnosticLog.record("playback", "decoderFallback track="
                 + (type == C.TRACK_TYPE_AUDIO ? "audio" : "video"));
@@ -259,7 +271,7 @@ public class ExoPlayerEngine implements PlayerEngine {
             player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
                     .setPreferredTextLanguages(LangUtil.getPreferredTextLanguages(locale)).build());
         }
-        MediaItem item = MediaItemFactory.from(spec);
+        MediaItem item = MediaItemFactory.forExo(spec);
         if (next.hdr10 != null) next.hdr10.begin(item);
         subtitles.activate(item);
         androidx.media3.exoplayer.source.MediaSource prepared = next.take(item);
@@ -273,7 +285,7 @@ public class ExoPlayerEngine implements PlayerEngine {
     }
 
     @Override public boolean preload(PlaySpec spec, long position) {
-        next.preload(MediaItemFactory.from(spec), position);
+        next.preload(MediaItemFactory.forExo(spec), position);
         return true;
     }
 

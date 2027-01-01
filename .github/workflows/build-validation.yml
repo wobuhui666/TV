@@ -166,7 +166,7 @@ jobs:
           case "$VALIDATION_TASK" in
             test) tasks=(:catvod:testDebugUnitTest :quickjs:testDebugUnitTest :app:testLeanbackArm64_v8aDebugUnitTest) ;;
             lint) tasks=(:app:lintLeanbackArm64_v8aDebug) ;;
-            tv) tasks=(:app:assembleLeanbackArm64_v8aDebug) ;;
+            tv) tasks=(:app:assembleLeanbackArm64_v8aDebug :app:assembleLeanbackArm64_v8aDebugAndroidTest) ;;
             mobile) tasks=(:app:assembleMobileArm64_v8aDebug) ;;
             *) exit 1 ;;
           esac
@@ -184,6 +184,36 @@ jobs:
         with:
           name: agent-${{ env.VALIDATION_TASK }}-${{ github.run_id }}
           path: app/build/outputs/apk/${{ env.VALIDATION_TASK == 'tv' && 'leanback' || 'mobile' }}Arm64_v8a/debug/*.apk
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload companion device tests for the isolated TV package
+        if: matrix.package == 'agent' && env.VALIDATION_TASK == 'tv'
+        uses: actions/upload-artifact@v4
+        with:
+          name: h3s-tests-${{ github.run_id }}
+          path: app/build/outputs/apk/androidTest/leanbackArm64_v8a/debug/*.apk
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Prepare synthetic HEVC and dual-layer P7 samples
+        if: matrix.package == 'agent' && env.VALIDATION_TASK == 'tv'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v ffmpeg; then
+            sudo apt-get update
+            sudo apt-get -y install --no-install-recommends ffmpeg
+          fi
+          python3 tools/testing/h3s_samples.py artifacts/h3s
+          sha256sum artifacts/h3s/*.mp4
+
+      - name: Upload the matching silent test clips
+        if: matrix.package == 'agent' && env.VALIDATION_TASK == 'tv'
+        uses: actions/upload-artifact@v4
+        with:
+          name: h3s-media-${{ github.run_id }}
+          path: artifacts/h3s/*.mp4
           if-no-files-found: error
           retention-days: 7
 
