@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_mpv_direct_video_output">视频直出</string>
+    <string name="decoder_setting">解码器设置</string>
+    <string name="decoder_tab_video">视频</string>
+    <string name="decoder_tab_audio">音频</string>
+    <string name="decoder_mode_auto">自动</string>
+    <string name="decoder_mode_auto_detail">由播放器选择兼容的解码器</string>
+    <string name="decoder_mode_hardware">硬件</string>
+    <string name="decoder_mode_hardware_detail">优先使用硬件加速解码器</string>
+    <string name="decoder_mode_software">软件</string>
+    <string name="decoder_mode_software_detail">优先使用系统软件解码器</string>
+    <string name="decoder_mode_ffmpeg">FFmpeg</string>
+    <string name="decoder_mode_ffmpeg_detail">使用内置 FFmpeg 解码器</string>
+    <string name="decoder_preferred">解码器名称</string>
+    <string name="decoder_preferred_detail">选择指定的解码器组件</string>
+    <string name="decoder_mode_unavailable">没有可用的兼容解码模式</string>
+    <string name="decoder_preferred_unavailable">没有可用的兼容解码器名称</string>
+    <string name="decoder_reopen">重新打开播放以应用解码器</string>
+</resources>

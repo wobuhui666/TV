@@ -2,6 +2,7 @@ package com.fongmi.android.tv.player.media;
 
 import android.net.Uri;
 
+import androidx.annotation.Nullable;
 import androidx.media3.common.C;
 import androidx.media3.common.MediaMetadata;
 
@@ -10,9 +11,11 @@ import com.fongmi.android.tv.bean.Drm;
 import com.fongmi.android.tv.bean.Result;
 import com.fongmi.android.tv.bean.Sub;
 import com.fongmi.android.tv.bean.Timeshift;
+import com.fongmi.android.tv.player.PlaybackReporter;
 import com.fongmi.android.tv.player.util.PlayerHelper;
 import com.fongmi.android.tv.setting.Setting;
 import com.fongmi.android.tv.utils.UrlUtil;
+import com.github.catvod.utils.Auth;
 import com.google.common.net.HttpHeaders;
 
 import java.util.ArrayList;
@@ -31,6 +34,9 @@ public class PlaySpec {
     private String url;
     private Drm drm;
     private Timeshift timeshift;
+    private transient Auth.Context smbAuth;
+    private transient PlaybackReporter.Target playbackReporter;
+    private int isoEditionIndex = C.INDEX_UNSET;
 
     private PlaySpec(String key, String url, Map<String, String> headers, String format, Drm drm, List<Sub> subs, List<Danmaku> danmakus, MediaMetadata metadata) {
         this.key = key;
@@ -50,18 +56,24 @@ public class PlaySpec {
     public static PlaySpec from(Result result, String key, MediaMetadata metadata) {
         PlaySpec spec = new PlaySpec(key, result.getRealUrl(), result.getHeader(), result.getFormat(), result.getDrm(), result.getSubs(), result.getDanmaku(), metadata);
         spec.timeshift = result.getTimeshift();
+        spec.smbAuth = result.getSmbAuth();
+        spec.playbackReporter = result.getPlaybackReporter();
         return spec;
     }
 
     public static PlaySpec fromParse(Result result, String key, MediaMetadata metadata) {
         PlaySpec spec = new PlaySpec(key, null, null, result.getFormat(), result.getDrm(), result.getSubs(), result.getDanmaku(), metadata);
         spec.timeshift = result.getTimeshift();
+        spec.smbAuth = result.getSmbAuth();
+        spec.playbackReporter = result.getPlaybackReporter();
         return spec;
     }
 
     public PlaySpec withSource(String url, String format, Map<String, String> headers) {
         PlaySpec result = new PlaySpec(key, url, headers, format, drm, subs, danmakus, metadata);
         result.timeshift = timeshift;
+        result.smbAuth = smbAuth;
+        result.playbackReporter = playbackReporter;
         return result;
     }
 
@@ -82,11 +94,29 @@ public class PlaySpec {
     }
 
     public void setUrl(String url) {
+        if (!java.util.Objects.equals(this.url, url)) isoEditionIndex = C.INDEX_UNSET;
         this.url = url;
+    }
+
+    public int getIsoEditionIndex() {
+        return isoEditionIndex;
+    }
+
+    public void setIsoEditionIndex(int index) {
+        isoEditionIndex = index;
     }
 
     public Uri getUri() {
         return UrlUtil.uri(url);
+    }
+
+    public Auth.Context getSmbAuth() {
+        return smbAuth;
+    }
+
+    @Nullable
+    public PlaybackReporter.Target getPlaybackReporter() {
+        return playbackReporter;
     }
 
     public Map<String, String> getHeaders() {
