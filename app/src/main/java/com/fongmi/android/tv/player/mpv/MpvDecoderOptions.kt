@@ -5,6 +5,7 @@ import androidx.media3.common.C
 import androidx.media3.common.MimeTypes
 import com.fongmi.android.tv.player.engine.DecoderChoice
 import com.fongmi.android.tv.player.engine.DecoderMode
+import com.fongmi.android.tv.player.engine.DecoderOptions
 import com.fongmi.android.tv.player.engine.PlayerEngine
 import com.fongmi.android.tv.setting.PlayerSetting
 import `is`.xyz.mpv.MPVLib
@@ -28,20 +29,34 @@ object MpvDecoderOptions {
         }
     }
 
-    fun supportsCodec(mime: String?) = mime in codecs
-    fun canSelect(name: String, mime: String?) = mime != null && systemDecoders[name]?.contains(mime) == true
-    @JvmStatic fun names(): List<String> = systemDecoders.keys.sorted()
+    private fun matchesType(type: Int, mime: String) =
+        mime.startsWith(if (type == C.TRACK_TYPE_VIDEO) "video/" else "audio/")
 
-    @JvmStatic fun names(type: Int): List<String> = systemDecoders
-        .filterValues { types -> types.any { MimeTypes.getTrackType(it) == type } }
-        .keys.sorted()
+    // The bundled modern runtime can apply these preferences on reopen even if the
+    // current compatibility runtime only supports switching video to hwdec=no.
+    internal fun forTrack(type: Int, mime: String?, decoders: Map<String, Set<String>> = systemDecoders): DecoderOptions {
+        val names = if (mime != null && mime in codecs && matchesType(type, mime)) {
+            decoders.filterValues { mime in it }.keys.sorted()
+        } else emptyList()
+        val modes = mutableListOf(DecoderMode.AUTO)
+        if (names.isNotEmpty()) {
+            modes.add(DecoderMode.HARDWARE)
+            if (type == C.TRACK_TYPE_AUDIO) modes.add(DecoderMode.SOFTWARE)
+        }
+        if (type == C.TRACK_TYPE_VIDEO || mime != null) modes.add(DecoderMode.FFMPEG)
+        return DecoderOptions(modes, names)
+    }
 
     @JvmStatic fun requiresModernEngine(): Boolean =
-        !choice(C.TRACK_TYPE_AUDIO).automatic || !choice(C.TRACK_TYPE_VIDEO).automatic
+        requiresModernEngine(choice(C.TRACK_TYPE_AUDIO), choice(C.TRACK_TYPE_VIDEO))
+
+    internal fun requiresModernEngine(audio: DecoderChoice, video: DecoderChoice) =
+        !audio.automatic || (!video.automatic && video.mode != DecoderMode.FFMPEG)
 
     @JvmStatic fun choice(type: Int): DecoderChoice {
         val saved = DecoderChoice.get(PlayerSetting.ENGINE_MPV, type)
-        return if (saved.name.isEmpty() || saved.name in names(type)) saved else DecoderChoice.AUTO
+        if (saved.name.isEmpty()) return saved
+        return if (mappings(type, saved.name, systemDecodersFor(saved.name)).isEmpty()) DecoderChoice.AUTO else saved
     }
 
     @JvmStatic fun hasNativeModes(type: Int): Boolean {
@@ -51,9 +66,8 @@ object MpvDecoderOptions {
 
     /** The native key/value lists are keyed by FFmpeg codec, never by Android MIME. */
     internal fun mappings(type: Int, name: String, supportedTypes: Set<String>): String =
-        codecs.filterKeys { mime ->
-            mime in supportedTypes && (if (type == C.TRACK_TYPE_VIDEO) mime.startsWith("video/") else mime.startsWith("audio/"))
-        }.values.joinToString(",") { "$it=$name" }
+        codecs.filterKeys { it in supportedTypes && matchesType(type, it) }
+            .values.joinToString(",") { "$it=$name" }
 
     private fun applyTrack(type: Int, choice: DecoderChoice) {
         if (!hasNativeModes(type)) return
@@ -67,6 +81,18 @@ object MpvDecoderOptions {
 
     private fun systemDecodersFor(name: String) =
         if (name.isEmpty()) emptySet() else systemDecoders[name].orEmpty()
+
+    @JvmStatic fun softwareVideoRequested(decode: Int): Boolean =
+        decode == PlayerEngine.SOFT || when (choice(C.TRACK_TYPE_VIDEO).mode) {
+            DecoderMode.SOFTWARE, DecoderMode.FFMPEG -> true
+            else -> false
+        }
+
+    @JvmStatic fun useSoftwareVideo() {
+        // Clear any named video component without touching audio or the saved preference.
+        applyTrack(C.TRACK_TYPE_VIDEO, DecoderChoice(DecoderMode.FFMPEG))
+        MPVLib.setPropertyString("hwdec", "no")
+    }
 
     @JvmStatic fun apply(decode: Int) {
         // A retry is scoped to the current item. Do not force a rejected component again.

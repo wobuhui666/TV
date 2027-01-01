@@ -11,5 +11,5 @@
   "libassCommit": "cd8fce77b7d7886cee431d8a8b168779df518596",
   "license": "GPL-2.0-or-later",
   "architectures": ["arm64-v8a", "armeabi-v7a"],
-  "integration": "The archive is retained byte-for-byte. The app's existing extended JNI bridge and split FFmpeg runtime remain the compatibility path. mpv/build.gradle supplies a small runtime selector that loads this official libmpv plus its libffmpeg only when the user selects a named decoder or MPV direct video output."
+  "integration": "The archive is retained byte-for-byte. The app's existing extended JNI bridge and split FFmpeg runtime remain the compatibility path. mpv/build.gradle supplies a small runtime selector that selects this libmpv for direct output or decoder preferences that need its options. Exo also uses libffmpeg separately for Dolby Vision metadata conversion."
 }

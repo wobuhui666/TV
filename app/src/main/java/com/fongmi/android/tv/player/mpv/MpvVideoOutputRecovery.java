@@ -12,10 +12,9 @@ final class MpvVideoOutputRecovery {
     static boolean isContextFailure(String prefix, String text) {
         if (prefix == null || text == null) return false;
         String source = prefix.toLowerCase(Locale.ROOT), message = text.toLowerCase(Locale.ROOT);
+        // mediacodec_embed requests its own GPU fallback. Let mpv try it first.
         return (source.equals("vo/gpu") || source.startsWith("vo/gpu-next"))
                 && message.contains("failed initializing any suitable gpu context")
-                || source.equals("vo/mediacodec_embed")
-                && (message.contains("direct mediacodec") || message.contains("surface output"))
                 || source.equals("cplayer") && (message.contains("error opening/initializing vo window")
                 || message.contains("error opening/initializing the vo window"));
     }

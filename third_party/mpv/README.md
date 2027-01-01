@@ -11,11 +11,20 @@ options.
 
 The application keeps the existing split FFmpeg and extended JNI bridge as its
 compatibility runtime. A small loader in the `mpv` module forwards the stable
-libmpv client ABI to the optional archive only when a user selected a named MPV
-decoder or enabled MPV direct video output. This avoids replacing the HiSilicon
-NV21 and Mali workarounds used by the default X20 path. The modern runtime is
-never mixed with the old FFmpeg libraries. Its `libffmpeg.so` is loaded only as
-the dependency of the selected modern `libmpv`.
+libmpv client ABI to the new runtime when direct output is enabled or a selected
+decoder needs its options. Automatic mode and FFmpeg video alone retain the
+compatibility runtime, including the HiSilicon NV21 and Mali workarounds.
+Preferences that require a runtime change take effect when MPV is reopened.
+The two runtimes share the newer libc++ but keep their FFmpeg objects separate.
+
+The Exo renderer also opens the bundled `libffmpeg.so` independently for its
+`dovi_rpu` bitstream filter. It converts dynamic metadata only on clear PQ
+streams with a compatible base layer (P7, P8.1 or P10.1), an HDR10+ display
+and an HDR10+ hardware decoder. MediaCodec still decodes the pictures. A
+failed filter leaves the input intact. A native DV decoder error can retry
+the hardware base layer, and an HDR10+ decoder error can retry plain HDR10
+before the existing per-track software fallback. The P7 HEVC switch applies
+only to Profile 7. Exo does not reconstruct the FEL enhancement layer.
 
 `mpv-android-ffmpeg9-native.zip` starts from `FongMi/mpv-android` workflow run
 `31346106984` at commit `99a60ad214` and retains its libc++ runtime.

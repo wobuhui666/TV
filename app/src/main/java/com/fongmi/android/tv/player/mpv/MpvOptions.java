@@ -68,10 +68,12 @@ final class MpvOptions {
         // This is an MPV option, so it must be configured before init. Surface
         // callbacks may repeat the request after init, but cannot enable it
         // there on runtimes that reject post-init option changes.
-        set("android-prefer-direct-video-output", PlayerSetting.isMpvDirectVideoOutput() ? "yes" : "no");
+        setDirectVideoOutput(PlayerSetting.isMpvDirectVideoOutput());
         applyVideoOutputOptions();
         applyHdrHint();
-        applyDolbyVisionFeatures();
+        // Probe the demux policy before init. Surface and display capabilities are
+        // re-evaluated before each loadfile, including in-place decoder changes.
+        MpvNativeFeatures.setOptionalOption("demuxer-dovi-profile7", "auto-hdr10");
         applyDecode(decode);
         set("hwdec-codecs", HWDEC_CODECS);
         set("ao", "audiotrack,opensles");
@@ -118,18 +120,20 @@ final class MpvOptions {
     }
 
     static void applyDolbyVisionSoftwareDecode(String driver) {
-        MPVLib.INSTANCE.setPropertyString("hwdec", "no");
+        MpvDecoderOptions.useSoftwareVideo();
         MPVLib.INSTANCE.setPropertyString("vo", driver);
     }
 
-    /**
-     * Enable the native FongMi Dolby Vision paths when the bundled runtime exports them.
-     * The options were added after the first FFmpeg 9 bundle, so probing the return code
-     * avoids claiming HDR10+ or FEL on older installations.
-     */
-    private static void applyDolbyVisionFeatures() {
-        MpvNativeFeatures.setOptionalOption("demuxer-dovi-hdr10plus", "yes");
-        MpvNativeFeatures.setOptionalOption("android-dovi-fel", "auto");
+    static boolean hasNativeDolbyPolicy() {
+        return MpvNativeFeatures.hasOptionalOption("demuxer-dovi-profile7");
+    }
+
+    static void applyDolbyVisionFeatures(MpvDolbyPolicy.Options options) {
+        if (!MpvNativeFeatures.setOptionalOption("demuxer-dovi-profile7", options.profile7Mode())) return;
+        MpvNativeFeatures.setOptionalOption("android-dolby-vision-output", options.directDolby() ? "direct" : "configured");
+        MpvNativeFeatures.setOptionalOption("android-dovi-fel", options.fel() ? "auto" : "no");
+        // libmpv checks the individual track's PQ base layer, RPU, seekability and decoder support.
+        MpvNativeFeatures.setOptionalOption("demuxer-dovi-hdr10plus", options.hdr10Plus() ? "yes" : "no");
     }
 
     /** Called when both video and transparent OSD surfaces are attached. */

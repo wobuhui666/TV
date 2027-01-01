@@ -59,7 +59,11 @@ public final class DecoderSettingDialog extends BasePlaybackSelectionDialog impl
         binding.preferred.summary.setText(R.string.decoder_preferred_detail);
         binding.tabVideo.setOnClickListener(view -> selectTab(C.TRACK_TYPE_VIDEO));
         binding.tabAudio.setOnClickListener(view -> selectTab(C.TRACK_TYPE_AUDIO));
-        if (player != null) player.getPlayer().addListener(this);
+        if (player == null || player.isReleased()) {
+            dismissAllowingStateLoss();
+            return;
+        }
+        player.getPlayer().addListener(this);
         if (requireDialog() instanceof ComponentDialog dialog) {
             backCallback = new OnBackPressedCallback(false) {
                 @Override public void handleOnBackPressed() {
@@ -96,7 +100,8 @@ public final class DecoderSettingDialog extends BasePlaybackSelectionDialog impl
         setNamesVisible(false);
         DecoderOptions options = player.getDecoderOptions(trackType);
         DecoderChoice choice = player.getDecoderChoice(trackType);
-        DecoderMode selected = choice.getAutomatic() ? DecoderMode.AUTO : choice.getMode();
+        if (!options.accepts(choice)) choice = DecoderChoice.AUTO;
+        DecoderMode selected = choice.getName().isEmpty() ? choice.getMode() : null;
         setMode(binding.auto, DecoderMode.AUTO, options, selected);
         setMode(binding.hardware, DecoderMode.HARDWARE, options, selected);
         setMode(binding.software, DecoderMode.SOFTWARE, options, selected);
@@ -114,7 +119,7 @@ public final class DecoderSettingDialog extends BasePlaybackSelectionDialog impl
         binding.tabAudio.setSelected(trackType == C.TRACK_TYPE_AUDIO);
     }
 
-    private void setMode(ViewDecoderModeRowBinding row, DecoderMode mode, DecoderOptions options, DecoderMode selected) {
+    private void setMode(ViewDecoderModeRowBinding row, DecoderMode mode, DecoderOptions options, @Nullable DecoderMode selected) {
         boolean visible = options.getModes().contains(mode);
         row.getRoot().setVisibility(visible ? View.VISIBLE : View.GONE);
         row.getRoot().setSelected(visible && mode == selected);
@@ -122,9 +127,20 @@ public final class DecoderSettingDialog extends BasePlaybackSelectionDialog impl
     }
 
     private void selectMode(DecoderMode mode) {
-        if (player == null || player.isReleased()) return;
-        player.setDecoderChoice(player.getEngine(), trackType, new DecoderChoice(mode));
+        applyChoice(new DecoderChoice(mode));
+    }
+
+    private void applyChoice(DecoderChoice choice) {
+        if (binding == null || player == null || player.isReleased()) return;
+        Player previous = player.getPlayer();
+        player.setDecoderChoice(player.getEngine(), trackType, choice);
+        if (binding == null || player.isReleased()) return;
+        if (previous != player.getPlayer()) {
+            // Exo releases the old player and its listeners when changing decoders.
+            player.getPlayer().addListener(this);
+        }
         showModes();
+        if (!choice.getName().isEmpty()) requestFocus(binding.preferred.getRoot());
     }
 
     private void showNames() {
@@ -141,11 +157,7 @@ public final class DecoderSettingDialog extends BasePlaybackSelectionDialog impl
             row.getRoot().setTag(name);
             row.getRoot().setSelected(name.equals(selected));
             row.getRoot().setContentDescription(name);
-            row.getRoot().setOnClickListener(view -> {
-                player.setDecoderChoice(player.getEngine(), trackType, new DecoderChoice(DecoderMode.AUTO, name));
-                showModes();
-                requestFocus(binding.preferred.getRoot());
-            });
+            row.getRoot().setOnClickListener(view -> applyChoice(new DecoderChoice(DecoderMode.AUTO, name)));
             binding.decoderNames.addView(row.getRoot());
             if (name.equals(selected)) selectedView = row.getRoot();
         }

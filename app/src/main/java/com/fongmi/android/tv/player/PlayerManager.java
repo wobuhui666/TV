@@ -333,7 +333,7 @@ public class PlayerManager implements ParseCallback, TimeshiftPlayback.Host {
         if (engine == null || player == null || expectedEngine != getEngine()) return;
         if (!getDecoderOptions(type).accepts(choice)) return;
         PlaybackException error = player.getPlayerError();
-        if (choice.equals(getDecoderChoice(type)) && error == null) return;
+        if (choice.equals(getDecoderChoice(type)) && error == null && isHard()) return;
         DecoderChoice.save(expectedEngine, type, choice);
         if (expectedEngine == PlayerSetting.ENGINE_MPV && !MpvDecoderOptions.hasNativeModes(type)
                 && !choice.getAutomatic() && !(type == C.TRACK_TYPE_VIDEO && choice.getMode() == DecoderMode.FFMPEG)) {
@@ -651,14 +651,7 @@ public class PlayerManager implements ParseCallback, TimeshiftPlayback.Host {
 
     public void toggleDecode() {
         decode = isHard() ? PlayerEngine.SOFT : PlayerEngine.HARD;
-        if (forcePlatformEngine) {
-            long position = Math.max(0, getPosition());
-            forcePlatformEngine = false;
-            MpvLogCollector.log("PlayerManager", "切换解码模式并退出 Dolby Vision 平台转交");
-            callback.onDecodeChanged();
-            restartCurrent(position, false);
-            return;
-        }
+        // Keep an MPV Dolby handoff on Exo until a manual engine switch or the next item.
         boolean rebuild = engine.setDecode(decode);
         MpvLogCollector.log("PlayerManager", "切换解码模式: " + (decode == PlayerEngine.HARD ? "硬解" : "软解") + ", rebuild=" + rebuild);
         callback.onDecodeChanged();
@@ -832,6 +825,8 @@ public class PlayerManager implements ParseCallback, TimeshiftPlayback.Host {
         } catch (Throwable e) {
             MpvLogCollector.logError("PlayerManager", "旧引擎 release 异常: " + e.getMessage());
         }
+        // A failure in the previous engine must not force the replacement into software.
+        decode = PlayerEngine.HARD;
         engine = platform
                 ? PlayerEngineFactory.createPlatform(decode, listener)
                 : softwareEngineFallback.isActive()
@@ -904,7 +899,7 @@ public class PlayerManager implements ParseCallback, TimeshiftPlayback.Host {
         stopParse();
         pendingPrimarySubtitle = null;
         pendingSecondarySubtitle = null;
-        DiagnosticLog.record("playback", "request startPositionMs=" + startPositionMs + " decode=" + decode);
+        DiagnosticLog.record("playback", "request startPositionMs=" + startPositionMs);
         forcePlatformEngine = false;
         // A new media item is decoded by Exo again: only a track that again cannot be rendered
         // moves this item to the software engine, so playable files keep Exo's own pipeline.
@@ -967,6 +962,7 @@ public class PlayerManager implements ParseCallback, TimeshiftPlayback.Host {
         ensureEngine(spec.checkUa());
         if (pendingDecodeFallbackReset) {
             pendingDecodeFallbackReset = false;
+            decode = PlayerEngine.HARD;
             // Offsets belong to a single playback, even when the same player is reused.
             if (getAudioOffsetMs() != 0) setAudioOffsetMs(0);
             if (getTextOffsetMs() != 0) setTextOffsetMs(0);
@@ -1208,6 +1204,7 @@ public class PlayerManager implements ParseCallback, TimeshiftPlayback.Host {
                     long position = resumePositionForRestart(action == PlayerEngine.ErrorAction.RETRY_VIDEO_TRIAL);
                     restartCurrent(position, true);
                 }
+                case RETRY_DOLBY_BASE -> restartCurrent(resumePositionForRestart(true), true);
                 case TUNNEL -> handleTunnelError(e);
                 case PLATFORM -> handlePlatformDecoderFallback(e);
                 case RECOVERED -> {

@@ -77,7 +77,7 @@ public class ExoPlayerEngine implements PlayerEngine {
         this.subtitles = new com.fongmi.android.tv.player.subtitle.AdvancedSubtitleController();
         this.preloadCoordinator = new PreloadCoordinator();
         this.decodeFallback = new ExoDecodeFallback(decode);
-        this.next = new NextMediaPreload(decode, decode, listener, subtitles, preloadCoordinator);
+        this.next = new NextMediaPreload(decode, decode, listener, subtitles, preloadCoordinator, decodeFallback.getDolby());
         this.subtitleLocale = LangUtil.getLocale();
         this.player = next.player;
         player.addListener(formatListener);
@@ -131,7 +131,7 @@ public class ExoPlayerEngine implements PlayerEngine {
         subtitles.release();
         subtitles = new com.fongmi.android.tv.player.subtitle.AdvancedSubtitleController();
         next = new NextMediaPreload(decodeFallback.getAudioDecode(), decodeFallback.getVideoDecode(),
-                listener, subtitles, preloadCoordinator);
+                listener, subtitles, preloadCoordinator, decodeFallback.getDolby());
         subtitleLocale = LangUtil.getLocale();
         player = next.player;
         player.addListener(formatListener);
@@ -147,6 +147,7 @@ public class ExoPlayerEngine implements PlayerEngine {
 
     @Override
     public boolean resetDecodeFallback() {
+        if (decode == SOFT) return setDecode(HARD);
         return decodeFallback.reset();
     }
 
@@ -245,6 +246,13 @@ public class ExoPlayerEngine implements PlayerEngine {
                 ? ExoUtil.effectiveAudioDecode(decodeFallback.getAudioDecode())
                 : ExoUtil.effectiveVideoDecode(decodeFallback.getVideoDecode());
         if (effective == SOFT) return ErrorAction.FATAL;
+        if (type == C.TRACK_TYPE_VIDEO && (rendererError.rendererFormat == null
+                || MimeTypes.VIDEO_DOLBY_VISION.equals(rendererError.rendererFormat.sampleMimeType))
+                && decodeFallback.getDolby().retryHardware()) {
+            DiagnosticLog.record("exo-video", "Retry Dolby Vision on hardware base layer, plain="
+                    + decodeFallback.getDolby().getPlainOnly());
+            return ErrorAction.RETRY_DOLBY_BASE;
+        }
         if (!decodeFallback.tryFallback(type)) return ErrorAction.FATAL;
         DiagnosticLog.record("playback", "decoderFallback track="
                 + (type == C.TRACK_TYPE_AUDIO ? "audio" : "video"));

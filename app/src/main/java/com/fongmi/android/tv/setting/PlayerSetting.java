@@ -255,7 +255,7 @@ public class PlayerSetting {
         Prefers.put("dv7_hevc", dv7HevcFallback);
     }
 
-    /** Uses the platform Dolby Vision decoder instead of MPV software decoding. */
+    /** Prefer hardware Dolby Vision in MPV, with platform decoding as fallback. */
     public static boolean isMpvDolbyHwdecEnabled() {
         return Prefers.getBoolean("dolby", true);
     }

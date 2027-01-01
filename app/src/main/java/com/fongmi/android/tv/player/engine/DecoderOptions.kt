@@ -11,6 +11,8 @@ import androidx.media3.exoplayer.RendererCapabilities
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.mediacodec.MediaCodecUtil
 import com.fongmi.android.tv.App
+import com.fongmi.android.tv.player.HdrDisplayCapabilities
+import com.fongmi.android.tv.player.exo.DolbyVisionRoute
 import com.fongmi.android.tv.player.mpv.MpvDecoderOptions
 import com.fongmi.android.tv.setting.PlayerSetting
 
@@ -25,19 +27,16 @@ data class DecoderOptions(val modes: List<DecoderMode>, val names: List<String>)
         @JvmStatic fun forPlayer(player: Player, engine: Int, type: Int): DecoderOptions {
             if (type != C.TRACK_TYPE_VIDEO && type != C.TRACK_TYPE_AUDIO) return EMPTY
             if (engine == PlayerSetting.ENGINE_MPV) {
-                val modes = mutableListOf(DecoderMode.AUTO)
-                if (MpvDecoderOptions.hasNativeModes(type)) {
-                    modes.add(DecoderMode.HARDWARE)
-                    if (type == C.TRACK_TYPE_AUDIO) modes.add(DecoderMode.SOFTWARE)
-                    modes.add(DecoderMode.FFMPEG)
-                }
-                return DecoderOptions(modes, if (MpvDecoderOptions.hasNativeModes(type)) MpvDecoderOptions.names(type) else emptyList())
+                return MpvDecoderOptions.forTrack(type, selectedFormat(player, type)?.sampleMimeType)
             }
             val format = selectedFormat(player, type) ?: return DecoderOptions(listOf(DecoderMode.AUTO), emptyList())
             val protected = format.cryptoType != C.CRYPTO_TYPE_NONE || format.drmInitData != null
             val canName = !protected && format.sampleMimeType != null
             val decoders = if (!canName) emptyList() else try {
-                MediaCodecSelector.DEFAULT.getDecoderInfos(format.sampleMimeType!!, false, false)
+                val mimeTypes = DolbyVisionRoute.from(format)?.decoderMimeTypes(
+                    PlayerSetting.isDv7HevcFallback(), HdrDisplayCapabilities.supportsDolbyVision(App.get())
+                ) ?: listOf(format.sampleMimeType!!)
+                mimeTypes.flatMap { MediaCodecSelector.DEFAULT.getDecoderInfos(it, false, false) }
                     .filter { info -> info.isFormatSupported(App.get(), format) }
                     .distinctBy { it.name }
             } catch (_: MediaCodecUtil.DecoderQueryException) {

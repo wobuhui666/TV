@@ -215,8 +215,8 @@
     <string name="player_mpv_conf_import_success">Imported mpv.conf</string>
     <string name="player_ua">User-Agent</string>
     <string name="player_av3a">AV3A audio decoding</string>
-    <string name="player_mpv_dolby">Dolby Vision platform hardware decode</string>
-    <string name="player_dv7">Dolby Vision (HEVC fallback)</string>
+    <string name="player_mpv_dolby">Dolby Vision hardware decoding</string>
+    <string name="player_dv7">Dolby Vision P7 (HEVC fallback)</string>
     <string name="player_mpv_hdr">HDR (auto)</string>
     <string name="player_ai_subtitle">Live speech subtitles &amp; translation</string>
     <string name="player_community_skip">Community intro/outro skipping</string>

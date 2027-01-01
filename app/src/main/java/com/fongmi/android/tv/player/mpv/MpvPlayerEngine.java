@@ -99,6 +99,13 @@ public class MpvPlayerEngine implements PlayerEngine {
     }
 
     @Override
+    public boolean resetDecodeFallback() {
+        // start() applies the new request's preferences without reopening the previous file.
+        decode = HARD;
+        return false;
+    }
+
+    @Override
     public void setSubtitleStyle() {
         player.setSubtitleStyle();
     }
