@@ -887,12 +887,86 @@
         {
           "flagIndex": 0,
           "episodeIndex": 0,
+          "expectIdentity": "MATCHED",
+          "expectedTmdbId": 154770,
+          "expectedSeason": 1,
+          "expectedEpisode": 38
+        },
+        {
+          "flagIndex": 0,
+          "episodeIndex": 4,
           "expectIdentity": "REJECT"
+        },
+        {
+          "flagIndex": 0,
+          "episodeIndex": 5,
+          "expectIdentity": "MATCHED",
+          "expectedTmdbId": 154770,
+          "expectedSeason": 1,
+          "expectedEpisode": 42
+        },
+        {
+          "flagIndex": 0,
+          "episodeIndex": 9,
+          "expectIdentity": "REJECT"
+        },
+        {
+          "flagIndex": 0,
+          "episodeIndex": 10,
+          "expectIdentity": "MATCHED",
+          "expectedTmdbId": 154770,
+          "expectedSeason": 1,
+          "expectedEpisode": 45
+        },
+        {
+          "flagIndex": 0,
+          "episodeIndex": 11,
+          "expectIdentity": "MATCHED",
+          "expectedTmdbId": 154770,
+          "expectedSeason": 1,
+          "expectedEpisode": 46
         },
         {
           "flagIndex": 1,
           "episodeIndex": 0,
+          "expectIdentity": "MATCHED",
+          "expectedTmdbId": 154770,
+          "expectedSeason": 1,
+          "expectedEpisode": 38
+        },
+        {
+          "flagIndex": 1,
+          "episodeIndex": 4,
           "expectIdentity": "REJECT"
+        },
+        {
+          "flagIndex": 1,
+          "episodeIndex": 5,
+          "expectIdentity": "MATCHED",
+          "expectedTmdbId": 154770,
+          "expectedSeason": 1,
+          "expectedEpisode": 42
+        },
+        {
+          "flagIndex": 1,
+          "episodeIndex": 9,
+          "expectIdentity": "REJECT"
+        },
+        {
+          "flagIndex": 1,
+          "episodeIndex": 10,
+          "expectIdentity": "MATCHED",
+          "expectedTmdbId": 154770,
+          "expectedSeason": 1,
+          "expectedEpisode": 45
+        },
+        {
+          "flagIndex": 1,
+          "episodeIndex": 11,
+          "expectIdentity": "MATCHED",
+          "expectedTmdbId": 154770,
+          "expectedSeason": 1,
+          "expectedEpisode": 46
         }
       ]
     },

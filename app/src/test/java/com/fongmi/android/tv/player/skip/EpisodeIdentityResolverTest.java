@@ -58,14 +58,68 @@ public class EpisodeIdentityResolverTest {
     }
 
     @Test
-    public void shouldNotMapVarietyDatesOrIssuesToTmdbEpisodePositions() throws Exception {
-        for (String label : new String[]{"20261005", "2026-10-05期", "2026年10月5日", "第3期", "第3期上", "第3期会员版", "S02E03 加更"}) {
+    public void shouldKeepVarietyIssueAndEditionLabelsOutOfTheRegularEpisodeParser() throws Exception {
+        for (String label : new String[]{"第3期", "第3期上", "第3期会员版", "S02E03 加更"}) {
             assertNull(label, EpisodeIdentityResolver.parseEpisode("Show 第二季", label));
         }
         try (MockWebServer server = new MockWebServer()) {
             EpisodeIdentityResolver resolver = resolver(server);
             assertNull(resolver.resolve("tmdb:tv:123", "Show 第二季", "2026", "综艺", "第3期"));
-            assertNull(resolver.resolve("tmdb:tv:123", "Show", "2026", "综艺", "20261005"));
+            assertEquals(0, server.getRequestCount());
+        }
+    }
+
+    @Test
+    public void shouldMapVarietyAirDateOnlyWhenOneTmdbEpisodeHasTheExactDate() throws Exception {
+        try (MockWebServer server = new MockWebServer()) {
+            server.enqueue(new MockResponse().setBody(varietyDetail().toString()));
+            server.enqueue(new MockResponse().setBody(varietySeason(2, "2026-03-01", "2026-03-08").toString()));
+            assertEquals(new EpisodeIdentity(456, "tt1234567", 2, 1),
+                    resolver(server).resolve("tmdb:tv:456", "Show", "2024", "综艺", "2026-03-01 第3期"));
+            assertEquals(2, server.getRequestCount());
+            assertTrue(server.takeRequest(1, TimeUnit.SECONDS).getPath().startsWith("/3/tv/456?"));
+            assertTrue(server.takeRequest(1, TimeUnit.SECONDS).getPath().startsWith("/3/tv/456/season/2?"));
+        }
+    }
+
+    @Test
+    public void shouldAcceptSlashFormattedAirDateWithoutTreatingItAsAnEpisodeRange() throws Exception {
+        try (MockWebServer server = new MockWebServer()) {
+            server.enqueue(new MockResponse().setBody(varietyDetail().toString()));
+            server.enqueue(new MockResponse().setBody(varietySeason(2, "2026-03-01", "2026-03-08").toString()));
+            assertEquals(new EpisodeIdentity(456, "tt1234567", 2, 1),
+                    resolver(server).resolve("tmdb:tv:456", "Show", "2024", "综艺", "2026/03/01 第3期"));
+            assertEquals(2, server.getRequestCount());
+        }
+    }
+
+    @Test
+    public void shouldRejectVarietyDateWhenTmdbHasMultipleEpisodesOnThatDate() throws Exception {
+        try (MockWebServer server = new MockWebServer()) {
+            server.enqueue(new MockResponse().setBody(varietyDetail().toString()));
+            server.enqueue(new MockResponse().setBody(varietySeason(2, "2026-03-01", "2026-03-01").toString()));
+            assertNull(resolver(server).resolve("tmdb:tv:456", "Show", "2024", "综艺", "2026-03-01 第3期"));
+            assertEquals(2, server.getRequestCount());
+        }
+    }
+
+    @Test
+    public void shouldRejectVarietyDateWhenSeasonsHaveTheSameStartDate() throws Exception {
+        JsonObject detail = varietyDetail();
+        detail.getAsJsonArray("seasons").get(1).getAsJsonObject().addProperty("air_date", "2024-01-01");
+        try (MockWebServer server = new MockWebServer()) {
+            server.enqueue(new MockResponse().setBody(detail.toString()));
+            assertNull(resolver(server).resolve("tmdb:tv:456", "Show", "2024", "综艺", "2026-03-01 第3期"));
+            assertEquals(1, server.getRequestCount());
+        }
+    }
+
+    @Test
+    public void shouldKeepVarietyIssueAndEditionLabelsOutOfAutomaticEpisodeMapping() throws Exception {
+        try (MockWebServer server = new MockWebServer()) {
+            EpisodeIdentityResolver resolver = resolver(server);
+            assertNull(resolver.resolve("tmdb:tv:456", "Show", "2024", "综艺", "第3期"));
+            assertNull(resolver.resolve("tmdb:tv:456", "Show", "2024", "综艺", "2026-03-01 第3期 加更"));
             assertEquals(0, server.getRequestCount());
         }
     }
@@ -258,6 +312,71 @@ public class EpisodeIdentityResolverTest {
             RecordedRequest detail = server.takeRequest(1, TimeUnit.SECONDS);
             assertTrue(detail.getPath().contains("append_to_response=external_ids%2Cepisode_groups"));
             assertTrue(server.takeRequest(1, TimeUnit.SECONDS).getPath().startsWith("/3/tv/episode_group/absolute-order?"));
+        }
+    }
+
+    @Test
+    public void shouldMapSplitAnimeSeasonToCanonicalTmdbEpisodesThroughProductionGroup() throws Exception {
+        try (MockWebServer server = new MockWebServer()) {
+            server.enqueue(new MockResponse().setBody(blueBoxDetail().toString()));
+            server.enqueue(new MockResponse().setBody(blueBoxSeasonGroup().toString()));
+            EpisodeIdentityResolver resolver = resolver(server);
+
+            assertEquals(new EpisodeIdentity(207347, "tt32639706", 1, 26),
+                    resolver.resolve("tmdb:tv:207347", "青之箱 第二季", "2024", "动漫", "第1集"));
+            assertEquals(new EpisodeIdentity(207347, "tt32639706", 1, 37),
+                    resolver.resolve("tmdb:tv:207347", "青之箱 第二季", "2024", "动漫", "第12集"));
+            assertEquals(2, server.getRequestCount());
+            assertTrue(server.takeRequest(1, TimeUnit.SECONDS).getPath().startsWith("/3/tv/207347?"));
+            assertTrue(server.takeRequest(1, TimeUnit.SECONDS).getPath().startsWith("/3/tv/episode_group/blue-box-seasons?"));
+        }
+    }
+
+    @Test
+    public void shouldNotMapSplitAnimeSeasonEpisodePastTheProductionGroupBoundary() throws Exception {
+        try (MockWebServer server = new MockWebServer()) {
+            server.enqueue(new MockResponse().setBody(blueBoxDetail().toString()));
+            server.enqueue(new MockResponse().setBody(blueBoxSeasonGroup().toString()));
+            assertNull(resolver(server).resolve("tmdb:tv:207347", "青之箱 第二季", "2024", "动漫", "第13集"));
+            assertEquals(2, server.getRequestCount());
+        }
+    }
+
+    @Test
+    public void shouldRejectSplitSeasonMappingWhenTheGroupIsIncompleteOrAmbiguous() throws Exception {
+        for (int variant = 0; variant < 3; variant++) {
+            JsonObject mapping = blueBoxSeasonGroup();
+            JsonArray groups = mapping.getAsJsonArray("groups");
+            if (variant == 0) groups.get(1).getAsJsonObject().getAsJsonArray("episodes").remove(5);
+            if (variant == 1) groups.get(1).getAsJsonObject().getAsJsonArray("episodes").get(1)
+                    .getAsJsonObject().addProperty("order", 0);
+            if (variant == 2) groups.get(1).getAsJsonObject().addProperty("order", 1);
+            try (MockWebServer server = new MockWebServer()) {
+                server.enqueue(new MockResponse().setBody(blueBoxDetail().toString()));
+                server.enqueue(new MockResponse().setBody(mapping.toString()));
+                assertNull(resolver(server).resolve("tmdb:tv:207347", "青之箱 第二季", "2024", "动漫", "第2集"));
+                assertEquals(2, server.getRequestCount());
+            }
+        }
+    }
+
+    @Test
+    public void shouldRejectSplitSeasonMappingWhenNeitherSeriesNorMappedEpisodeMatchesTheSourceYear() throws Exception {
+        try (MockWebServer server = new MockWebServer()) {
+            server.enqueue(new MockResponse().setBody(blueBoxDetail().toString()));
+            server.enqueue(new MockResponse().setBody(blueBoxSeasonGroup().toString()));
+            assertNull(resolver(server).resolve("tmdb:tv:207347", "青之箱 第二季", "2030", "动漫", "第1集"));
+            assertEquals(2, server.getRequestCount());
+        }
+    }
+
+    @Test
+    public void shouldNotMapSeasonLabelWhenTheCanonicalSeasonAlreadyContainsThatEpisode() throws Exception {
+        try (MockWebServer server = new MockWebServer()) {
+            server.enqueue(new MockResponse().setBody(blackCloverDetail().toString()));
+            assertEquals(new EpisodeIdentity(73223, "tt7441658", 2, 4),
+                    resolver(server).resolve("tmdb:tv:73223", "黑色五叶草 第二季", "2017", "动漫", "第4集"));
+            assertEquals(1, server.getRequestCount());
         }
     }
 
@@ -514,6 +633,51 @@ public class EpisodeIdentityResolverTest {
                 + "{\"season_number\":1,\"episode_count\":170,\"air_date\":\"2017-10-03\"},"
                 + "{\"season_number\":2,\"episode_count\":26,\"air_date\":\"2026-10-03\"}],"
                 + "\"episode_groups\":{\"results\":[{\"id\":\"absolute-order\",\"type\":2,\"episode_count\":172}]}}");
+    }
+
+    private static JsonObject blueBoxDetail() {
+        return json("{\"id\":207347,\"name\":\"青之箱\",\"original_name\":\"アオのハコ\",\"first_air_date\":\"2024-10-03\","
+                + "\"external_ids\":{\"imdb_id\":\"tt32639706\"},\"seasons\":[{\"season_number\":1,\"episode_count\":37,\"air_date\":\"2024-10-03\"}],"
+                + "\"episode_groups\":{\"results\":[{\"id\":\"blue-box-seasons\",\"type\":6,\"episode_count\":37,\"group_count\":2}]}}");
+    }
+
+    private static JsonObject blueBoxSeasonGroup() {
+        JsonObject mapping = json("{\"id\":\"blue-box-seasons\",\"type\":6,\"episode_count\":37,\"group_count\":2,\"groups\":["
+                + "{\"name\":\"Season 1\",\"order\":1,\"episodes\":[]},"
+                + "{\"name\":\"Season 2\",\"order\":2,\"episodes\":[]}]}");
+        JsonArray groups = mapping.getAsJsonArray("groups");
+        JsonArray first = groups.get(0).getAsJsonObject().getAsJsonArray("episodes");
+        JsonArray second = groups.get(1).getAsJsonObject().getAsJsonArray("episodes");
+        for (int episode = 1; episode <= 25; episode++) {
+            first.add(blueBoxGroupEpisode(episode - 1, 1, episode));
+        }
+        for (int episode = 1; episode <= 12; episode++) {
+            second.add(blueBoxGroupEpisode(episode - 1, 1, episode + 25));
+        }
+        return mapping;
+    }
+
+    private static JsonObject blueBoxGroupEpisode(int order, int season, int episode) {
+        JsonObject result = new JsonObject();
+        result.addProperty("order", order);
+        result.addProperty("season_number", season);
+        result.addProperty("episode_number", episode);
+        result.addProperty("air_date", episode <= 25 ? "2024-10-03" : "2026-10-01");
+        return result;
+    }
+
+    private static JsonObject varietyDetail() {
+        return json("{\"id\":456,\"name\":\"Show\",\"original_name\":\"Show\",\"first_air_date\":\"2024-01-01\","
+                + "\"external_ids\":{\"imdb_id\":\"tt1234567\"},\"seasons\":["
+                + "{\"season_number\":1,\"episode_count\":12,\"air_date\":\"2024-01-01\"},"
+                + "{\"season_number\":2,\"episode_count\":2,\"air_date\":\"2026-01-01\"}]}");
+    }
+
+    private static JsonObject varietySeason(int season, String firstDate, String secondDate) {
+        JsonObject result = json("{\"season_number\":" + season + ",\"episodes\":["
+                + "{\"episode_number\":1,\"air_date\":\"" + firstDate + "\"},"
+                + "{\"episode_number\":2,\"air_date\":\"" + secondDate + "\"}]}");
+        return result;
     }
 
     private static JsonObject absoluteGroup() {
