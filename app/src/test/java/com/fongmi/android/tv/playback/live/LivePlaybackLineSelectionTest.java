@@ -1,5 +1,7 @@
 package com.fongmi.android.tv.playback.live;
 
+import androidx.media3.common.C;
+
 import com.fongmi.android.tv.bean.Channel;
 import com.fongmi.android.tv.bean.EpgData;
 import com.fongmi.android.tv.bean.Group;
@@ -105,6 +107,52 @@ public class LivePlaybackLineSelectionTest {
         assertEquals(0, fixture.channel.getIndex());
         assertFalse(fixture.host.showLineInfo);
         assertEquals(2, fixture.controller.refreshes);
+    }
+
+    @Test
+    public void shouldReplayTheCurrentProgramOnlyOnceTheLiveLineResolves() {
+        Fixture fixture = new Fixture("rtsp://example.org/channel");
+        LivePlayRequest live = LivePlayRequest.live(fixture.channel, C.TIME_UNSET);
+        fixture.state.setPendingRequest(live);
+        long now = System.currentTimeMillis();
+        EpgData current = new EpgData();
+        current.setStartTime(now - 60_000);
+        current.setEndTime(now + 60_000);
+        current.setSelected(true);
+
+        assertTrue(fixture.controller.selectEpg(current, 1_234));
+        assertSame(live, fixture.state.getPendingRequest());
+        fixture.state.setResult(new Result());
+
+        assertTrue(fixture.controller.selectEpg(current, 1_234));
+        LivePlayRequest replay = fixture.state.getPendingRequest();
+        assertSame(current, replay.getCatchupData());
+        assertEquals(1_234, replay.getPosition());
+        assertTrue(fixture.controller.selectEpg(current));
+        assertEquals(1, fixture.controller.refreshes);
+    }
+
+    @Test
+    public void shouldKeepThePendingLineAndRetryCatchupOnlyOnceBeforeReady() {
+        Fixture fixture = new Fixture("rtsp://example.org/channel");
+        EpgData previous = new EpgData();
+        previous.setStartTime(1_000);
+        previous.setEndTime(2_000);
+        LivePlayRequest pending = LivePlayRequest.catchup(fixture.channel, previous, 100);
+        fixture.state.setPendingRequest(pending);
+
+        assertTrue(fixture.controller.refreshAfterError(900));
+        assertSame(pending, fixture.state.getPendingRequest());
+        fixture.state.setResult(new Result());
+        assertTrue(fixture.controller.refreshAfterError(300));
+        LivePlayRequest retry = fixture.state.getPendingRequest();
+        assertSame(previous, retry.getCatchupData());
+        assertEquals(300, retry.getPosition());
+
+        fixture.state.setResult(new Result());
+        assertFalse(fixture.controller.refreshAfterError(400));
+        fixture.controller.playbackReady();
+        assertTrue(fixture.controller.refreshAfterError(500));
     }
 
     private static Channel channel(String... urls) {
