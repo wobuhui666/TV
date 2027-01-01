@@ -82,13 +82,23 @@ internal class DolbyVisionVideoRenderer(
             transition = null
             return
         }
-        if (state != Renderer.STATE_STARTED && !current.stalled) return
-        current.update(clock.elapsedRealtime(), positionUs, lastProcessedOutputBufferTimeUs,
-            largestQueuedPresentationTimeUs, heldOutput)
-        if (current.finished) transition = null
+        if (state == Renderer.STATE_STARTED && current.finished(clock.elapsedRealtime(), positionUs,
+                lastProcessedOutputBufferTimeUs, largestQueuedPresentationTimeUs, heldOutput,
+                decoderCounters.droppedBufferCount)) transition = null
     }
 
-    override fun isReady(): Boolean = super.isReady() && transition?.stalled != true
+    override fun isReady(): Boolean {
+        if (!super.isReady()) return false
+        if (state != Renderer.STATE_ENABLED) return true
+        val current = transition ?: return true
+        return current.ready(clock.elapsedRealtime(), heldOutput,
+            largestQueuedPresentationTimeUs > lastProcessedOutputBufferTimeUs)
+    }
+
+    override fun onStopped() {
+        transition = null
+        super.onStopped()
+    }
 
     override fun onPositionReset(positionUs: Long, joining: Boolean, sampleStreamIsResetToKeyFrame: Boolean) {
         transition = null

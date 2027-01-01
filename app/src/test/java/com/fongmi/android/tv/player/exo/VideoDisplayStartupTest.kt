@@ -22,52 +22,49 @@ class VideoDisplayStartupTest {
     }
 
     @Test
-    fun normalPlaybackNeverWaitsForAClockDeadline() {
-        val transition = VideoDisplayStartup.Transition(layer, 500)
-        transition.update(500, 0, 0, 125_000, false)
-        assertFalse(transition.stalled)
-        transition.update(540, 40_000, 80_000, 250_000, false)
-        assertFalse(transition.stalled)
-        transition.update(580, 80_000, 80_000, 250_000, true)
-        assertFalse(transition.stalled)
+    fun waitsForDecodedSecondFrameButNeverRevokesReadiness() {
+        val start = VideoDisplayStartup.Transition(layer, 300)
+        assertFalse(start.ready(300, false, true))
+        assertTrue(start.ready(303, true, true))
+        assertTrue(start.ready(305, false, true))
+        assertTrue(VideoDisplayStartup.Transition(layer, 300).ready(300, false, false))
+        assertTrue(VideoDisplayStartup.Transition(layer, 300).ready(400, false, true))
     }
 
     @Test
-    fun stopsOnlyWhenSubmittedVideoRunsOutAndResumesWithNextOutput() {
-        for (delay in listOf(14L, 307L, 742L, 1_950L)) {
-            val transition = VideoDisplayStartup.Transition(layer, 0)
-            transition.update(450, 450_000, 497_000, 830_000, false)
-            assertFalse(transition.stalled)
-            transition.update(500, 500_000, 497_000, 830_000, false)
-            assertTrue(transition.stalled)
-            transition.update(500 + delay, 500_000, 497_000, 830_000, true)
-            assertFalse(transition.stalled)
-            assertTrue(transition.finished)
-            transition.update(600 + delay, 600_000, 590_000, 930_000, false)
-            assertFalse(transition.stalled)
-        }
+    fun starvationDuringPlaybackOnlyAffectsTheNextTransitionOnThisLayer() {
+        val observation = VideoDisplayStartup.Transition(layer, 0)
+        assertFalse(observation.finished(450, 450_000, 497_000, 830_000, false, 0))
+        assertFalse(observation.finished(500, 500_000, 497_000, 830_000, false, 0))
+        assertFalse(observation.finished(950, 950_000, 497_000, 830_000, false, 0))
+        assertTrue(observation.ready(950, false, true))
+        assertTrue(observation.finished(1180, 1_180_000, 1_210_000, 1_500_000, true, 16))
+        val next = VideoDisplayStartup.Transition(layer, 2000)
+        assertFalse(next.ready(2679, true, true))
+        assertTrue(next.ready(2680, true, true))
+        assertTrue(VideoDisplayStartup.Transition(VideoDisplayStartup(), 0).ready(0, true, true))
     }
 
     @Test
-    fun missingOrDrainedInputRemainsUnderNormalLoadControl() {
-        val transition = VideoDisplayStartup.Transition(layer, 0)
-        transition.update(0, 0, C.TIME_UNSET, C.TIME_UNSET, false)
-        transition.update(20, 20_000, 40_000, 40_000, false)
-        transition.update(50, 50_000, 40_000, 40_000, false)
-        assertFalse(transition.stalled)
-        transition.update(60, 60_000, C.TIME_UNSET, 200_000, false)
-        assertFalse(transition.stalled)
+    fun ignoresDrainedInputHeldFramesAndGapsWithoutDrops() {
+        val drained = VideoDisplayStartup.Transition(layer, 0)
+        drained.finished(10, 10_000, 50_000, 80_000, false, 0)
+        assertTrue(drained.finished(100, 100_000, 50_000, 80_000, false, 0))
+        val held = VideoDisplayStartup.Transition(layer, 0)
+        held.finished(10, 10_000, 50_000, 180_000, false, 0)
+        assertFalse(held.finished(60, 60_000, 50_000, 180_000, true, 0))
+        assertFalse(held.finished(70, 70_000, 50_000, 180_000, false, 0))
+        assertTrue(held.finished(80, 80_000, 90_000, 210_000, true, 0))
+        assertTrue(VideoDisplayStartup.Transition(layer, 0).ready(0, true, true))
     }
 
     @Test
-    fun stopsObservingAfterMedia3JoiningBudget() {
-        val transition = VideoDisplayStartup.Transition(layer, 20)
-        val deadline = 20 + DefaultRenderersFactory.DEFAULT_ALLOWED_VIDEO_JOINING_TIME_MS
-        transition.update(30, 10_000, 40_000, 100_000, false)
-        transition.update(70, 50_000, 40_000, 100_000, false)
-        assertTrue(transition.stalled)
-        transition.update(deadline, 50_000, 40_000, 100_000, false)
-        assertTrue(transition.finished)
-        assertFalse(transition.stalled)
+    fun stopsObservingAtTheJoiningDeadline() {
+        val start = VideoDisplayStartup.Transition(layer, 0)
+        start.finished(1, 0, 40_000, 100_000, true, 0)
+        start.finished(60, 60_000, 40_000, 100_000, false, 0)
+        assertTrue(start.finished(DefaultRenderersFactory.DEFAULT_ALLOWED_VIDEO_JOINING_TIME_MS,
+            5_000_000, 5_100_000, 5_200_000, true, 20))
+        assertTrue(VideoDisplayStartup.Transition(layer, 0).ready(0, true, true))
     }
 }
