@@ -214,8 +214,8 @@
     <string name="player_mpv_conf_import_success">已导入 mpv.conf</string>
     <string name="player_ua">User-Agent</string>
     <string name="player_av3a">AV3A 音频解码</string>
-    <string name="player_mpv_dolby">杜比视界平台硬解</string>
-    <string name="player_dv7">杜比视界(HEVC 回退)</string>
+    <string name="player_mpv_dolby">杜比视界硬解</string>
+    <string name="player_dv7">杜比视界 P7（HEVC 回退）</string>
     <string name="player_mpv_hdr">HDR（自动）</string>
     <string name="player_ai_subtitle">实时语音字幕与翻译</string>
     <string name="player_community_skip">社区片头片尾跳过</string>
@@ -317,11 +317,6 @@
     <string name="none">无</string>
     <string name="times">倍</string>
     <string name="lines">行</string>
-
-    <string-array name="select_decode">
-        <item>软解</item>
-        <item>硬解</item>
-    </string-array>
 
     <string-array name="select_size">
         <item>小</item>

@@ -21,14 +21,21 @@ import com.google.gson.annotations.SerializedName;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 public class Channel {
+
+    public static final String EPG_DATE = "{date}";
 
     @SerializedName("urls")
     private List<String> urls;
@@ -70,7 +77,8 @@ public class Channel {
     private Group group;
     private String show;
     private int index;
-    private List<Epg> dataList;
+    private volatile List<Epg> dataList;
+    private transient boolean epgFromLive;
 
     public Channel() {
     }
@@ -125,15 +133,31 @@ public class Channel {
     }
 
     public String getEpg() {
-        return TextUtils.isEmpty(epg) ? "" : epg;
+        return epg == null ? "" : epg;
     }
 
     public void setEpg(String epg) {
         this.epg = epg;
+        this.epgFromLive = false;
+    }
+
+    public boolean hasEpgOverride() {
+        return !epgFromLive && getEpg().startsWith("http");
+    }
+
+    public int getEpgHistoryDays() {
+        if (!getEpg().contains(EPG_DATE)) return 0;
+        int days = getCatchup().getDays();
+        return days > 0 && hasCatchup() && !getCatchup().isEmpty() ? days : 0;
+    }
+
+    public long getCatchupStart(LocalDate today, ZoneId zoneId) {
+        int days = getCatchup().getDays();
+        return days == 0 ? 0 : today.minusDays(days).atStartOfDay(zoneId).toInstant().toEpochMilli();
     }
 
     public String getName() {
-        return TextUtils.isEmpty(name) ? "" : name;
+        return name == null ? "" : name;
     }
 
     public void setName(String name) {
@@ -189,7 +213,7 @@ public class Channel {
     }
 
     public String getTvgId() {
-        return TextUtils.isEmpty(tvgId) ? getTvgName() : tvgId;
+        return tvgId == null || tvgId.isEmpty() ? getTvgName() : tvgId;
     }
 
     public void setTvgId(String tvgId) {
@@ -197,7 +221,7 @@ public class Channel {
     }
 
     public String getTvgName() {
-        return TextUtils.isEmpty(tvgName) ? getName() : tvgName;
+        return tvgName == null || tvgName.isEmpty() ? getName() : tvgName;
     }
 
     public void setTvgName(String tvgName) {
@@ -248,23 +272,74 @@ public class Channel {
         return getData(ZoneId.systemDefault());
     }
 
-    public void setData(Epg data) {
-        if (dataList == null) dataList = new ArrayList<>();
-        dataList.removeIf(e -> e.equal(data.getDate()));
-        dataList.add(data);
+    public synchronized void setData(Epg data) {
+        List<Epg> days = new ArrayList<>(getDataList());
+        days.removeIf(epg -> epg.equal(data.getDate()));
+        days.add(data);
+        dataList = days;
+    }
+
+    public synchronized void setXmlData(Collection<Epg> days, boolean replace) {
+        Map<String, Epg> merged = new LinkedHashMap<>();
+        for (Epg epg : getDataList()) merged.put(epg.getDate(), epg);
+        for (Epg epg : days) {
+            if (replace) merged.put(epg.getDate(), epg);
+            else merged.putIfAbsent(epg.getDate(), epg);
+        }
+        List<Epg> result = new ArrayList<>(merged.values());
+        if (replace) result.sort(Comparator.comparing(Epg::getDate));
+        dataList = result;
     }
 
     public Epg getData(ZoneId zoneId) {
-        String today = LocalDate.now(zoneId).format(Formatters.DATE);
-        if (dataList == null) return new Epg();
-        return dataList.stream().filter(e -> e.equal(today)).findFirst().orElse(new Epg());
+        return getData(zoneId, LocalDate.now(zoneId));
+    }
+
+    Epg getData(ZoneId zoneId, LocalDate day) {
+        return getData(zoneId, day, false);
+    }
+
+    public Epg getGuide(ZoneId zoneId) {
+        return getData(zoneId, LocalDate.now(zoneId), true);
+    }
+
+    private Epg getData(ZoneId zoneId, LocalDate day, boolean guide) {
+        String date = day.format(Formatters.DATE);
+        long midnight = day.atStartOfDay(zoneId).toInstant().toEpochMilli();
+        long nextMidnight = day.plusDays(1).atStartOfDay(zoneId).toInstant().toEpochMilli();
+        long guideEnd = guide && getEpg().contains(EPG_DATE) ? day.plusDays(2).atStartOfDay(zoneId).toInstant().toEpochMilli() : nextMidnight;
+        boolean showHistory = guide && getEpgHistoryDays() > 0;
+        Set<EpgData> programs = new LinkedHashSet<>();
+        for (Epg epg : getDataList()) {
+            if (guide && epg.isXml()) programs.addAll(epg.getList());
+            else addPrograms(programs, epg, date, midnight, nextMidnight, guideEnd, showHistory);
+        }
+        Epg result = Epg.create(getTvgId(), date);
+        result.getList().addAll(programs);
+        result.getList().sort(Comparator.comparingLong(EpgData::getStartTime));
+        return result;
+    }
+
+    private static void addPrograms(Set<EpgData> programs, Epg epg, String date, long midnight, long nextMidnight, long guideEnd, boolean showHistory) {
+        List<EpgData> entries = epg.getList();
+        boolean headerToday = epg.equal(date);
+        boolean includeHistory = showHistory || headerToday || entries.stream().anyMatch(item -> startsWithin(item, midnight, nextMidnight));
+        for (EpgData item : entries) {
+            boolean include = item.isValidRange() ? item.getStartTime() < guideEnd && (includeHistory || item.getEndTime() > midnight) : headerToday;
+            if (include) programs.add(item);
+        }
+    }
+
+    private static boolean startsWithin(EpgData item, long start, long end) {
+        return item.isValidRange() && item.getStartTime() >= start && item.getStartTime() < end;
     }
 
     public List<Epg> getDataList() {
-        return dataList == null ? Collections.emptyList() : dataList;
+        List<Epg> days = dataList;
+        return days == null ? Collections.emptyList() : Collections.unmodifiableList(days);
     }
 
-    public void setDataList(List<Epg> list) {
+    public synchronized void setDataList(List<Epg> list) {
         this.dataList = new ArrayList<>(list);
     }
 
@@ -333,9 +408,14 @@ public class Channel {
     }
 
     public boolean hasCatchup() {
-        if (getCatchup().isEmpty() && getCurrent().contains("/PLTV/")) setCatchup(Catchup.PLTV());
-        if (!getCatchup().getRegex().isEmpty()) return getCatchup().match(getCurrent());
-        return !getCatchup().isEmpty();
+        Catchup catchup = getCatchup();
+        if (!catchup.isEmpty() && catchup.getRegex().isEmpty()) return true;
+        String url = getCurrent();
+        if (catchup.isEmpty() && url.contains("/PLTV/")) {
+            catchup = Catchup.PLTV(catchup.getDays());
+            setCatchup(catchup);
+        }
+        return catchup.getRegex().isEmpty() ? !catchup.isEmpty() : catchup.match(url);
     }
 
     public String getLine() {
@@ -355,9 +435,12 @@ public class Channel {
         if (!live.getClick().isEmpty() && getClick().isEmpty()) setClick(live.getClick());
         if (!live.getHeader().isEmpty() && getHeader().isEmpty()) setHeader(live.getHeader());
         if (!live.getOrigin().isEmpty() && getOrigin().isEmpty()) setOrigin(live.getOrigin());
-        if (!live.getCatchup().isEmpty() && getCatchup().isEmpty()) setCatchup(live.getCatchup());
+        if (!live.getCatchup().isEmpty() && getCatchup().isEmpty()) setCatchup(Catchup.decide(getCatchup(), live.getCatchup()));
         if (!live.getReferer().isEmpty() && getReferer().isEmpty()) setReferer(live.getReferer());
-        if (live.getEpg().contains("{") && !getEpg().startsWith("http")) setEpg(live.getEpgApi().replace("{id}", getTvgId()).replace("{name}", getTvgName()).replace("{epg}", getEpg()));
+        if (live.getEpg().contains("{") && !getEpg().startsWith("http")) {
+            setEpg(live.getEpgApi().replace("{id}", getTvgId()).replace("{name}", getTvgName()).replace("{epg}", getEpg()));
+            epgFromLive = true;
+        }
         if (live.getLogo().contains("{") && !getLogo().startsWith("http")) setLogo(live.getLogo().replace("{id}", getTvgId()).replace("{name}", getTvgName()).replace("{logo}", getLogo()));
     }
 
@@ -387,7 +470,8 @@ public class Channel {
         setUrls(item.getUrls());
         setDataList(item.getDataList());
         setDrm(item.getDrm());
-        setEpg(item.getEpg());
+        epg = item.getEpg();
+        epgFromLive = item.epgFromLive;
         setUa(item.getUa());
         return this;
     }
