@@ -3,6 +3,7 @@ package com.fongmi.android.tv.player.exo
 import android.content.Context
 import android.media.MediaCodecInfo.CodecProfileLevel
 import android.media.MediaCrypto
+import android.media.MediaFormat
 import android.os.Build
 import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
@@ -30,6 +31,55 @@ internal class DolbyVisionVideoRenderer(
     private var route: DolbyVisionRoute? = null
     private var converter = 0L
     private var checked = false
+    private var checkFirstFrame = false
+    private var outputTransfer = Format.NO_VALUE
+    private var startupLayer: H3sDisplayStartup? = null
+    private var readyAtMs = 0L
+
+    override fun onEnabled(joining: Boolean, mayRenderStartOfStream: Boolean) {
+        super.onEnabled(joining, mayRenderStartOfStream)
+        checkFirstFrame = H3sDisplayStartup.supported(Build.MODEL, Build.VERSION.SDK_INT) &&
+            mayRenderStartOfStream && !joining && !configuration.tunneling
+    }
+
+    override fun onOutputFormatChanged(format: Format, mediaFormat: MediaFormat?) {
+        super.onOutputFormatChanged(format, mediaFormat)
+        outputTransfer = format.colorInfo?.colorTransfer ?: Format.NO_VALUE
+    }
+
+    override fun renderOutputBufferV21(
+        codec: MediaCodecAdapter, index: Int, presentationTimeUs: Long, releaseTimeNs: Long
+    ) {
+        super.renderOutputBufferV21(codec, index, presentationTimeUs, releaseTimeNs)
+        if (!checkFirstFrame) return
+        checkFirstFrame = false
+        val info = codecInfo ?: return
+        if (!info.hardwareAccelerated || info.secure || info.name != "OMX.rk.video_decoder.hevc") return
+        val layer = H3sDisplayStartup.layer(surface) ?: return
+        readyAtMs = layer.firstFrame(outputTransfer, clock.elapsedRealtime())
+        if (readyAtMs != 0L) startupLayer = layer
+    }
+
+    override fun isReady(): Boolean {
+        if (!super.isReady()) return false
+        val layer = startupLayer ?: return true
+        if (clock.elapsedRealtime() < readyAtMs && H3sDisplayStartup.layer(surface) === layer) return false
+        startupLayer = null
+        return true
+    }
+
+    override fun onStarted() {
+        checkFirstFrame = false
+        startupLayer = null
+        super.onStarted()
+    }
+
+    override fun onDisabled() {
+        checkFirstFrame = false
+        startupLayer = null
+        outputTransfer = Format.NO_VALUE
+        super.onDisabled()
+    }
 
     /** Let Media3 rank its normal alternative decoders, including secure/tunneling constraints. */
     private fun outputSelector(original: MediaCodecSelector, dv: DolbyVisionRoute?): MediaCodecSelector {
