@@ -122,6 +122,14 @@ final class MpvVideoPath {
                 + " dolby-vision=" + (dolbyVisionProfile >= 0 ? String.valueOf(dolbyVisionProfile) : "no");
     }
 
+    /** A conversion flag reports decoder input. It cannot establish the display's HDR mode. */
+    static String dolbyDetails(UnaryOperator<String> property) {
+        return " decoder-dolby-profile=" + shown(read(property, "current-tracks/video/dolby-vision-profile"))
+                + " hdr10plus-conversion=" + shown(read(property, "current-tracks/video/dolby-vision-hdr10plus-conversion"))
+                + " fel-output=" + shown(read(property, "dolby-vision-fel-output"))
+                + " fel-fallback=" + shown(read(property, "dolby-vision-fel-fallback-reason"));
+    }
+
     private static String read(UnaryOperator<String> property, String name) {
         String value = property.apply(name);
         return value == null ? "" : value.trim();

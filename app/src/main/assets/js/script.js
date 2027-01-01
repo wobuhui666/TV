@@ -608,7 +608,7 @@ for (const kind of ['search', 'push']) $('#clear-' + kind + '-history').addEvent
 $('#copy-address').addEventListener('click', () => copy(location.origin));
 $$('.player-control').forEach(element => element.addEventListener('click', async () => {
     const type = element.dataset.control === 'toggle' ? (Number(playback.state) === 3 ? 'pause' : 'play') : element.dataset.control;
-    if (await sendAction('control', { type }, element, 'controlSent')) pollDevice(true);
+    if (await sendAction('control', { type, key: playback.mediaKey }, element, 'controlSent')) pollDevice(true);
 }));
 $('#upload-button').addEventListener('click', () => $('#file_uploader').click());
 $('#file_uploader').addEventListener('change', event => { const files = Array.from(event.target.files); event.target.value = ''; if (files.length) showUpload(files); });

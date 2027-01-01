@@ -163,7 +163,7 @@ public class PreCache implements Player.Listener {
     private PreCacheHelper createHelper(MediaItem mediaItem) {
         callFactory = new AbortableCallFactory(OkHttp.player());
         AbortableCallFactory request = callFactory;
-        DataSource.Factory upstreamFactory = MediaSourceFactory.createUpstreamDataSourceFactory(ExoUtil.extractHeaders(mediaItem), callFactory);
+        DataSource.Factory upstreamFactory = MediaSourceFactory.createPlaybackDataSourceFactory(mediaItem, callFactory);
         return new PreCacheHelper.Factory(MediaSourceFactory.getCache(), upstreamFactory, ExoUtil.buildRenderersFactory(), getWorker().getLooper())
                 .setUpstreamPriorityTaskManager(priorityTaskManager)
                 .setProgressiveParallelDownloadCount(PROGRESSIVE_PARALLEL_DOWNLOAD_COUNT)
