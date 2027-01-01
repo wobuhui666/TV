@@ -2,6 +2,7 @@ package com.fongmi.android.tv.dlna;
 
 import android.content.Context;
 import android.content.Intent;
+import android.os.Build;
 
 import androidx.media3.common.Player;
 
@@ -13,6 +14,8 @@ import com.google.gson.reflect.TypeToken;
 
 import org.jupnp.model.types.UnsignedIntegerFourBytes;
 import org.jupnp.support.avtransport.AbstractAVTransportService;
+import org.jupnp.support.avtransport.AVTransportErrorCode;
+import org.jupnp.support.avtransport.AVTransportException;
 import org.jupnp.support.avtransport.lastchange.AVTransportVariable;
 import org.jupnp.support.contentdirectory.DIDLParser;
 import org.jupnp.support.model.DIDLContent;
@@ -51,6 +54,7 @@ public class DLNAAvTransportImpl extends AbstractAVTransportService {
     private volatile String currentMetaData = "";
 
     private volatile boolean dlnaActive;
+    private volatile Object generation = new Object();
     private volatile long pendingSeekMs = -1;
     private volatile long cachedPosition = -1;
     private volatile long cachedDuration = -1;
@@ -70,6 +74,8 @@ public class DLNAAvTransportImpl extends AbstractAVTransportService {
     }
 
     public void reset() {
+        generation = new Object();
+        dlnaActive = false;
         nextURI = "";
         currentURI = "";
         nextMetaData = "";
@@ -119,7 +125,11 @@ public class DLNAAvTransportImpl extends AbstractAVTransportService {
     }
 
     @Override
-    public synchronized void setAVTransportURI(UnsignedIntegerFourBytes instanceId, String currentURI, String currentURIMetaData) {
+    public synchronized void setAVTransportURI(UnsignedIntegerFourBytes instanceId, String currentURI, String currentURIMetaData) throws AVTransportException {
+        if (currentURI != null && !currentURI.isEmpty() && !canLaunchCast()) {
+            throw new AVTransportException(AVTransportErrorCode.TRANSITION_NOT_AVAILABLE);
+        }
+        generation = new Object();
         this.nextURI = "";
         this.nextMetaData = "";
         this.dlnaActive = false;
@@ -130,7 +140,7 @@ public class DLNAAvTransportImpl extends AbstractAVTransportService {
         this.currentURI = currentURI != null ? currentURI : "";
         this.currentMetaData = currentURIMetaData != null ? currentURIMetaData : "";
         fireStateChange(this.currentURI.isEmpty() ? RenderState.IDLE : RenderState.PREPARING);
-        startCastActivity(new CastAction(this.currentURI, this.currentMetaData, parseHeaders(this.currentMetaData)));
+        if (!this.currentURI.isEmpty()) startCastActivity(new CastAction(this.currentURI, this.currentMetaData, parseHeaders(this.currentMetaData)));
     }
 
     private Map<String, String> parseHeaders(String metaData) {
@@ -183,18 +193,23 @@ public class DLNAAvTransportImpl extends AbstractAVTransportService {
         return new TransportSettings(currentPlayMode, RecordQualityMode.NOT_IMPLEMENTED);
     }
 
-    @Override
-    public void stop(UnsignedIntegerFourBytes instanceId) {
-        fireStateChange(RenderState.STOPPED);
+    private void postCommand(Runnable command) {
+        Object target = generation;
         App.post(() -> {
-            if (player != null && dlnaActive) player.stop();
+            if (generation == target && dlnaActive && player != null && !player.isReleased() && currentURI.equals(player.getKey())) command.run();
         });
     }
 
     @Override
-    public void play(UnsignedIntegerFourBytes instanceId, String speed) {
-        App.post(() -> {
-            if (player == null || !dlnaActive) return;
+    public void stop(UnsignedIntegerFourBytes instanceId) {
+        fireStateChange(RenderState.STOPPED);
+        postCommand(() -> player.stop());
+    }
+
+    @Override
+    public void play(UnsignedIntegerFourBytes instanceId, String speed) throws AVTransportException {
+        if (currentURI.isEmpty()) throw new AVTransportException(AVTransportErrorCode.TRANSITION_NOT_AVAILABLE);
+        postCommand(() -> {
             int state = player.getPlaybackState();
             if (!currentURI.isEmpty() && (state == Player.STATE_ENDED || state == Player.STATE_IDLE)) {
                 startCastActivity(new CastAction(currentURI, currentMetaData, parseHeaders(currentMetaData)));
@@ -206,9 +221,7 @@ public class DLNAAvTransportImpl extends AbstractAVTransportService {
 
     @Override
     public void pause(UnsignedIntegerFourBytes instanceId) {
-        App.post(() -> {
-            if (player != null && dlnaActive) player.pause();
-        });
+        postCommand(() -> player.pause());
     }
 
     @Override
@@ -220,9 +233,8 @@ public class DLNAAvTransportImpl extends AbstractAVTransportService {
     public void seek(UnsignedIntegerFourBytes instanceId, String unit, String target) {
         if (!SeekMode.REL_TIME.toString().equals(unit) && !SeekMode.ABS_TIME.toString().equals(unit)) return;
         long ms = parseTimeToMs(target);
-        if (dlnaActive) {
-            PlayerManager local = player;
-            if (local != null) App.post(() -> local.seekTo(ms));
+        if (dlnaActive && player != null) {
+            postCommand(() -> player.seekTo(ms));
         } else {
             pendingSeekMs = ms;
         }
@@ -230,25 +242,21 @@ public class DLNAAvTransportImpl extends AbstractAVTransportService {
 
     @Override
     public void next(UnsignedIntegerFourBytes instanceId) {
-        if (!canNext()) return;
+        if (!canNext() || !canLaunchCast()) return;
         CastAction action = popNext();
         if (action != null) startCastActivity(action);
     }
 
     @Override
     public void previous(UnsignedIntegerFourBytes instanceId) {
-        App.post(() -> {
-            if (player != null && dlnaActive) player.seekTo(0);
-        });
+        postCommand(() -> player.seekTo(0));
     }
 
     @Override
     public void setPlayMode(UnsignedIntegerFourBytes instanceId, String newPlayMode) {
         boolean repeat = PlayMode.REPEAT_ONE.name().equals(newPlayMode);
         currentPlayMode = repeat ? PlayMode.REPEAT_ONE : PlayMode.NORMAL;
-        App.post(() -> {
-            if (player != null && dlnaActive) player.setRepeatOne(repeat);
-        });
+        postCommand(() -> player.setRepeatOne(repeat));
     }
 
     @Override
@@ -276,7 +284,15 @@ public class DLNAAvTransportImpl extends AbstractAVTransportService {
         return result;
     }
 
+    private boolean canLaunchCast() {
+        return Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || App.activity() != null;
+    }
+
     private void startCastActivity(CastAction action) {
+        if (!canLaunchCast()) {
+            fireStateChange(RenderState.STOPPED);
+            return;
+        }
         Intent intent = new Intent(context, CastActivity.class);
         intent.putExtra(CastAction.KEY_EXTRA, action);
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
@@ -289,6 +305,7 @@ public class DLNAAvTransportImpl extends AbstractAVTransportService {
 
     public synchronized CastAction popNext() {
         if (nextURI.isEmpty()) return null;
+        generation = new Object();
         currentURI = nextURI;
         currentMetaData = nextMetaData;
         nextURI = "";

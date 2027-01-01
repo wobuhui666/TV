@@ -1,12 +1,16 @@
 package com.fongmi.android.tv.player.exo;
 
+import android.net.Uri;
+
 import androidx.annotation.NonNull;
 import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
 import androidx.media3.database.StandaloneDatabaseProvider;
 import androidx.media3.datasource.DataSource;
+import androidx.media3.datasource.DataSpec;
 import androidx.media3.datasource.DefaultDataSource;
 import androidx.media3.datasource.HttpDataSource;
+import androidx.media3.datasource.ResolvingDataSource;
 import androidx.media3.datasource.cache.Cache;
 import androidx.media3.datasource.cache.CacheDataSource;
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor;
@@ -25,6 +29,7 @@ import com.fongmi.android.tv.cache.LeasedCache;
 import com.fongmi.android.tv.setting.PreloadSetting;
 import com.fongmi.android.tv.utils.FileUtil;
 import com.github.catvod.net.OkHttp;
+import com.github.catvod.utils.Auth;
 import com.github.catvod.utils.Path;
 
 import java.io.File;
@@ -57,10 +62,29 @@ public class MediaSourceFactory implements MediaSource.Factory {
         defaultMediaSourceFactory = new DefaultMediaSourceFactory(getDataSourceFactory(), getExtractorsFactory());
     }
 
-    static DataSource.Factory createUpstreamDataSourceFactory(Map<String, String> headers, Call.Factory callFactory) {
+    private static DataSource.Factory createUpstreamDataSourceFactory(Map<String, String> headers, Call.Factory callFactory) {
         HttpDataSource.Factory factory = new OkHttpDataSource.Factory(callFactory);
         factory.setDefaultRequestProperties(headers);
         return new DefaultDataSource.Factory(App.get(), factory);
+    }
+
+    static DataSource.Factory createPlaybackDataSourceFactory(MediaItem item, Call.Factory callFactory) {
+        Map<String, String> headers = ExoUtil.extractHeaders(item);
+        DataSource.Factory upstream = createUpstreamDataSourceFactory(headers, callFactory);
+        if (item.localConfiguration == null || !(item.localConfiguration.tag instanceof Auth.Context auth)
+                || headers.keySet().stream().anyMatch("Authorization"::equalsIgnoreCase)) return upstream;
+        return new ResolvingDataSource.Factory(upstream, new ResolvingDataSource.Resolver() {
+            @Override
+            public DataSpec resolveDataSpec(DataSpec dataSpec) {
+                Uri resolved = auth.resolve(dataSpec.uri);
+                return resolved == dataSpec.uri ? dataSpec : dataSpec.withUri(resolved);
+            }
+
+            @Override
+            public Uri resolveReportedUri(Uri uri) {
+                return Auth.stripSmbUserInfo(uri);
+            }
+        });
     }
 
     static synchronized Cache getCache() {
@@ -123,7 +147,7 @@ public class MediaSourceFactory implements MediaSource.Factory {
     MediaSource createMediaSource(@NonNull MediaItem mediaItem, Call.Factory callFactory) {
         // Every item owns an immutable header snapshot. Preparing the next item must not
         // change the cookies/authorization used by current playback or its retries.
-        DataSource.Factory upstream = createUpstreamDataSourceFactory(ExoUtil.extractHeaders(mediaItem), callFactory);
+        DataSource.Factory upstream = createPlaybackDataSourceFactory(mediaItem, callFactory);
         CmgSession cmg = CmgSession.create(mediaItem.localConfiguration == null ? null : mediaItem.localConfiguration.uri);
         DefaultMediaSourceFactory factory = new DefaultMediaSourceFactory(getCacheDataSource(upstream, cmg), subtitles == null ? getExtractorsFactory() : subtitles.extractors(getExtractorsFactory(), mediaItem));
         if (drmSessionManagerProvider != null) factory.setDrmSessionManagerProvider(drmSessionManagerProvider);

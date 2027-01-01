@@ -83,6 +83,7 @@ public interface PlayerEngine {
         DECODE,
         DECODE_TRACK,
         RETRY_VIDEO_TRIAL,
+        RETRY_DOLBY_BASE,
         FATAL
     }
 

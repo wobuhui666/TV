@@ -55,6 +55,12 @@ final class NextMediaPreload implements Player.Listener {
     NextMediaPreload(int audioDecode, int videoDecode, Player.Listener listener,
                      com.fongmi.android.tv.player.subtitle.AdvancedSubtitleController subtitles,
                      PreloadCoordinator coordinator) {
+        this(audioDecode, videoDecode, listener, subtitles, coordinator, new DolbyVisionRecovery());
+    }
+
+    NextMediaPreload(int audioDecode, int videoDecode, Player.Listener listener,
+                     com.fongmi.android.tv.player.subtitle.AdvancedSubtitleController subtitles,
+                     PreloadCoordinator coordinator, DolbyVisionRecovery dolby) {
         this.coordinator = coordinator;
         hdr10 = Build.VERSION.SDK_INT >= 29
                 && ExoUtil.effectiveVideoDecode(videoDecode) == PlayerEngine.HARD
@@ -63,7 +69,7 @@ final class NextMediaPreload implements Player.Listener {
         androidx.media3.exoplayer.RenderersFactory preloadRenderers = subtitles.renderers(
                 ExoUtil.buildPlaybackRenderersFactory(audioDecode, videoDecode, null, hdr10, true), true);
         androidx.media3.exoplayer.RenderersFactory playbackRenderers = subtitles.renderers(
-                ExoUtil.buildPlaybackRenderersFactory(audioDecode, videoDecode, spectrum, hdr10, false), false);
+                ExoUtil.buildPlaybackRenderersFactory(audioDecode, videoDecode, spectrum, hdr10, false, dolby), false);
         DefaultPreloadManager.Builder builder = new DefaultPreloadManager.Builder(App.get(),
                 ignored -> allowed ? DefaultPreloadManager.PreloadStatus.specifiedRangeLoaded(startMs, PreloadSetting.getNextEpisodeDurationMs()) : null)
                 .setMediaSourceFactory(new MediaSourceFactory(subtitles) {
