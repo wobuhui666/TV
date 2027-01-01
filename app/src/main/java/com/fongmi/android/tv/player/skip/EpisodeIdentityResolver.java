@@ -17,6 +17,8 @@ import java.io.IOException;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -42,6 +44,8 @@ public final class EpisodeIdentityResolver {
     private static final Pattern SEASON = Pattern.compile("(?i)(?<![a-z0-9])(?:season\\s*|s)([0-9]{1,3})(?![0-9])|第\\s*(" + NUMBER + ")\\s*季");
     private static final Pattern UNSUPPORTED = Pattern.compile("(?i)预告|花絮|合集|全集|trailer|preview|teaser|\\bpart\\s*[0-9]|第\\s*" + NUMBER + "\\s*部分|[上中下](?:部分|半|集|部|篇){0,2}[\\s\\]）)]*$|(?:[零〇一二两三四五六七八九十百0-9]|[集话])\\s*[-~至到+、,/&]\\s*(?:e|ep|第)?\\s*[零〇一二两三四五六七八九十百0-9]|e[0-9]+\\s*e[0-9]+");
     private static final Pattern YEAR = Pattern.compile("(?<![0-9])(?:19|20)[0-9]{2}(?![0-9])");
+    // Only a standalone broadcast date, optionally accompanied by the source's issue number.
+    private static final Pattern DATE_LABEL = Pattern.compile("(?:第\\s*)?(?:[0-9]{8}|[0-9]{4}[- ./_][0-9]{1,2}[- ./_][0-9]{1,2}|[0-9]{4}年[0-9]{1,2}月[0-9]{1,2}日)\\s*期?(?:\\s*第\\s*" + NUMBER + "\\s*期)?(?:\\s*正片)?");
     private static final Pattern MOVIE = Pattern.compile("(?i)电影|movie|film");
     private static final long CACHE_TTL_MS = TimeUnit.HOURS.toMillis(6);
     private static final Map<String, CacheEntry> CACHE = new LinkedHashMap<>(16, 0.75f, true);
@@ -89,28 +93,34 @@ public final class EpisodeIdentityResolver {
                                    boolean reliableEpisodeLabel, int continuousEpisodeCount) throws IOException {
         deadlineNs = System.nanoTime() + lookupTimeoutNs;
         DiscoverMediaKey mediaKey = DiscoverMediaKey.parse(vodId);
-        if (cancelled || UNSUPPORTED.matcher(normalize(episodeName)).find()) return null;
-        if (isMovie(vodId, typeName))
+        if (cancelled) return null;
+        if (isMovie(vodId, typeName)) {
+            if (UNSUPPORTED.matcher(normalize(episodeName)).find()) return null;
             return resolveMovie(mediaKey == null ? 0 : mediaKey.getId(), title, year);
+        }
         if (!reliableEpisodeLabel) return null;
-        ParsedEpisode parsed = parseEpisode(title, episodeName);
-        if (parsed == null || cancelled) return null;
         long explicitId = mediaKey == null ? 0 : mediaKey.getId();
+        String targetYear = firstYear(year);
+        if (targetYear.isEmpty()) targetYear = firstYear(title);
+        ParsedEpisode parsed = parseEpisode(title, episodeName);
+        if (parsed == null) {
+            return resolveDateEpisode(explicitId, title, targetYear, episodeName);
+        }
         EpisodeIdentity explicit = explicitId > 0 && parsed.season() != null
                 ? new EpisodeIdentity(explicitId, parsed.season(), parsed.episode()) : null;
         if (apiKey.isEmpty()) return explicit;
         if (explicitId > 0) {
+            JsonObject detail;
             try {
-                JsonObject detail = get("tv/" + explicitId, null, true);
-                return cancelled ? null : identityFromDetail(detail, explicitId, parsed, "", false, continuousEpisodeCount);
+                detail = get("tv/" + explicitId, null, true);
             } catch (IOException error) {
                 if (cancelled) return null;
                 // An explicit canonical TMDB id plus explicit season/episode remains usable offline.
                 return explicit;
             }
+            // Once the detail rules out the given coordinates, never restore them on a group timeout.
+            return cancelled ? null : identityFromDetail(detail, explicitId, parsed, targetYear, false, continuousEpisodeCount);
         }
-        String targetYear = firstYear(year);
-        if (targetYear.isEmpty()) targetYear = firstYear(title);
         if (targetYear.isEmpty() || parsed.queryTitle().isEmpty()) return null;
         Metadata search = getMetadata("search/tv", parsed.queryTitle(), false);
         if (search.searchTitle() != null) parsed = new ParsedEpisode(search.searchTitle(), parsed.season(), parsed.episode());
@@ -126,6 +136,71 @@ public final class EpisodeIdentityResolver {
             found = candidate;
         }
         return cancelled ? null : found;
+    }
+
+    @Nullable
+    private EpisodeIdentity resolveDateEpisode(long explicitId, String title, String year, String episodeName) throws IOException {
+        String name = normalize(episodeName);
+        if (cancelled || apiKey.isEmpty() || !DATE_LABEL.matcher(name).matches()) return null;
+        EpisodeLabel label = EpisodeLabelParser.parse(name);
+        EpisodeLabel show = EpisodeLabelParser.parse(normalize(title));
+        if (!label.hasAirDate() || label.isAmbiguous() || !label.variant().isEmpty() || show.isAmbiguous()
+                || show.season() != null && show.season() <= 0) return null;
+        String query = queryTitle(normalize(title));
+        long id = explicitId;
+        if (id == 0) {
+            if (query.isEmpty()) return null;
+            Metadata search = getMetadata("search/tv", query, false);
+            if (search.searchTitle() != null) query = search.searchTitle();
+            List<Long> candidates = matchingTitleCandidates(search.body(), query, "");
+            if (candidates.size() != 1 || cancelled) return null;
+            id = candidates.get(0);
+        }
+        JsonObject detail = get("tv/" + id, null, true);
+        if (integer(detail, "id") != id || explicitId == 0 && !matchesTitle(detail, normalizedTitle(query))) return null;
+        if (!year.isEmpty() && !year.equals(firstYear(string(detail, "first_air_date")))
+                && !year.equals(firstYear(label.airDate()))) return null;
+        JsonObject season = seasonForDate(detail, show.season(), label.airDate());
+        if (season == null) return null;
+        int number = (int) integer(season, "season_number");
+        JsonObject data = get("tv/" + id + "/season/" + number, null, false);
+        JsonArray episodes = array(data, "episodes");
+        if (integer(data, "season_number") != number || episodes == null
+                || episodes.size() != integer(season, "episode_count")) return null;
+        int match = 0;
+        for (JsonElement element : episodes) {
+            if (!element.isJsonObject()) return null;
+            JsonObject episode = element.getAsJsonObject();
+            if (!label.airDate().equals(string(episode, "air_date"))) continue;
+            long index = integer(episode, "episode_number");
+            if (match != 0 || index <= 0 || index > episodes.size()
+                    || episode.has("season_number") && integer(episode, "season_number") != number) return null;
+            match = (int) index;
+        }
+        return cancelled || match == 0 ? null : identityFromDetail(detail, id, new ParsedEpisode(query, number, match), "", false);
+    }
+
+    @Nullable
+    private static JsonObject seasonForDate(JsonObject detail, @Nullable Integer requested, String date) {
+        JsonArray seasons = array(detail, "seasons");
+        if (seasons == null) return null;
+        JsonObject candidate = null;
+        String previous = "";
+        long previousNumber = 0;
+        for (JsonElement element : seasons) {
+            if (!element.isJsonObject()) return null;
+            JsonObject season = element.getAsJsonObject();
+            long number = integer(season, "season_number");
+            long count = integer(season, "episode_count");
+            if (number == 0 || count == 0 || requested != null && number != requested) continue;
+            String airDate = string(season, "air_date");
+            if (number <= previousNumber || number > 999 || count < 0 || count > 9999 || !validDate(airDate)
+                    || airDate.compareTo(previous) <= 0) return null;
+            previous = airDate;
+            previousNumber = number;
+            if (airDate.compareTo(date) <= 0) candidate = season;
+        }
+        return candidate;
     }
 
     @Nullable
@@ -298,23 +373,33 @@ public final class EpisodeIdentityResolver {
         if (!label.isApiSafe() && !titledSpecial) return null;
         if (label.number() == null || label.number() <= 0 || label.number() > 9999
                 || season != null && season > 999) return null;
-        String queryTitle = SEASON.matcher(showTitle).replaceAll("").replaceAll("[（(](?:19|20)[0-9]{2}[）)]\\s*$", "").trim();
-        return new ParsedEpisode(queryTitle, season, label.number());
+        return new ParsedEpisode(queryTitle(showTitle), season, label.number());
+    }
+
+    private static String queryTitle(String title) {
+        return SEASON.matcher(title).replaceAll("").replaceAll("[（(](?:19|20)[0-9]{2}[）)]\\s*$", "").trim();
     }
 
     static List<Long> matchingCandidates(JsonObject search, String title, String year, @Nullable Integer season) {
+        return matchingTitleCandidates(search, title, season == null || season <= 1 ? year : "");
+    }
+
+    private static boolean matchesTitle(JsonObject result, String normalized) {
+        return normalized.equals(normalizedTitle(string(result, "name")))
+                || normalized.equals(normalizedTitle(string(result, "original_name")));
+    }
+
+    private static List<Long> matchingTitleCandidates(JsonObject search, String title, String seriesYear) {
         List<Long> ids = new ArrayList<>();
         JsonArray results = array(search, "results");
         if (results == null) return ids;
-        String normalizedTitle = normalizedTitle(title);
+        String normalized = normalizedTitle(title);
+        if (normalized.isEmpty()) return ids;
         for (JsonElement element : results) {
             if (!element.isJsonObject()) continue;
             JsonObject result = element.getAsJsonObject();
-            if (!normalizedTitle.equals(normalizedTitle(string(result, "name")))
-                    && !normalizedTitle.equals(normalizedTitle(string(result, "original_name")))) continue;
-            if (season == null || season <= 1) {
-                if (!year.equals(firstYear(string(result, "first_air_date")))) continue;
-            }
+            if (!matchesTitle(result, normalized)) continue;
+            if (!seriesYear.isEmpty() && !seriesYear.equals(firstYear(string(result, "first_air_date")))) continue;
             long id = integer(result, "id");
             if (id > 0 && !ids.contains(id)) ids.add(id);
         }
@@ -373,13 +458,14 @@ public final class EpisodeIdentityResolver {
     @Nullable
     private EpisodeIdentity identityFromDetail(JsonObject detail, long expectedId, ParsedEpisode parsed, String year,
                                                boolean verifyTitle, int continuousEpisodeCount) throws IOException {
-        EpisodeIdentity direct = identityFromDetail(detail, expectedId, parsed, year, verifyTitle);
-        if (direct != null || parsed.season() != null || continuousEpisodeCount <= 0
-                || continuousEpisodeCount > 9999 || parsed.episode() > continuousEpisodeCount
-                || integer(detail, "id") != expectedId) return direct;
-        if (verifyTitle && !normalizedTitle(parsed.queryTitle()).equals(normalizedTitle(string(detail, "name")))
-                && !normalizedTitle(parsed.queryTitle()).equals(normalizedTitle(string(detail, "original_name")))) return null;
-        if (!year.isEmpty() && !year.equals(firstYear(string(detail, "first_air_date")))) return null;
+        String directYear = verifyTitle ? year : "";
+        EpisodeIdentity direct = identityFromDetail(detail, expectedId, parsed, directYear, verifyTitle);
+        if (direct != null) return direct;
+        if (integer(detail, "id") != expectedId || verifyTitle && !matchesTitle(detail, normalizedTitle(parsed.queryTitle()))) return null;
+        if (parsed.season() != null && parsed.season() <= 0) return null;
+        if (parsed.season() == null && (continuousEpisodeCount <= 0 || continuousEpisodeCount > 9999
+                || parsed.episode() > continuousEpisodeCount || !directYear.isEmpty()
+                && !directYear.equals(firstYear(string(detail, "first_air_date"))))) return null;
         JsonArray seasons = array(detail, "seasons");
         if (seasons == null) return null;
         Map<Integer, Integer> seasonCounts = new HashMap<>();
@@ -389,17 +475,24 @@ public final class EpisodeIdentityResolver {
             JsonObject season = element.getAsJsonObject();
             long number = integer(season, "season_number");
             long count = integer(season, "episode_count");
-            if (number == 0) continue;
             if (number < 0 || number > 999 || count < 0 || count > 9999) return null;
             if (count == 0) continue;
             if (seasonCounts.put((int) number, (int) count) != null) return null;
-            maximumCount = Math.max(maximumCount, (int) count);
+            if (number > 0) maximumCount = Math.max(maximumCount, (int) count);
         }
-        // A playlist longer than every season establishes continuous rather than season-local numbering.
-        if (seasonCounts.size() < 2 || continuousEpisodeCount <= maximumCount) return null;
         JsonObject episodeGroups = object(detail, "episode_groups");
         JsonArray groups = episodeGroups == null ? null : array(episodeGroups, "results");
         if (groups == null) return null;
+        if (parsed.season() != null) {
+            // A title/year mismatch on valid canonical coordinates must never trigger remapping.
+            if (seasonCounts.getOrDefault(parsed.season(), 0) >= parsed.episode()) return null;
+            ParsedEpisode mapped = productionEpisode(groups, parsed, seasonCounts,
+                    year.equals(firstYear(string(detail, "first_air_date"))) ? "" : year);
+            return cancelled || mapped == null ? null : identityFromDetail(detail, expectedId, mapped, "", verifyTitle);
+        }
+        // A playlist longer than every season establishes continuous rather than season-local numbering.
+        seasonCounts.remove(0);
+        if (seasonCounts.size() < 2 || continuousEpisodeCount <= maximumCount) return null;
         JsonObject absolute = null;
         for (JsonElement element : groups) {
             if (!element.isJsonObject()) return null;
@@ -414,7 +507,76 @@ public final class EpisodeIdentityResolver {
         if (!groupId.matches("[A-Za-z0-9_-]{1,128}") || groupCount < continuousEpisodeCount || groupCount > 9999) return null;
         JsonObject mapping = get("tv/episode_group/" + groupId, null, false);
         ParsedEpisode mapped = absoluteEpisode(mapping, groupId, (int) groupCount, parsed, seasonCounts);
-        return cancelled || mapped == null ? null : identityFromDetail(detail, expectedId, mapped, year, verifyTitle);
+        return cancelled || mapped == null ? null : identityFromDetail(detail, expectedId, mapped, directYear, verifyTitle);
+    }
+
+    @Nullable
+    private ParsedEpisode productionEpisode(JsonArray summaries, ParsedEpisode parsed,
+                                             Map<Integer, Integer> seasonCounts, String year) throws IOException {
+        List<JsonObject> production = new ArrayList<>();
+        for (JsonElement element : summaries) {
+            if (!element.isJsonObject()) return null;
+            JsonObject summary = element.getAsJsonObject();
+            if (integer(summary, "type") == 6) production.add(summary);
+        }
+        // Some productions differ only in the specials they include. Bound the lookup and require consensus.
+        if (production.size() > 2) return null;
+        ParsedEpisode found = null;
+        for (JsonObject summary : production) {
+            String id = string(summary, "id");
+            long episodes = integer(summary, "episode_count");
+            long groups = integer(summary, "group_count");
+            if (!id.matches("[A-Za-z0-9_-]{1,128}") || episodes <= 0 || episodes > 9999
+                    || groups < parsed.season() || groups > 1000) return null;
+            JsonObject mapping = get("tv/episode_group/" + id, null, false);
+            if (!id.equals(string(mapping, "id")) || integer(mapping, "type") != 6
+                    || integer(mapping, "episode_count") != episodes || integer(mapping, "group_count") != groups) return null;
+            JsonArray entries = array(mapping, "groups");
+            if (entries == null || entries.size() != groups) return null;
+            ParsedEpisode candidate = seasonGroupEpisode(entries, (int) episodes, parsed, seasonCounts, year);
+            if (candidate == null || found != null && !found.equals(candidate)) return null;
+            found = candidate;
+        }
+        return found;
+    }
+
+    @Nullable
+    private static ParsedEpisode seasonGroupEpisode(JsonArray groups, int expectedEpisodes, ParsedEpisode parsed,
+                                                     Map<Integer, Integer> seasonCounts, String year) {
+        boolean[] groupOrders = new boolean[groups.size() + 1];
+        Set<String> canonical = new HashSet<>();
+        ParsedEpisode selected = null;
+        boolean matchesYear = year.isEmpty();
+        for (JsonElement element : groups) {
+            if (!element.isJsonObject()) return null;
+            JsonObject group = element.getAsJsonObject();
+            long order = integer(group, "order");
+            JsonArray episodes = array(group, "episodes");
+            if (order < 0 || order > groups.size() || groupOrders[(int) order] || episodes == null || episodes.isEmpty()) return null;
+            groupOrders[(int) order] = true;
+            boolean[] episodeOrders = new boolean[episodes.size()];
+            for (JsonElement item : episodes) {
+                if (!item.isJsonObject()) return null;
+                JsonObject episode = item.getAsJsonObject();
+                long index = integer(episode, "order");
+                long season = integer(episode, "season_number");
+                long number = integer(episode, "episode_number");
+                if (index < 0 || index >= episodes.size() || episodeOrders[(int) index]
+                        || season < 0 || season > 999 || (order == 0) != (season == 0)
+                        || number <= 0 || number > seasonCounts.getOrDefault((int) season, 0)
+                        || !canonical.add(season + ":" + number)) return null;
+                episodeOrders[(int) index] = true;
+                if (order != parsed.season()) continue;
+                // A season can run across New Year. Sources may list the premiere year for every episode.
+                if (index == 0 || index == parsed.episode() - 1)
+                    matchesYear |= year.equals(firstYear(string(episode, "air_date")));
+                if (index == parsed.episode() - 1)
+                    selected = new ParsedEpisode(parsed.queryTitle(), (int) season, (int) number);
+            }
+        }
+        // Zero is reserved for specials, all regular group numbers start at one.
+        if (groupOrders[0] && groupOrders[groups.size()]) return null;
+        return matchesYear && canonical.size() == expectedEpisodes ? selected : null;
     }
 
     @Nullable
@@ -461,6 +623,15 @@ public final class EpisodeIdentityResolver {
     private static String firstYear(String value) {
         Matcher matcher = YEAR.matcher(safe(value));
         return matcher.find() ? matcher.group() : "";
+    }
+
+    private static boolean validDate(String value) {
+        try {
+            LocalDate.parse(safe(value));
+            return true;
+        } catch (DateTimeParseException ignored) {
+            return false;
+        }
     }
 
     private static String safe(String value) {
