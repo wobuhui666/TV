@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_mpv_direct_video_output">影片直出</string>
+    <string name="decoder_setting">解碼器設定</string>
+    <string name="decoder_tab_video">視訊</string>
+    <string name="decoder_tab_audio">音訊</string>
+    <string name="decoder_mode_auto">自動</string>
+    <string name="decoder_mode_auto_detail">由播放器選擇相容的解碼器</string>
+    <string name="decoder_mode_hardware">硬體</string>
+    <string name="decoder_mode_hardware_detail">優先使用硬體加速解碼器</string>
+    <string name="decoder_mode_software">軟體</string>
+    <string name="decoder_mode_software_detail">優先使用系統軟體解碼器</string>
+    <string name="decoder_mode_ffmpeg">FFmpeg</string>
+    <string name="decoder_mode_ffmpeg_detail">使用內建 FFmpeg 解碼器</string>
+    <string name="decoder_preferred">解碼器名稱</string>
+    <string name="decoder_preferred_detail">選擇指定的解碼器元件</string>
+    <string name="decoder_mode_unavailable">沒有可用的相容解碼模式</string>
+    <string name="decoder_preferred_unavailable">沒有可用的相容解碼器名稱</string>
+    <string name="decoder_reopen">重新開啟播放以套用解碼器</string>
+</resources>
