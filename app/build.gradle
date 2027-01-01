@@ -243,6 +243,7 @@ dependencies {
     implementation libs.customactivityoncrash
     implementation libs.eventbus
     implementation libs.flexbox
+    implementation libs.httpcore5
     implementation libs.lottie
     implementation libs.material
     implementation libs.materialdesigncolors

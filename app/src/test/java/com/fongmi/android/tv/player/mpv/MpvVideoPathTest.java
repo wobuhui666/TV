@@ -172,6 +172,20 @@ public class MpvVideoPathTest {
     }
 
     @Test
+    public void reportsActualConversionsAndFelWithoutInferringDisplaySupport() {
+        Map<String, String> values = new HashMap<>();
+        values.put("current-tracks/video/dolby-vision-hdr10plus-conversion", "yes");
+        values.put("dolby-vision-fel-fallback-reason", "Video output failed");
+        assertEquals(" decoder-dolby-profile=? hdr10plus-conversion=yes fel-output=? fel-fallback=Video output failed",
+                MpvVideoPath.dolbyDetails(values::get));
+        values.clear();
+        values.put("current-tracks/video/dolby-vision-profile", "7");
+        values.put("dolby-vision-fel-output", "fel");
+        assertEquals(" decoder-dolby-profile=7 hdr10plus-conversion=? fel-output=fel fel-fallback=?",
+                MpvVideoPath.dolbyDetails(values::get));
+    }
+
+    @Test
     public void waitsForADecodedFrameBeforeNamingAPath() {
         Map<String, String> pending = direct();
         pending.remove("video-dec-params/pixelformat");
