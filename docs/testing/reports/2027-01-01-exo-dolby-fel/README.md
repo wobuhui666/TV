@@ -1,8 +1,8 @@
 # Exo Dolby Vision Profile 7 FEL 验证
 
-2027-01-01 验证 `09a49e25fb16b6eae6b78235b6e3eee01764397f`，源码树为 `f74f3410603919ec09185a31e5ddef4f9c8106c3`，Media3 基准为 `342f6590e02ac390e0bd6b4488b8a1bff55747c1`。构建、样片生成和测试都在 GitHub Actions 上执行。TV 与手机均为独立 Debug 包，包名为 `com.fongmi.android.tv.agent`。
+2027-01-01 验证 `09a49e25fb16b6eae6b78235b6e3eee01764397f`，源码树为 `f74f3410603919ec09185a31e5ddef4f9c8106c3`，Media3 基准为 `342f6590e02ac390e0bd6b4488b8a1bff55747c1`。构建、样片生成、单测和模拟器测试在 GitHub Actions 上执行，另在 DBBOXH3S 真机上实播。TV 与手机均为独立 Debug 包，包名为 `com.fongmi.android.tv.agent`。
 
-**已验证双层 HEVC 拆分后每一帧内容一致，增强层残差会改变合成画面。** 两项验证分开执行。尚未在实体设备上验证双路 HEVC Main 10 硬解、4K 持续播放或 HDR 输出。
+**已验证双层 HEVC 拆分后每一帧内容一致，增强层残差会改变合成画面。** 两项验证分开执行。DBBOXH3S 实播 1080p 和 4K 的 P7 样片时，Exo 均使用 Rockchip 硬解播放基础层。双路 HEVC Main 10 硬解、4K 长时间播放和 HDR 显示效果仍待真机验证。
 
 ## 构建和回归
 
@@ -28,7 +28,7 @@ Android 14 x86_64 模拟器通过 `libndk_translation.so` 运行 ARM64 包。固
 
 模拟器的 HEVC 解码器不提供所需的 P010 图像，第二组使用 VP9 Profile 2 无损关键帧产生图像，覆盖帧配对、纹理上传及合成。直接上传解码器内存时曾在首帧停住，[对照验证](https://github.com/wobuhui666/TV/actions/runs/53103451445) 后改为复用一个平面缓冲区。中心像素变化证明增强层参与了绘制，色彩精度和真实显示链路仍待验证。
 
-## 播放与适用范围
+## Android 11 模拟器
 
 [Android 11 首次播放 fba9ed634](https://github.com/wobuhui666/TV/actions/runs/53107492605) 使用 x86_64 模拟器和 ARM64 转译。Exo 分别收到普通 HEVC Main 10 和 Dolby Vision P7 输入。两段 1080p24 PQ 样片均选中系统软件解码器 `OMX.google.hevc.decoder`，均在首帧前报 `ERROR_CODE_DECODING_FAILED`。
 
@@ -39,6 +39,27 @@ Android 14 x86_64 模拟器通过 `libndk_translation.so` 运行 ARM64 包。固
 - SwiftShader 提供 OpenGL ES 3.0。系统 SoftHEVC 两次均返回 `0x43dd`，FFmpeg 无法创建所需的 GLES 3.1 上下文。
 - Mesa llvmpipe 提供 OpenGL ES 3.1。两段视频都选择了 `ffmpegLavc63.3.100-hevc`，FFmpeg 解出了 10 位图像，随后 libplacebo 拒绝使用软件光栅化器，渲染中断。播放器报告的首帧事件不能证明屏幕已经出画。
 
-本轮未连接到 DBBOXH3S。其[以往实测](../2026-12-05-dbboxh3s-4k-playback/README.md)记录为 Android 11，若固件未变，可验证 P7 在 Rockchip 硬件解码器上播放基础层。真机测试需核对普通 HEVC 和 P7 两个输入、硬件解码器名称与硬件标记、P7 的 `BASE` 状态，以及每段 5.5 秒采样中渲染超过 50 帧、进度推进超过 3 秒。
+## DBBOXH3S 真机
+
+DBBOXH3S（Android 11，API 30，ARM64）使用 [59c9c1e86](https://github.com/wobuhui666/TV/actions/runs/53109219854) 的配对 APK 和 1080p 样片。该次 Actions 的模拟器实播失败，APK 构建成功。与被测提交相比，快照仅调整工作流、测试和样片脚本。[8fef1ca08](https://github.com/wobuhui666/TV/actions/runs/53123502952) 另行生成并校验 4K 样片。已核对 APK 签名及四段样片的 SHA-256。
+
+使用 Exo 生产播放引擎，视频解码设为自动，关闭隧道模式和 P7 强制 HEVC 回退。每轮先播放普通 HEVC Main 10，再播放使用相同基础层的 P7。同组两段均为盒子通过本地 HTTP 读取的 8 秒无声 MP4，24 fps、BT.2020 PQ，无 B 帧。首帧后各采样约 5.5 秒。测试要求每段使用硬件 HEVC 解码器，渲染超过 50 帧，播放进度推进超过 3 秒。
+
+四轮共八次实播通过上述检查。每次均使用 `OMX.rk.video_decoder.hevc`，Android 标记为硬件解码器，未发生解码错误、重试或采样期内的缓冲。四次 P7 输入均识别为 `video/dolby-vision`、Profile 7，输出状态均为 `BASE`。API 30 直接播放基础层，未启动 FEL 双解码器。
+
+| 规格与轮次 | 输入 | 首帧（ms） | 进度推进（ms） | 渲染帧数 | 丢帧数 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 1080p 第 1 轮 | HEVC Main 10 | 1639 | 5526 | 128 | 5 |
+| 1080p 第 1 轮 | P7 `dvhe.07.03` | 838 | 5518 | 133 | 0 |
+| 1080p 第 2 轮 | HEVC Main 10 | 3767 | 5534 | 128 | 5 |
+| 1080p 第 2 轮 | P7 `dvhe.07.03` | 507 | 5540 | 133 | 0 |
+| 4K 第 1 轮 | HEVC Main 10 | 1578 | 5529 | 114 | 18 |
+| 4K 第 1 轮 | P7 `dvhe.07.06` | 1329 | 5524 | 133 | 0 |
+| 4K 第 2 轮 | HEVC Main 10 | 1590 | 5520 | 116 | 16 |
+| 4K 第 2 轮 | P7 `dvhe.07.06` | 602 | 5531 | 132 | 0 |
+
+两种分辨率下，普通 HEVC 均出现丢帧，P7 的采样期内均未丢帧。每轮重新安装独立测试包且播放顺序固定，无法排除首次启动的影响，也无法据此比较两种输入的流畅度。帧数取自 Exo 解码器计数器，未测量 HDMI 实际呈现。实测后已卸载测试包并移除样片。
+
+## 验证范围
 
 验证 [FEL 重建](../../../../third_party/mpv/README.md#exo-profile-7-fel-reconstruction) 需使用 Android 13 及以上、支持两路 HEVC Main 10 硬解并输出 P010 图像的设备。诊断日志中的 `FEL hardware trial` 仅表示开始尝试，需继续核对 `FEL GPU first frame`、`FEL GPU rendered=`、显示输出及掉帧情况。重建输出为 10 位 BT.2020 PQ 或色调映射后的 SDR，不向显示设备直传杜比视界元数据。
