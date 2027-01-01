@@ -4,6 +4,7 @@ import androidx.annotation.NonNull;
 
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.api.config.LiveConfig;
+import com.fongmi.android.tv.api.loader.EpgLoader;
 import com.fongmi.android.tv.api.parser.EpgParser;
 import com.fongmi.android.tv.api.parser.LiveParser;
 import com.fongmi.android.tv.bean.Channel;
@@ -13,10 +14,7 @@ import com.fongmi.android.tv.bean.Group;
 import com.fongmi.android.tv.bean.Live;
 import com.fongmi.android.tv.bean.Result;
 import com.fongmi.android.tv.player.extractor.Source;
-import com.fongmi.android.tv.utils.Formatters;
-import com.github.catvod.net.OkHttp;
 
-import java.time.LocalDate;
 import java.time.ZoneId;
 
 public class LiveApi {
@@ -30,14 +28,14 @@ public class LiveApi {
     }
 
     public static boolean parseXml(@NonNull Live item) {
-        return item.getEpgXml().stream().map(url -> startXml(item, url)).reduce(false, Boolean::logicalOr);
+        boolean parsed = false;
+        for (String url : item.getEpgXml()) parsed |= startXml(item, url);
+        return parsed;
     }
 
     @NonNull
     public static Epg getEpg(@NonNull Channel item, @NonNull ZoneId zoneId) {
-        String today = LocalDate.now(zoneId).format(Formatters.DATE);
-        for (int offset : new int[]{-1, 0, 1}) fetchEpgDay(item, zoneId, offset);
-        return item.getDataList().stream().filter(epg -> epg.equal(today)).findFirst().orElseGet(Epg::new).selected();
+        return new EpgLoader(item, zoneId).load();
     }
 
     @NonNull
@@ -75,12 +73,5 @@ public class LiveApi {
             e.printStackTrace();
             return false;
         }
-    }
-
-    private static void fetchEpgDay(@NonNull Channel item, @NonNull ZoneId zoneId, int offset) {
-        String date = LocalDate.now(zoneId).plusDays(offset).format(Formatters.DATE);
-        String url = item.getEpg().replace("{date}", date);
-        boolean need = url.startsWith("http") && item.getDataList().stream().noneMatch(epg -> epg.equal(date));
-        if (need) item.setData(Epg.objectFrom(OkHttp.string(url), item.getTvgId(), zoneId));
     }
 }

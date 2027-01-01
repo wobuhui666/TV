@@ -1,5 +1,7 @@
 package com.fongmi.android.tv.player.media;
 
+import androidx.media3.common.C;
+
 import org.junit.Test;
 
 import java.util.HashMap;
@@ -10,6 +12,20 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 public class PlaySpecTest {
+
+    @Test
+    public void shouldKeepEditionOnlyWhileReplayingTheSameDisc() {
+        String url = "https://example.com/disc.iso?file=1";
+        PlaySpec spec = PlaySpec.from("disc", url, Map.of(), null);
+        assertEquals(C.INDEX_UNSET, spec.getIsoEditionIndex());
+        spec.setIsoEditionIndex(2);
+        spec.setUrl(url);
+        assertEquals(2, spec.getIsoEditionIndex());
+        assertEquals(url, spec.getUrl());
+        assertEquals(C.INDEX_UNSET, spec.withSource("other.iso", null, Map.of()).getIsoEditionIndex());
+        spec.setUrl("other.iso");
+        assertEquals(C.INDEX_UNSET, spec.getIsoEditionIndex());
+    }
 
     @Test
     public void shouldBuildAReplacementWithoutChangingTheActiveSource() {

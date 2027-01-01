@@ -28,6 +28,7 @@ public final class LiveDanmaku implements AutoCloseable {
     }
 
     private final Consumer<Danmaku> emit;
+    private final Runnable clearItems;
     private final BiConsumer<String, String> status;
     private final Subscriber subscriber;
     private final Executor delivery;
@@ -42,12 +43,17 @@ public final class LiveDanmaku implements AutoCloseable {
     private String state = "";
     private String message = "";
 
-    public LiveDanmaku(Consumer<Danmaku> emit, BiConsumer<String, String> status, Executor delivery) {
-        this(emit, status, (source, listener) -> SiteApi.danmaku(Uri.parse(source), listener), delivery);
+    public LiveDanmaku(Consumer<Danmaku> emit, Runnable clearItems, BiConsumer<String, String> status, Executor delivery) {
+        this(emit, clearItems, status, (source, listener) -> SiteApi.danmaku(Uri.parse(source), listener), delivery);
     }
 
     LiveDanmaku(Consumer<Danmaku> emit, BiConsumer<String, String> status, Subscriber subscriber, Executor delivery) {
+        this(emit, () -> {}, status, subscriber, delivery);
+    }
+
+    LiveDanmaku(Consumer<Danmaku> emit, Runnable clearItems, BiConsumer<String, String> status, Subscriber subscriber, Executor delivery) {
         this.emit = Objects.requireNonNull(emit);
+        this.clearItems = Objects.requireNonNull(clearItems);
         this.status = Objects.requireNonNull(status);
         this.subscriber = Objects.requireNonNull(subscriber);
         this.delivery = Objects.requireNonNull(delivery);
@@ -73,8 +79,10 @@ public final class LiveDanmaku implements AutoCloseable {
 
     synchronized void setSource(@Nullable String source, boolean attached) {
         if (closed || (Objects.equals(this.source, source) && this.attached == attached)) return;
+        boolean changed = !Objects.equals(this.source, source);
         this.source = source;
         this.attached = attached;
+        if (changed && source != null) clearItems.run();
         restart();
     }
 
@@ -108,7 +116,7 @@ public final class LiveDanmaku implements AutoCloseable {
     private void subscribe(long token, @Nullable String source) {
         if (!isCurrent(token)) return;
         closeSubscription();
-        if (source == null) return;
+        if (source == null || !isCurrent(token)) return;
         try {
             AutoCloseable created = subscriber.subscribe(source, item -> receive(token, item));
             boolean accepted;

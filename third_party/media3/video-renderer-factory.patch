@@ -1,0 +1,17 @@
+diff --git a/libraries/exoplayer/src/main/java/androidx/media3/exoplayer/DefaultRenderersFactory.java b/libraries/exoplayer/src/main/java/androidx/media3/exoplayer/DefaultRenderersFactory.java
+index 180705bee56a3d8b3ba0c983f20626ce034287d4..7100b24c74140550cc1b06ce553627f395cca718 100644
+--- a/libraries/exoplayer/src/main/java/androidx/media3/exoplayer/DefaultRenderersFactory.java
++++ b/libraries/exoplayer/src/main/java/androidx/media3/exoplayer/DefaultRenderersFactory.java
+@@ -535,6 +535,12 @@ public class DefaultRenderersFactory implements RenderersFactory {
+           builder.experimentalSetEnableMediaCodecBufferDecodeOnlyFlag(
+               enableMediaCodecBufferDecodeOnlyFlag);
+     }
++    return buildMediaCodecVideoRenderer(builder);
++  }
++
++  /** Allows a renderer subclass to inherit the complete factory configuration. */
++  protected MediaCodecVideoRenderer buildMediaCodecVideoRenderer(
++      MediaCodecVideoRenderer.Builder builder) {
+     return builder.build();
+   }
+ 

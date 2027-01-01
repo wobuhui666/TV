@@ -33,10 +33,12 @@ public class CollectAdapter extends BaseDiffAdapter<Collect, CollectAdapter.View
         setItems(new ArrayList<>(items), runnable);
     }
 
-    public void add(List<Vod> vods) {
+    public void add(List<Vod> vods, int pageCount) {
         if (items.isEmpty() || vods == null || vods.isEmpty()) return;
         items.get(0).getList().addAll(vods);
-        items.add(Collect.create(vods));
+        Collect item = Collect.create(new ArrayList<>(vods));
+        item.setPageCount(pageCount);
+        items.add(item);
         setItems(new ArrayList<>(items));
     }
 

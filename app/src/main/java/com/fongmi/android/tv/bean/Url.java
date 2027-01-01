@@ -5,11 +5,14 @@ import android.text.TextUtils;
 
 import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.utils.UrlUtil;
+import com.github.catvod.utils.Auth;
 import com.google.gson.JsonElement;
 import com.google.gson.annotations.SerializedName;
 
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 
 public class Url {
 
@@ -17,6 +20,7 @@ public class Url {
     private List<Value> values;
     @SerializedName("position")
     private int position;
+    private transient Map<Value, Auth.Context> smbAuth;
 
     public static Url objectFrom(JsonElement element) {
         try {
@@ -42,6 +46,30 @@ public class Url {
         return UrlUtil.uri(v());
     }
 
+    /** Removes SMB user information from every source while retaining it by source identity. */
+    public boolean captureSmbAuth() {
+        for (Value value : getValues()) {
+            if (value == null) continue;
+            String url = value.getV();
+            if (!url.regionMatches(true, 0, "smb:", 0, 4)) continue;
+            Uri source = Uri.parse(url);
+            Uri clean = Auth.stripSmbUserInfo(source);
+            if (clean == source) continue;
+            Auth.Context auth = Auth.captureSmb(url);
+            if (auth == null) throw new IllegalArgumentException("Invalid SMB playback URL");
+            if (smbAuth == null) smbAuth = new IdentityHashMap<>();
+            smbAuth.put(value, auth);
+            value.setV(clean.toString());
+        }
+        return smbAuth != null;
+    }
+
+    public Auth.Context getSmbAuth() {
+        if (smbAuth == null || position < 0) return null;
+        List<Value> sources = getValues();
+        return position < sources.size() ? smbAuth.get(sources.get(position)) : null;
+    }
+
     public String v() {
         return v(getPosition());
     }
@@ -65,8 +93,10 @@ public class Url {
     }
 
     public Url replace(String url) {
-        if (getValues().isEmpty()) add(url);
-        else getValues().get(getPosition()).setV(url);
+        if (getValues().isEmpty()) return add(url);
+        Value value = getValues().get(getPosition());
+        if (smbAuth != null && !value.getV().equals(url)) smbAuth.remove(value);
+        value.setV(url);
         return this;
     }
 

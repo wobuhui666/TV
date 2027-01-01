@@ -37,4 +37,14 @@
         android:singleLine="true"
         tools:text="18:00 ~ 19:00" />
 
+    <com.fongmi.android.tv.ui.custom.JetStreamSupportingLabelTextView
+        android:id="@+id/catchupRange"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:duplicateParentState="true"
+        android:includeFontPadding="false"
+        android:text="@string/epg_outside_catchup_range"
+        android:visibility="gone" />
+
 </com.fongmi.android.tv.ui.custom.JetStreamLiveLeftRightLayout>
