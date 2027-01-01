@@ -11,6 +11,7 @@ public class MpvVideoOutputRecoveryTest {
         assertTrue(MpvVideoOutputRecovery.isContextFailure("cplayer", "Error opening/initializing the VO window/selected video_out device."));
         assertFalse(MpvVideoOutputRecovery.isContextFailure("cplayer", "No video dimensions (possibly audio only)"));
         assertFalse(MpvVideoOutputRecovery.isContextFailure("ffmpeg", "HTTP error 401"));
+        assertFalse(MpvVideoOutputRecovery.isContextFailure("vo/mediacodec_embed", "Direct MediaCodec render failed; requesting GPU fallback."));
         assertFalse(MpvVideoOutputRecovery.isContextFailure("vd", "Failed to initialize decoder"));
         assertFalse(MpvVideoOutputRecovery.isContextFailure("audio", "Failed initializing any suitable GPU context!"));
     }
