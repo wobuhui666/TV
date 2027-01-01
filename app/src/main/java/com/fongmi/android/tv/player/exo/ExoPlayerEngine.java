@@ -292,7 +292,7 @@ public class ExoPlayerEngine implements PlayerEngine {
     @Override public void clearPreload() { next.clear(); }
 
     @Override public void bindPlayerView(androidx.media3.ui.PlayerView view) {
-        H3sDisplayStartup.bind(view);
+        VideoDisplayStartup.bind(view);
         subtitles.bind(view);
     }
     @Override public void setSecondaryTrack(String format) { subtitles.select(format); }

@@ -10,6 +10,7 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.decoder.DecoderInputBuffer
 import androidx.media3.exoplayer.DecoderReuseEvaluation
 import androidx.media3.exoplayer.FormatHolder
+import androidx.media3.exoplayer.Renderer
 import androidx.media3.exoplayer.mediacodec.MediaCodecAdapter
 import androidx.media3.exoplayer.mediacodec.MediaCodecInfo
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
@@ -18,6 +19,7 @@ import com.fongmi.android.tv.player.HdrDisplayCapabilities
 import com.fongmi.android.tv.player.engine.DecoderChoice
 import com.fongmi.android.tv.player.exo.DolbyVisionRecovery.Output
 import com.github.catvod.crawler.diagnostics.DiagnosticLog
+import java.nio.ByteBuffer
 
 /** Preserve the source format for track selection. Convert only after a hardware BL decoder wins. */
 internal class DolbyVisionVideoRenderer(
@@ -33,13 +35,12 @@ internal class DolbyVisionVideoRenderer(
     private var checked = false
     private var checkFirstFrame = false
     private var outputTransfer = Format.NO_VALUE
-    private var startupLayer: H3sDisplayStartup? = null
-    private var readyAtMs = 0L
+    private var transition: VideoDisplayStartup.Transition? = null
+    private var heldOutput = false
 
     override fun onEnabled(joining: Boolean, mayRenderStartOfStream: Boolean) {
         super.onEnabled(joining, mayRenderStartOfStream)
-        checkFirstFrame = H3sDisplayStartup.supported(Build.MODEL, Build.VERSION.SDK_INT) &&
-            mayRenderStartOfStream && !joining && !configuration.tunneling
+        checkFirstFrame = mayRenderStartOfStream && !joining && !configuration.tunneling
     }
 
     override fun onOutputFormatChanged(format: Format, mediaFormat: MediaFormat?) {
@@ -52,31 +53,53 @@ internal class DolbyVisionVideoRenderer(
     ) {
         super.renderOutputBufferV21(codec, index, presentationTimeUs, releaseTimeNs)
         if (!checkFirstFrame) return
-        checkFirstFrame = false
         val info = codecInfo ?: return
-        if (!info.hardwareAccelerated || info.secure || info.name != "OMX.rk.video_decoder.hevc") return
-        val layer = H3sDisplayStartup.layer(surface) ?: return
-        readyAtMs = layer.firstFrame(outputTransfer, clock.elapsedRealtime())
-        if (readyAtMs != 0L) startupLayer = layer
-    }
-
-    override fun isReady(): Boolean {
-        if (!super.isReady()) return false
-        val layer = startupLayer ?: return true
-        if (clock.elapsedRealtime() < readyAtMs && H3sDisplayStartup.layer(surface) === layer) return false
-        startupLayer = null
-        return true
-    }
-
-    override fun onStarted() {
+        // A player can start on a placeholder before the SurfaceView has been attached.
+        val layer = VideoDisplayStartup.layer(surface) ?: return
         checkFirstFrame = false
-        startupLayer = null
-        super.onStarted()
+        if (!info.hardwareAccelerated || info.secure || fel?.active == true) return
+        if (layer.transitionTo(outputTransfer)) {
+            transition = VideoDisplayStartup.Transition(layer, clock.elapsedRealtime())
+        }
+    }
+
+    override fun processOutputBuffer(
+        positionUs: Long, elapsedRealtimeUs: Long, codec: MediaCodecAdapter?, buffer: ByteBuffer?,
+        bufferIndex: Int, bufferFlags: Int, sampleCount: Int, bufferPresentationTimeUs: Long,
+        isDecodeOnlyBuffer: Boolean, isLastBuffer: Boolean, format: Format
+    ): Boolean {
+        val processed = super.processOutputBuffer(positionUs, elapsedRealtimeUs, codec, buffer,
+            bufferIndex, bufferFlags, sampleCount, bufferPresentationTimeUs, isDecodeOnlyBuffer,
+            isLastBuffer, format)
+        heldOutput = !processed
+        return processed
+    }
+
+    override fun render(positionUs: Long, elapsedRealtimeUs: Long) {
+        super.render(positionUs, elapsedRealtimeUs)
+        val current = transition ?: return
+        if (isEnded || hasReadStreamToEnd() || VideoDisplayStartup.layer(surface) !== current.layer) {
+            transition = null
+            return
+        }
+        if (state != Renderer.STATE_STARTED && !current.stalled) return
+        current.update(clock.elapsedRealtime(), positionUs, lastProcessedOutputBufferTimeUs,
+            largestQueuedPresentationTimeUs, heldOutput)
+        if (current.finished) transition = null
+    }
+
+    override fun isReady(): Boolean = super.isReady() && transition?.stalled != true
+
+    override fun onPositionReset(positionUs: Long, joining: Boolean, sampleStreamIsResetToKeyFrame: Boolean) {
+        transition = null
+        heldOutput = false
+        super.onPositionReset(positionUs, joining, sampleStreamIsResetToKeyFrame)
     }
 
     override fun onDisabled() {
         checkFirstFrame = false
-        startupLayer = null
+        transition = null
+        heldOutput = false
         outputTransfer = Format.NO_VALUE
         super.onDisabled()
     }
@@ -211,11 +234,15 @@ internal class DolbyVisionVideoRenderer(
     }
 
     override fun resetCodecStateForFlush() {
+        transition = null
+        heldOutput = false
         super.resetCodecStateForFlush()
         if (converter != 0L) DolbyVisionBitstream.flush(converter)
     }
 
     override fun resetCodecStateForRelease() {
+        transition = null
+        heldOutput = false
         // Media3 always invokes this hook, even when releasing the platform codec throws.
         closeConverter()
         super.resetCodecStateForRelease()
