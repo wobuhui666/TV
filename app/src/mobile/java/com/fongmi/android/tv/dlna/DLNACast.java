@@ -22,8 +22,9 @@ import org.jupnp.support.model.SeekMode;
 import org.jupnp.support.model.item.VideoItem;
 
 import java.util.Locale;
+import java.util.function.Consumer;
 
-public record DLNACast(CastVideo video, Runnable runnable) {
+public record DLNACast(CastVideo video, Consumer<String> onCasted) {
 
     public void cast(Device item) {
         DLNACastManager mgr = DLNACastManager.get();
@@ -67,7 +68,7 @@ public record DLNACast(CastVideo video, Runnable runnable) {
             @Override
             public void success(ActionInvocation i) {
                 if (video.position() > 0) control.execute(seekAction(service));
-                App.post(runnable);
+                else App.post(() -> onCasted.accept(null));
             }
 
             @Override
@@ -81,10 +82,13 @@ public record DLNACast(CastVideo video, Runnable runnable) {
         return new Seek(service, SeekMode.REL_TIME, formatMs(video.position())) {
             @Override
             public void success(ActionInvocation i) {
+                App.post(() -> onCasted.accept(null));
             }
 
             @Override
             public void failure(ActionInvocation i, UpnpResponse r, String m) {
+                // The renderer already accepted Play, even if it cannot seek.
+                App.post(() -> onCasted.accept(m));
             }
         };
     }

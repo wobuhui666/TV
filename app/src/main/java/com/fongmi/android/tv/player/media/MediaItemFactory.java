@@ -21,8 +21,16 @@ public final class MediaItemFactory {
         return buildUpon(spec).build();
     }
 
+    public static MediaItem forExo(PlaySpec spec) {
+        if (spec.getIsoEditionIndex() == C.INDEX_UNSET) return from(spec);
+        // Keep the request URI and MPV source untouched. Only IsoMediaSource reads this fragment.
+        return buildUpon(spec).setUri(spec.getUri().buildUpon()
+                .fragment("edition=" + spec.getIsoEditionIndex()).build()).build();
+    }
+
     private static MediaItem.Builder buildUpon(PlaySpec spec) {
         return new MediaItem.Builder().setUri(spec.getUri())
+                .setTag(spec.getSmbAuth())
                 .setSubtitleConfigurations(buildSubtitleConfigs(spec.getSubs()))
                 .setDrmConfiguration(buildDrmConfig(spec.getDrm()))
                 .setRequestMetadata(buildRequestMetadata(spec))
