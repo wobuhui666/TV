@@ -54,6 +54,7 @@ import org.greenrobot.eventbus.ThreadMode;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
@@ -80,7 +81,10 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
 
     private NavigationCallback navigationCallback;
     private MediaLibrarySession session;
+    private PendingIntent sessionActivity;
     private Runnable onNewBinding;
+    private String controlId;
+    private boolean browsePlayback;
     private PlayerManager player;
     private String navigationKey;
     private Player sessionPlayer;
@@ -95,16 +99,50 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
     public void replaceBinding(Runnable callback) {
         if (onNewBinding == callback) return;
         Runnable previous = onNewBinding;
+        boolean replacing = previous != null || browsePlayback;
+        if (browsePlayback) saveProgress();
+        browsePlayback = false;
         onNewBinding = callback;
+        controlId = UUID.randomUUID().toString();
+        setNavigationCallback(null, null);
         if (previous != null) previous.run();
+        // A configuration change retains the player and the pending local request.
+        if (replacing && player != null && isBindingOwner(callback)) {
+            stopAndClear();
+            player.clear();
+        } else if (!replacing && mediaResolutionGate.isPending()) {
+            invalidatePlaybackRequests();
+        }
     }
 
     public boolean isBindingOwner(Runnable callback) {
-        return onNewBinding == callback;
+        return callback != null && onNewBinding == callback;
     }
 
     public void releaseBinding(Runnable callback) {
-        if (isBindingOwner(callback)) onNewBinding = null;
+        if (!isBindingOwner(callback)) return;
+        onNewBinding = null;
+        controlId = null;
+        setNavigationCallback(null, null);
+    }
+
+    @Nullable
+    public String getControlId(Runnable owner) {
+        return isBindingOwner(owner) ? controlId : null;
+    }
+
+    public void renewPlaybackControls(Runnable owner) {
+        if (isBindingOwner(owner)) controlId = UUID.randomUUID().toString();
+    }
+
+    public void completeCast(Runnable owner) {
+        if (!isBindingOwner(owner)) return;
+        renewPlaybackControls(owner);
+        stopAndClear();
+    }
+
+    public boolean hasBrowseSelection() {
+        return browsePlayback || mediaResolutionGate.isPending();
     }
 
     public PlayerManager player() {
@@ -137,7 +175,7 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
             @Override public void stop() { dispatchStop(); }
         });
         session = new MediaLibrarySession.Builder(this, exposedPlayer, this).build();
-        session.setSessionActivity(buildDefaultIntent());
+        resetSessionActivity();
         EventBus.getDefault().register(this);
         Server.get().setService(this);
         setupNotification();
@@ -166,28 +204,19 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        if (intent != null) {
-            String action = intent.getAction();
-            if (action == null) {
-                // Android can restart a stopped service before it releases the bound instance.
-                active = true;
-                running = true;
-            } else {
-                handleAction(action);
-            }
-        }
+        // Android can restart a stopped service before it releases the bound instance.
+        active = true;
+        running = true;
         return super.onStartCommand(intent, flags, startId);
     }
 
-    private void handleAction(String action) {
+    public void dispatchControl(@Nullable String targetId, @Nullable String action) {
+        if (!active || controlId == null || !controlId.equals(targetId) || !isNavigationOwner()
+                || mediaResolutionGate.isPending() || player.getCurrentMediaItem() == null) return;
         if (ActionEvent.PLAY.equals(action)) player.play();
         else if (ActionEvent.PAUSE.equals(action)) player.pause();
-        else if (ActionEvent.PREV.equals(action)) dispatchPrev();
         else if (ActionEvent.NEXT.equals(action)) dispatchNext();
-        else if (ActionEvent.STOP.equals(action)) dispatchStop();
-        else if (ActionEvent.AUDIO.equals(action)) dispatchAudio();
-        else if (ActionEvent.REPEAT.equals(action)) dispatchRepeat();
-        else if (ActionEvent.REPLAY.equals(action)) dispatchReplay();
+        else if (ActionEvent.AUDIO.equals(action)) dispatch(NavigationCallback::onAudio);
     }
 
     private boolean isLocalBind(Intent intent) {
@@ -253,6 +282,7 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
     }
 
     private void stopAndClear() {
+        browsePlayback = false;
         invalidatePlaybackRequests();
         player.stop();
         player.clearMediaItems();
@@ -299,6 +329,8 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
 
     private void releaseSession() {
         if (session == null) return;
+        if (sessionActivity != null) sessionActivity.cancel();
+        sessionActivity = null;
         session.release();
         session = null;
     }
@@ -376,7 +408,10 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
     }
 
     public void setSessionActivity(PendingIntent pendingIntent) {
-        if (session != null) session.setSessionActivity(pendingIntent);
+        if (session == null || pendingIntent.equals(sessionActivity)) return;
+        if (sessionActivity != null) sessionActivity.cancel();
+        sessionActivity = pendingIntent;
+        session.setSessionActivity(pendingIntent);
     }
 
     public void resetSessionActivity() {
@@ -384,7 +419,10 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
     }
 
     public void setNavigationCallback(NavigationCallback navigationCallback, String key) {
-        if (this.navigationCallback != navigationCallback || !Objects.equals(this.navigationKey, key)) invalidateNavigation();
+        if (this.navigationCallback != navigationCallback || !Objects.equals(this.navigationKey, key)) {
+            if (navigationCallback != null && this.navigationCallback == navigationCallback) renewPlaybackControls(onNewBinding);
+            invalidateNavigation();
+        }
         this.navigationCallback = navigationCallback;
         this.navigationKey = key;
     }
@@ -410,7 +448,7 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
     }
 
     private boolean isNavigationOwner() {
-        return navigationKey == null || navigationKey.equals(player.getKey());
+        return onNewBinding != null && hasNavigationCallback() && (navigationKey == null || navigationKey.equals(player.getKey()));
     }
 
     public void addPlayerCallback(PlayerCallback callback) {
@@ -435,14 +473,14 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
 
     private void dispatchNavigate(Consumer<NavigationCallback> action, int delta) {
         invalidatePlaybackRequests();
-        if (hasNavigationCallback() && isNavigationOwner()) dispatch(action);
+        if (isNavigationOwner()) dispatch(action);
         else navigateItem(delta);
     }
 
     public void dispatchStop() {
         invalidatePlaybackRequests();
-        if (player.getPlaybackState() == Player.STATE_IDLE) return;
-        if (hasNavigationCallback() && isNavigationOwner()) dispatch(NavigationCallback::onStop);
+        if (player.getCurrentMediaItem() == null) return;
+        if (isNavigationOwner()) dispatch(NavigationCallback::onStop);
         else {
             saveProgress();
             stopAndClear();
@@ -455,29 +493,28 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
 
     public void dispatchReplay() {
         invalidateNavigation();
-        if (hasNavigationCallback() && isNavigationOwner()) dispatch(NavigationCallback::onReplay);
+        if (isNavigationOwner()) dispatch(NavigationCallback::onReplay);
         else {
             player.seekTo(0);
             player.play();
         }
     }
 
-    public void dispatchAudio() {
-        invalidateNavigation();
-        dispatch(NavigationCallback::onAudio);
-    }
-
     private void dispatch(Consumer<NavigationCallback> action) {
+        if (!isNavigationOwner()) return;
         NavigationCallback callback = navigationCallback;
-        if (callback == null) return;
+        String targetId = controlId;
+        long generation = navigationGate.snapshot();
+        String remoteMediaKey = player.getRemoteMediaKey();
         String callbackKey = navigationKey;
-        String playbackKey = player == null ? null : player.getKey();
-        MediaItem item = player == null ? null : player.getCurrentMediaItem();
+        String playbackKey = player.getKey();
+        MediaItem item = player.getCurrentMediaItem();
         String mediaId = item == null ? null : item.mediaId;
         App.post(() -> {
-            if (!active || navigationCallback != callback || !Objects.equals(navigationKey, callbackKey)) return;
+            if (!active || !navigationGate.isCurrent(generation) || navigationCallback != callback || !Objects.equals(navigationKey, callbackKey)) return;
             if (player == null || player.isReleased() || !Objects.equals(player.getKey(), playbackKey)) return;
-            if (mediaResolutionGate.isPending()) return;
+            if (mediaResolutionGate.isPending() || !Objects.equals(controlId, targetId)
+                    || !Objects.equals(remoteMediaKey, player.getRemoteMediaKey())) return;
             MediaItem current = player.getCurrentMediaItem();
             if (!Objects.equals(mediaId, current == null ? null : current.mediaId)) return;
             action.accept(callback);
@@ -535,7 +572,7 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
             return;
         }
         if (generation == C.TIME_UNSET && mediaResolutionGate.isPending()) return;
-        if (isSameItem(item)) {
+        if (browsePlayback && isSameItem(item)) {
             BrowseTree.consumeBrowseResult(item.mediaId, generation);
             return;
         }
@@ -565,6 +602,13 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
 
     private void startBrowse(PlaySpec spec, long startPositionMs) {
         invalidatePlaybackRequests();
+        browsePlayback = true;
+        Runnable previous = onNewBinding;
+        if (previous != null) {
+            releaseBinding(previous);
+            previous.run();
+            resetSessionActivity();
+        }
         player.browse(spec, startPositionMs);
     }
 
@@ -587,6 +631,11 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
     @Override
     public void onMediaOptionsChanged() {
         playerCallbacks.forEach(PlayerCallback::onMediaOptionsChanged);
+    }
+
+    @Override
+    public boolean onHttpError() {
+        return playerCallbacks.stream().anyMatch(PlayerCallback::onHttpError);
     }
 
     @Override
@@ -643,7 +692,7 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
 
         @Override
         public void onPlaybackStateChanged(int state) {
-            if (state == Player.STATE_ENDED && !player.getTimeshift().isActive() && !mediaResolutionGate.isPending() && !(hasNavigationCallback() && isNavigationOwner())) navigateItem(1);
+            if (state == Player.STATE_ENDED && !player.getTimeshift().isActive() && !mediaResolutionGate.isPending() && !isNavigationOwner()) navigateItem(1);
         }
 
         @Override
@@ -835,6 +884,10 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
         }
 
         default void onMediaOptionsChanged() {
+        }
+
+        default boolean onHttpError() {
+            return false;
         }
 
         default void onError(String msg) {

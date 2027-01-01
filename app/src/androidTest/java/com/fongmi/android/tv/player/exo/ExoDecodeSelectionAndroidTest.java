@@ -30,6 +30,8 @@ import androidx.media3.exoplayer.upstream.BandwidthMeter;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import com.fongmi.android.tv.player.engine.DecoderChoice;
+import com.fongmi.android.tv.player.engine.DecoderMode;
 import com.fongmi.android.tv.player.engine.PlayerEngine;
 import com.fongmi.android.tv.player.engine.SoftwareEngineFallback;
 import com.fongmi.android.tv.player.PlayerManager;
@@ -54,7 +56,8 @@ import java.lang.reflect.Proxy;
 /** Characterizes the shipping selector with declared capabilities, without codec instances. */
 @RunWith(AndroidJUnit4.class)
 public final class ExoDecodeSelectionAndroidTest {
-    private static final String[] KEYS = {"audio_prefer", "video_prefer", "tunnel", "render", "prefer_aac", "av3a"};
+    private static final String[] KEYS = {"audio_prefer", "video_prefer", "tunnel", "render", "prefer_aac", "av3a",
+            "decode_exo_audio_mode", "decode_exo_audio_mode_name", "decode_exo_video_mode", "decode_exo_video_mode_name"};
     private static final TrackGroup AUDIO = new TrackGroup(new Format.Builder()
             .setSampleMimeType(MimeTypes.AUDIO_AAC).setChannelCount(2).setSampleRate(48_000).build());
     private static final TrackGroup VIDEO = new TrackGroup(new Format.Builder()
@@ -87,6 +90,7 @@ public final class ExoDecodeSelectionAndroidTest {
                 if (value == null) editor.remove(key);
                 else if (value instanceof Boolean booleanValue) editor.putBoolean(key, booleanValue);
                 else if (value instanceof Integer intValue) editor.putInt(key, intValue);
+                else if (value instanceof String stringValue) editor.putString(key, stringValue);
                 else throw new AssertionError("Unexpected preference type for " + key);
             }
             editor.apply();
@@ -148,6 +152,43 @@ public final class ExoDecodeSelectionAndroidTest {
             assertSelected(result, 3, VIDEO);
             assertNull(result.selections[0]);
             assertNull(result.selections[2]);
+        });
+    }
+
+    @Test
+    public void platformSoftwareAndFfmpegPreferencesApplyIndependentlyToEachTrack() throws Exception {
+        onMain(() -> {
+            RendererCapabilities[] renderers = {
+                    capability("FfmpegAudioRenderer", C.TRACK_TYPE_AUDIO, C.FORMAT_HANDLED),
+                    capability("MediaCodecAudioRenderer", C.TRACK_TYPE_AUDIO, C.FORMAT_HANDLED),
+                    capability("MediaCodecVideoRenderer", C.TRACK_TYPE_VIDEO, C.FORMAT_HANDLED),
+                    capability("FfmpegVideoRenderer", C.TRACK_TYPE_VIDEO, C.FORMAT_HANDLED)};
+            DecoderChoice software = new DecoderChoice(DecoderMode.SOFTWARE);
+            DecoderChoice ffmpeg = new DecoderChoice(DecoderMode.FFMPEG);
+            DecoderChoice.save(PlayerSetting.ENGINE_EXO, C.TRACK_TYPE_AUDIO, software);
+            DecoderChoice.save(PlayerSetting.ENGINE_EXO, C.TRACK_TYPE_VIDEO, ffmpeg);
+            assertEquals(PlayerEngine.SOFT, ExoUtil.effectiveAudioDecode(PlayerEngine.HARD));
+            TrackSelectorResult result = select(PlayerEngine.HARD, renderers, new TrackGroupArray(AUDIO, VIDEO));
+            assertSelected(result, 1, AUDIO);
+            assertSelected(result, 3, VIDEO);
+
+            DecoderChoice.save(PlayerSetting.ENGINE_EXO, C.TRACK_TYPE_AUDIO, ffmpeg);
+            DecoderChoice.save(PlayerSetting.ENGINE_EXO, C.TRACK_TYPE_VIDEO, software);
+            assertEquals(PlayerEngine.SOFT, ExoUtil.effectiveVideoDecode(PlayerEngine.HARD));
+            result = select(PlayerEngine.HARD, renderers, new TrackGroupArray(AUDIO, VIDEO));
+            assertSelected(result, 0, AUDIO);
+            assertSelected(result, 2, VIDEO);
+        });
+    }
+
+    @Test
+    public void platformSoftwareCanFallBackToFfmpegWhenThePlatformCannotHandleVideo() throws Exception {
+        onMain(() -> {
+            DecoderChoice.save(PlayerSetting.ENGINE_EXO, C.TRACK_TYPE_VIDEO, new DecoderChoice(DecoderMode.SOFTWARE));
+            TrackSelectorResult result = select(PlayerEngine.HARD,
+                    video(C.FORMAT_UNSUPPORTED_SUBTYPE, C.FORMAT_HANDLED), new TrackGroupArray(VIDEO));
+            assertSelected(result, 1, VIDEO);
+            assertNull(result.selections[0]);
         });
     }
 
@@ -236,6 +277,41 @@ public final class ExoDecodeSelectionAndroidTest {
                 engine.setDecode(PlayerEngine.SOFT);
                 engine.rebuild();
                 assertEquals(PlayerEngine.ErrorAction.DECODE, engine.handleError(error));
+            } finally {
+                engine.release();
+            }
+        });
+    }
+
+    @Test
+    public void dolbyErrorsRetryHardwareBeforeChangingOnlyTheVideoTrack() throws Exception {
+        onMain(() -> {
+            ExoPlayerEngine engine = new ExoPlayerEngine(PlayerEngine.HARD, new Player.Listener() {});
+            try {
+                ExoDecodeFallback fallback = field(engine, "decodeFallback");
+                DolbyVisionRecovery dv = fallback.getDolby();
+                Format format = new Format.Builder().setSampleMimeType(MimeTypes.VIDEO_DOLBY_VISION)
+                        .setCodecs("dvhe.07.06").build();
+                ExoPlaybackException error = decoderError(format, C.INDEX_UNSET);
+                dv.setOutput(DolbyVisionRecovery.Output.NATIVE);
+                assertEquals(PlayerEngine.ErrorAction.RETRY_DOLBY_BASE, engine.handleError(error));
+                engine.rebuild();
+                assertTrue(dv.getPreferBase());
+                assertFalse(dv.getPlainOnly());
+                dv.setOutput(DolbyVisionRecovery.Output.HDR10_PLUS);
+                assertEquals(PlayerEngine.ErrorAction.RETRY_DOLBY_BASE, engine.handleError(error));
+                engine.rebuild();
+                assertTrue(dv.getPlainOnly());
+                assertEquals(PlayerEngine.HARD, fallback.getVideoDecode());
+                dv.setOutput(DolbyVisionRecovery.Output.BASE);
+                assertEquals(PlayerEngine.ErrorAction.DECODE_TRACK, engine.handleError(error));
+                assertEquals(PlayerEngine.SOFT, fallback.getVideoDecode());
+                assertEquals(PlayerEngine.HARD, fallback.getAudioDecode());
+                assertEquals(PlayerEngine.ErrorAction.FATAL, engine.handleError(error));
+                assertTrue(engine.resetDecodeFallback());
+                assertEquals(PlayerEngine.HARD, fallback.getVideoDecode());
+                assertFalse(dv.getPreferBase());
+                assertFalse(dv.getPlainOnly());
             } finally {
                 engine.release();
             }
@@ -340,6 +416,13 @@ public final class ExoDecodeSelectionAndroidTest {
                         MediaMetadata.EMPTY), 60_000);
                 assertEquals(PlayerEngine.ErrorAction.DECODE_TRACK, engine.handleError(error));
                 assertEquals(PlayerEngine.HARD, (int) field(manager, "decode"));
+
+                // A failure without a known renderer uses the whole-player retry. Neither
+                // that retry nor the earlier audio-only fallback belongs to the next request.
+                listener.onPlayerError(decoderError(null, C.INDEX_UNSET));
+                assertEquals(PlayerEngine.SOFT, (int) field(manager, "decode"));
+                manager.rebuildAudioPipeline();
+                assertEquals(PlayerEngine.ErrorAction.DECODE, engine.handleError(error));
 
                 // Stop the parser before its queued WebView work runs, then deliver its result.
                 SoftwareEngineFallback fallback = field(manager, "softwareEngineFallback");
