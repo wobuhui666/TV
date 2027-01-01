@@ -22,16 +22,6 @@ public interface LivePlaybackHost {
 
     ZoneId getZoneId();
 
-    @Nullable
-    default EpgData getNextEpgData(Channel channel) {
-        return LiveEpgPolicy.next(channel, getZoneId());
-    }
-
-    @Nullable
-    default EpgData getCurrentEpgData(Channel channel) {
-        return LiveEpgPolicy.current(channel, getZoneId());
-    }
-
     void requestUrl(LivePlayRequest request);
 
     void requestCatchupUrl(LivePlayRequest request);
