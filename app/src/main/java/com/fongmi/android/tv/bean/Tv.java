@@ -1,7 +1,5 @@
 package com.fongmi.android.tv.bean;
 
-import android.text.TextUtils;
-
 import org.simpleframework.xml.Attribute;
 import org.simpleframework.xml.Element;
 import org.simpleframework.xml.ElementList;
@@ -25,7 +23,7 @@ public class Tv {
     private List<Programme> programme;
 
     public String getDate() {
-        return TextUtils.isEmpty(date) ? "" : date;
+        return date == null ? "" : date;
     }
 
     public List<Channel> getChannel() {
@@ -49,7 +47,7 @@ public class Tv {
         private List<DisplayName> displayName;
 
         public String getId() {
-            return TextUtils.isEmpty(id) ? "" : id;
+            return id == null ? "" : id;
         }
 
         private Icon getIcon() {
@@ -85,15 +83,15 @@ public class Tv {
         private List<Title> title;
 
         public String getStart() {
-            return TextUtils.isEmpty(start) ? "" : start;
+            return start == null ? "" : start;
         }
 
         public String getStop() {
-            return TextUtils.isEmpty(stop) ? "" : stop;
+            return stop == null ? "" : stop;
         }
 
         public String getChannel() {
-            return TextUtils.isEmpty(channel) ? "" : channel;
+            return channel == null ? "" : channel;
         }
 
         public String getTitle() {
@@ -108,7 +106,7 @@ public class Tv {
         private String text;
 
         public String getText() {
-            return TextUtils.isEmpty(text) ? "" : text;
+            return text == null ? "" : text;
         }
     }
 
@@ -119,7 +117,7 @@ public class Tv {
         private String src;
 
         public String getSrc() {
-            return TextUtils.isEmpty(src) ? "" : src;
+            return src == null ? "" : src;
         }
     }
 
@@ -130,7 +128,7 @@ public class Tv {
         private String text;
 
         public String getText() {
-            return TextUtils.isEmpty(text) ? "" : text;
+            return text == null ? "" : text;
         }
     }
 }

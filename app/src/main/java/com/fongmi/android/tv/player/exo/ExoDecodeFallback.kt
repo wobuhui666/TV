@@ -5,6 +5,7 @@ import com.fongmi.android.tv.player.engine.PlayerEngine
 
 /** A failed track may switch once without changing the other track or the user's mode. */
 class ExoDecodeFallback(private var requestedMode: Int) {
+    val dolby = DolbyVisionRecovery()
     var audioDecode: Int = requestedMode
         private set
     var videoDecode: Int = requestedMode
@@ -16,7 +17,7 @@ class ExoDecodeFallback(private var requestedMode: Int) {
     }
 
     fun reset(): Boolean {
-        val changed = audioDecode != requestedMode || videoDecode != requestedMode
+        val changed = dolby.reset() || audioDecode != requestedMode || videoDecode != requestedMode
         audioDecode = requestedMode
         videoDecode = requestedMode
         return changed

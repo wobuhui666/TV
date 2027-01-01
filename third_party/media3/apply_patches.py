@@ -21,7 +21,13 @@ RENDER_INDEX_SHA256 = "22343b0223dc63ebffe4e2f9ba76b408356269f172784597e799a6e38
 RENDER_INDEX_TARGETS = {
     "libraries/ui_danmaku/src/main/java/androidx/media3/ui/danmaku/DanmakuRenderPool.java",
 }
+VIDEO_RENDERER_PATCH = Path(__file__).with_name("video-renderer-factory.patch")
+VIDEO_RENDERER_SHA256 = "f9aec419a66d6e7dfb1e36f1a35e2ea9f7b6c5732185859bc683d6eb56d20917"
+VIDEO_RENDERER_TARGETS = {
+    "libraries/exoplayer/src/main/java/androidx/media3/exoplayer/DefaultRenderersFactory.java",
+}
 PATCH_SPECS = (
+    {"patch": VIDEO_RENDERER_PATCH, "sha256": VIDEO_RENDERER_SHA256, "targets": VIDEO_RENDERER_TARGETS},
     {"patch": PATCH, "sha256": PATCH_SHA256, "targets": TARGETS},
     {"patch": RENDER_INDEX_PATCH, "sha256": RENDER_INDEX_SHA256, "targets": RENDER_INDEX_TARGETS},
 )

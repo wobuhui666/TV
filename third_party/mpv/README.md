@@ -1,5 +1,56 @@
 # FongMi MPV native bundle
 
+## Optional modern MPV runtime
+
+`mpv-android-fongmi-52555150091.zip` is retained byte-for-byte from the public
+FongMi/mpv-android workflow run 52555150091. Its SHA-256, source revisions and
+license are recorded in `mpv-android-fongmi-52555150091.json`. The build contains
+MPV 0.42 development code and FFmpeg 9.1 with Dolby Vision Profile 7 FEL,
+Dolby Vision to HDR10+ metadata conversion, and Android MediaCodec direct-output
+options.
+
+The application keeps the existing split FFmpeg and extended JNI bridge as its
+compatibility runtime. A small loader in the `mpv` module forwards the stable
+libmpv client ABI to the new runtime when direct output is enabled or a selected
+decoder needs its options. Automatic mode and FFmpeg video alone retain the
+compatibility runtime, including the HiSilicon NV21 and Mali workarounds.
+Preferences that require a runtime change take effect when MPV is reopened.
+The two runtimes share the newer libc++ but keep their FFmpeg objects separate.
+
+The Exo renderer also opens the bundled `libffmpeg.so` independently for its
+`dovi_rpu` bitstream filter. It converts dynamic metadata only on clear PQ
+streams with a compatible base layer (P7, P8.1 or P10.1), an HDR10+ display
+and an HDR10+ hardware decoder. MediaCodec still decodes the pictures. A
+failed filter leaves the input intact. A native DV decoder error can retry
+the hardware base layer, and an HDR10+ decoder error can retry plain HDR10
+before the existing per-track software fallback. The P7 HEVC switch applies
+only to Profile 7.
+
+### Exo Profile 7 FEL reconstruction
+
+Exo prefers a supported native Dolby Vision decoder and display. When Media3
+selects a hardware HEVC decoder instead, automatic video mode on Android 13+
+can reconstruct a clear Profile 7 full enhancement layer (FEL). Tunneling,
+forced P7 HEVC fallback and manual video decoder selection bypass this path.
+
+The app supplies its own Media3 adapter and JNI bridge. The stream must carry
+both HEVC layers and an RPU in each access unit, with enhancement parameter
+sets at startup. The adapter accepts type 63 wrapped NAL units and Media3
+BDMV pairs with two ordered HEVC parameter-set groups in the MPEG-TS format.
+Two instances of the same hardware Main 10 decoder must
+provide P010 images. Exo pairs them by presentation timestamp. FongMi FFmpeg
+parses the RPU, and the pinned Media3 renderer SDK's libplacebo applies
+reshaping and the decoded residual on GLES 3. The result goes to a 10-bit
+BT.2020 PQ surface when available, or is tone mapped to SDR. This path
+does not send native Dolby Vision metadata to the display.
+
+A minimal enhancement layer (MEL), unusable metadata, missing output images
+or a failed GPU pass cause a retry on the hardware base layer. The usual
+HDR10+ and per-track fallback rules still apply. FEL never requests a
+software video decoder. In playback diagnostics, `FEL hardware trial`
+records initialization. `FEL GPU first frame` confirms the first submitted
+composition and `FEL GPU rendered=` reports the count at teardown.
+
 `mpv-android-ffmpeg9-native.zip` starts from `FongMi/mpv-android` workflow run
 `31346106984` at commit `99a60ad214` and retains its libc++ runtime.
 MPV is rebuilt from the same `cca559b41` revision with the format and Mali
@@ -64,7 +115,7 @@ python3 third_party/mpv/verify_bridge.py
 The build script verifies the downloaded header sources with SHA-256,
 configures headers for each target ABI, and compiles only the JNI bridge.
 Intermediate files go under `mpv/build/native-bridge/`. The normal Gradle build
-uses the checked-in bridge archive and does not download or compile native code.
+uses the checked-in bridge archive. It compiles the separate loader and Exo JNI libraries from source.
 
 `verify_bridge.py` checks both architectures against the original AAR's JNI
 exports and the bundled runtime's versioned media symbols. As a regression
