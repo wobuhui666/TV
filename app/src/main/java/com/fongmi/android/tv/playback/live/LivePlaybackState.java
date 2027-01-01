@@ -13,10 +13,12 @@ public class LivePlaybackState {
     private Result result;
     private Channel channel;
     private Group group;
+    private boolean refreshAttempted;
 
     public void reset() {
         pendingRequest = null;
         resolvedRequest = null;
+        refreshAttempted = false;
         channel = null;
         result = null;
         group = null;
@@ -40,6 +42,16 @@ public class LivePlaybackState {
     }
 
     @Nullable
+    public LivePlayRequest getActiveRequest() {
+        LivePlayRequest active = pendingRequest != null ? pendingRequest : resolvedRequest;
+        return active != null && active.matches(channel) ? active : null;
+    }
+
+    public void playbackReady() {
+        if (pendingRequest == null) refreshAttempted = false;
+    }
+
+    @Nullable
     public Result getResult() {
         return resolvedRequest != null && !resolvedRequest.matches(channel) ? null : result;
     }
@@ -56,7 +68,16 @@ public class LivePlaybackState {
     }
 
     public void setPendingRequest(LivePlayRequest pendingRequest) {
-        // Both live and catch-up requests stop the previous stream before resolving.
+        setPendingRequest(pendingRequest, false);
+    }
+
+    boolean canRetry() {
+        return !refreshAttempted && getActiveRequest() != null && pendingRequest == null;
+    }
+
+    void setPendingRequest(LivePlayRequest pendingRequest, boolean retry) {
+        // Keep the HTTP retry limit through resolution, player recreation and re-prepare.
+        refreshAttempted = retry;
         resolvedRequest = null;
         result = null;
         this.pendingRequest = pendingRequest;
