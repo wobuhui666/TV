@@ -204,7 +204,13 @@ public class ExoUtil {
             @Override
             protected MediaCodecVideoRenderer buildMediaCodecVideoRenderer(MediaCodecVideoRenderer.Builder builder) {
                 if (softwareVideo) return super.buildMediaCodecVideoRenderer(builder);
-                return new DolbyVisionVideoRenderer(builder, App.get(), forceHevc, dolby, video);
+                FelAdapterFactory fel = null;
+                if (!capabilitiesOnly && !tunnelingActive && !forceHevc && video.getAutomatic()
+                        && android.os.Build.VERSION.SDK_INT >= 33) {
+                    fel = new FelAdapterFactory(getCodecAdapterFactory(), App.get(), dolby);
+                    builder.setCodecAdapterFactory(fel);
+                }
+                return new DolbyVisionVideoRenderer(builder, App.get(), forceHevc, dolby, video, fel);
             }
 
             @Override

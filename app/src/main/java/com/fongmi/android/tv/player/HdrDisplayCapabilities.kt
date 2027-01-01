@@ -14,15 +14,20 @@ object HdrDisplayCapabilities {
         false
     }
 
+    @JvmStatic fun supportsHdr10Plus(context: Context): Boolean =
+        Build.VERSION.SDK_INT >= 29 && supports(context, Display.HdrCapabilities.HDR_TYPE_HDR10_PLUS)
+
+    fun supportsHdr10(context: Context): Boolean =
+        supports(context, Display.HdrCapabilities.HDR_TYPE_HDR10) || supportsHdr10Plus(context)
+
     @Suppress("DEPRECATION")
-    @JvmStatic fun supportsHdr10Plus(context: Context): Boolean {
-        if (Build.VERSION.SDK_INT < 29) return false
+    private fun supports(context: Context, type: Int): Boolean {
         return try {
             val display = context.getSystemService(DisplayManager::class.java)
                 ?.getDisplay(Display.DEFAULT_DISPLAY) ?: return false
             val formats = if (Build.VERSION.SDK_INT >= 34) display.mode.supportedHdrTypes
                 else display.hdrCapabilities?.supportedHdrTypes
-            formats?.contains(Display.HdrCapabilities.HDR_TYPE_HDR10_PLUS) == true
+            formats?.contains(type) == true
         } catch (_: RuntimeException) {
             false
         }

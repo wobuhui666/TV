@@ -198,6 +198,10 @@ public class ExoPlayerEngine implements PlayerEngine {
 
     @Override
     public ErrorAction handleError(PlaybackException e) {
+        if (decode == HARD && decodeFallback.getDolby().retryFelFailure(e)) {
+            DiagnosticLog.record("exo-video", "FEL unavailable, retrying hardware base layer");
+            return ErrorAction.RETRY_DOLBY_BASE;
+        }
         if (ExoTunnelFallback.shouldFallback(ExoUtil.isTunnelingActive(decodeFallback.getAudioDecode(), decodeFallback.getVideoDecode()), e.errorCode)) {
             return ErrorAction.TUNNEL;
         }

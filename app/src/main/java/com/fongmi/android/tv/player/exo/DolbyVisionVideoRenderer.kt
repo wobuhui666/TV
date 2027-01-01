@@ -24,7 +24,8 @@ internal class DolbyVisionVideoRenderer(
     private val app: Context,
     private val forceHevc: Boolean,
     private val recovery: DolbyVisionRecovery,
-    private val video: DecoderChoice
+    private val video: DecoderChoice,
+    private val fel: FelAdapterFactory?
 ) : MediaCodecVideoRenderer(builder) {
     private var route: DolbyVisionRoute? = null
     private var converter = 0L
@@ -82,12 +83,24 @@ internal class DolbyVisionVideoRenderer(
             else -> Output.NATIVE
         }
         val input = if (useBase && dv != null) dv.baseLayer() else format
-        return super.getMediaCodecConfiguration(info, input, crypto, operatingRate)
+        val config = super.getMediaCodecConfiguration(info, input, crypto, operatingRate)
+        if (fel != null) {
+            fel.candidate = if (
+                useBase && dv != null && dv.canAttemptFel(forceHevc, recovery) &&
+                    config.surface?.isValid == true && FelCodecs.supports(info, input)
+            ) FelAdapterFactory.Candidate(config, dv) else null
+        }
+        return config
     }
 
     override fun canReuseCodec(
         info: MediaCodecInfo, old: Format, new: Format, adaptive: Boolean
     ): DecoderReuseEvaluation {
+        // Both hardware decoders and their in-band parameter sets belong to one stream.
+        if (fel?.active == true) {
+            return DecoderReuseEvaluation(info.name, old, new, DecoderReuseEvaluation.REUSE_RESULT_NO,
+                DecoderReuseEvaluation.DISCARD_REASON_APP_OVERRIDE)
+        }
         // Reconfiguration would prepend the full DV csd-2 record to the next base-layer sample.
         if (info.mimeType != MimeTypes.VIDEO_DOLBY_VISION && new.sampleMimeType == MimeTypes.VIDEO_DOLBY_VISION &&
             !old.initializationDataEquals(new)) {
@@ -115,7 +128,7 @@ internal class DolbyVisionVideoRenderer(
         recovery.output = Output.BASE
         if (!dv.canConvert(HdrDisplayCapabilities.supportsHdr10Plus(app), supportsHdr10Plus(info, dv),
                 recovery.plainOnly)) return
-        val format = dv.source
+        val format = if (dv.combinedCsd == null) dv.source else dv.baseLayer()
         converter = DolbyVisionBitstream.open(dv.profile, format.initializationData.first(), format.width, format.height)
         if (converter != 0L) recovery.output = Output.HDR10_PLUS
         DiagnosticLog.record("exo-video", "DV P${dv.profile} decoder=${info.name} hdr10PlusFilter=${converter != 0L}")
@@ -125,9 +138,12 @@ internal class DolbyVisionVideoRenderer(
         val data = buffer.data
         val dv = route
         val info = codecInfo
-        if (dv != null && info != null && data != null && !buffer.isEncrypted && data.isDirect &&
+        if (fel?.active != true && dv != null && info != null && data != null && !buffer.isEncrypted && data.isDirect &&
             !data.isReadOnly && data.position() == 0 && data.hasRemaining()) {
             if (!checked) prepareConverter(dv, info)
+            if (dv.combinedCsd != null && info.mimeType == dv.baseMime) {
+                FelNative.retainBase(data, keepRpu = converter != 0L)
+            }
             if (converter != 0L) {
                 val size = DolbyVisionBitstream.convert(converter, data, data.limit(), buffer.timeUs)
                 if (size > 0) {
@@ -159,5 +175,38 @@ internal class DolbyVisionVideoRenderer(
         if (converter != 0L) DolbyVisionBitstream.release(converter)
         converter = 0L
         checked = false
+    }
+}
+
+/** One instance per video renderer. Media3 passes the configuration back synchronously. */
+internal class FelAdapterFactory(
+    private val delegate: MediaCodecAdapter.Factory,
+    private val context: Context,
+    private val recovery: DolbyVisionRecovery
+) : MediaCodecAdapter.Factory {
+    class Candidate(val configuration: MediaCodecAdapter.Configuration, val route: DolbyVisionRoute)
+    var candidate: Candidate? = null
+    var active = false
+        private set
+
+    override fun createAdapter(configuration: MediaCodecAdapter.Configuration): MediaCodecAdapter {
+        active = false
+        val selected = candidate
+        candidate = null
+        if (selected != null && selected.configuration === configuration && Build.VERSION.SDK_INT >= 33) {
+            try {
+                val adapter = FelCodecAdapter(configuration, HdrDisplayCapabilities.supportsHdr10(context),
+                    selected.route.combinedCsd?.second)
+                active = true
+                recovery.output = Output.FEL
+                DiagnosticLog.record("exo-video", "FEL hardware trial decoder=${configuration.codecInfo.name}")
+                return adapter
+            } catch (failure: FelCodecException) {
+                // No sample has been consumed yet. Keep Media3's normal HEVC Surface
+                // adapter for this same hardware component, without restarting playback.
+                DiagnosticLog.record("exo-video", "FEL init unavailable: ${failure.cause?.javaClass?.simpleName}")
+            }
+        }
+        return delegate.createAdapter(configuration)
     }
 }
