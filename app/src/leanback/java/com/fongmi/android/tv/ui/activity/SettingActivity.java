@@ -191,6 +191,7 @@ public class SettingActivity extends BaseActivity implements ConfigListener, Sit
         setRowValue(JetStreamSettingView.KEY_UA, getStatus(Setting.getUa()));
         setRowValue(JetStreamSettingView.KEY_COMMUNITY_SKIP, Setting.getSwitch(Setting.isCommunitySkipEnabled()));
         setRowValue(JetStreamSettingView.KEY_MPV_ANIME4K, mpvAnime4K[PlayerSetting.getMpvAnime4K()]);
+        setRowValue(JetStreamSettingView.KEY_MPV_DIRECT, Setting.getSwitch(PlayerSetting.isMpvDirectVideoOutput()));
         setRowValue(JetStreamSettingView.KEY_MPV_GPU_NEXT, Setting.getSwitch(PlayerSetting.isMpvGpuNext()));
         setRowValue(JetStreamSettingView.KEY_MPV_VULKAN, Setting.getSwitch(PlayerSetting.isMpvVulkan()));
         setRowValue(JetStreamSettingView.KEY_MPV_HDR, ResUtil.getStringArray(R.array.select_mpv_hdr)[PlayerSetting.getMpvHdr()]);
@@ -198,6 +199,7 @@ public class SettingActivity extends BaseActivity implements ConfigListener, Sit
         setRowValue(JetStreamSettingView.KEY_SEEK_ACCELERATE, Setting.getSwitch(Setting.isSeekAccelerate()));
         setRowVisible(JetStreamSettingView.KEY_MPV_CONF, !exo);
         setRowVisible(JetStreamSettingView.KEY_MPV_ANIME4K, !exo);
+        setRowVisible(JetStreamSettingView.KEY_MPV_DIRECT, !exo);
         setRowVisible(JetStreamSettingView.KEY_MPV_GPU_NEXT, !exo);
         setRowVisible(JetStreamSettingView.KEY_MPV_VULKAN, !exo);
         setRowVisible(JetStreamSettingView.KEY_MPV_HDR, !exo);
@@ -426,6 +428,10 @@ public class SettingActivity extends BaseActivity implements ConfigListener, Sit
             }
             case JetStreamSettingView.KEY_MPV_CONF -> onMpvConf();
             case JetStreamSettingView.KEY_MPV_ANIME4K -> setMpvAnime4K();
+            case JetStreamSettingView.KEY_MPV_DIRECT -> {
+                PlayerSetting.putMpvDirectVideoOutput(!PlayerSetting.isMpvDirectVideoOutput());
+                setRowValue(JetStreamSettingView.KEY_MPV_DIRECT, Setting.getSwitch(PlayerSetting.isMpvDirectVideoOutput()));
+            }
             case JetStreamSettingView.KEY_MPV_GPU_NEXT -> setMpvGpuNext();
             case JetStreamSettingView.KEY_MPV_VULKAN -> setMpvVulkan();
             case JetStreamSettingView.KEY_MPV_HDR -> setMpvHdr();
