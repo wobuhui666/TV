@@ -69,7 +69,7 @@ import okio.ByteString;
 public final class Net
 implements AutoCloseable {
     private static final int TEXT_TIMEOUT = 15000;
-    private static final Set<String> METHODS = Set.of("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS");
+    private static final Set<String> METHODS = Set.of("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "PROPFIND", "SEARCH");
     private static final Set<String> POST_TYPES = Set.of("json", "form", "form-data");
     static final ScheduledExecutorService DEADLINES = deadlines();
     private final Cookies cookies;
@@ -1061,6 +1061,7 @@ implements AutoCloseable {
     }
 
     public NetSocket connect(String url, String json, NetSocket.Listener listener) throws IOException {
+        if (Thread.currentThread().isInterrupted()) throw new InterruptedIOException("Thread interrupted");
         NetOptions options = NetOptions.from(json);
         if (listener == null) throw new IllegalArgumentException("WebSocket requires a listener");
         if (options.getTimeout() <= 0) throw new IllegalArgumentException("WebSocket requires a connect deadline");

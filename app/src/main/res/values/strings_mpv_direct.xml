@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_mpv_direct_video_output">Direct video output</string>
+    <string name="decoder_setting">Decoder settings</string>
+    <string name="decoder_tab_video">Video</string>
+    <string name="decoder_tab_audio">Audio</string>
+    <string name="decoder_mode_auto">Automatic</string>
+    <string name="decoder_mode_auto_detail">Let the player choose a compatible decoder</string>
+    <string name="decoder_mode_hardware">Hardware</string>
+    <string name="decoder_mode_hardware_detail">Prefer hardware accelerated decoders</string>
+    <string name="decoder_mode_software">Software</string>
+    <string name="decoder_mode_software_detail">Prefer platform software decoders</string>
+    <string name="decoder_mode_ffmpeg">FFmpeg</string>
+    <string name="decoder_mode_ffmpeg_detail">Use the bundled FFmpeg decoder</string>
+    <string name="decoder_preferred">Decoder name</string>
+    <string name="decoder_preferred_detail">Choose a specific decoder component</string>
+    <string name="decoder_mode_unavailable">No compatible decoder modes are available</string>
+    <string name="decoder_preferred_unavailable">No compatible decoder names are available</string>
+    <string name="decoder_reopen">Reopen playback to apply this decoder</string>
+</resources>

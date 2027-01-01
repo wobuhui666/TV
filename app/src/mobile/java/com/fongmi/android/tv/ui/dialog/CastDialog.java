@@ -195,9 +195,10 @@ public class CastDialog extends BaseBottomSheetDialog implements DeviceAdapter.O
                 && Objects.equals(first.getEpisodeUrl(), second.getEpisodeUrl());
     }
 
-    private void onCasted(CastRequestState state, CastRequestState.Request request, History sentHistory) {
+    private void onCasted(CastRequestState state, CastRequestState.Request request, History sentHistory, @Nullable String message) {
         if (!isCurrent(state, request, sentHistory)) return;
         listener().onCasted();
+        if (message != null) Notify.show(message);
         dismiss();
     }
 
@@ -243,7 +244,7 @@ public class CastDialog extends BaseBottomSheetDialog implements DeviceAdapter.O
         History currentHistory = listener().getCastHistory();
         CastVideo currentVideo = listener().getCastVideo();
         if (currentVideo == null) currentVideo = video;
-        if (identity != openedMedia || currentVideo == null
+        if (identity == null || identity != openedMedia || currentVideo == null
                 || (video != null && !Objects.equals(video.url(), currentVideo.url()))
                 || (history != null && currentHistory != null && !sameHistory(history, currentHistory))) {
             dismiss();
@@ -253,7 +254,7 @@ public class CastDialog extends BaseBottomSheetDialog implements DeviceAdapter.O
         if (activeCall != null) activeCall.cancel();
         CastRequestState state = requests;
         CastRequestState.Request request = state.begin(identity);
-        if (item.isDLNA()) new DLNACast(currentVideo, () -> onCasted(state, request, snapshot)).cast(item);
+        if (item.isDLNA()) new DLNACast(currentVideo, message -> onCasted(state, request, snapshot, message)).cast(item);
         else {
             activeCall = OkHttp.newCall(client, item.getIp().concat("/action?do=cast"), body(snapshot));
             activeCall.enqueue(new Callback() {
@@ -266,7 +267,7 @@ public class CastDialog extends BaseBottomSheetDialog implements DeviceAdapter.O
                         success = res.isSuccessful() && res.body() != null && res.body().string().equals("OK");
                     }
                     App.post(() -> {
-                        if (success) onCasted(state, request, snapshot);
+                        if (success) onCasted(state, request, snapshot, null);
                         else if (isCurrent(state, request, snapshot)) Notify.show(R.string.device_offline);
                     });
                 }
