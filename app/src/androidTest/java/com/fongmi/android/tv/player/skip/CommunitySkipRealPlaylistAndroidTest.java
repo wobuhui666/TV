@@ -136,7 +136,7 @@ public final class CommunitySkipRealPlaylistAndroidTest {
         assertTrue("Runtime metadata credential", tmdbKey.matches("[a-fA-F0-9]{32}"));
         assertTrue("Substituted local video staged", video.isFile() && video.length() > 0);
         JSONArray fixtures = fixture.getJSONArray("cases");
-        assertTrue("Multiple actual source titles", fixtures.length() >= 3 && fixtures.length() <= 12);
+        assertTrue("Bounded real and representative playlist cases", fixtures.length() >= 3 && fixtures.length() <= 16);
         report.put("schema", "tv.community-skip-real-playlist.v1").put("cases", cases)
                 .put("fixtureCaseCount", fixtures.length()).put("passed", false)
                 .put("videoSubstituted", true).put("markersControlled", true)

@@ -44,6 +44,50 @@
       ]
     },
     {
+      "caseId": "x20-blue-box-multisource-labels",
+      "scope": "x20-real-source-labels",
+      "title": "青之箱 第二季",
+      "year": "2026",
+      "typeName": "日韩动漫",
+      "flags": [
+        {
+          "name": "观影｜4K",
+          "episodes": [
+            "[1 1GB]Blue Box S02E01 Deja Vu NF DUAL DDP5 1 mkv【Q 青之箱 アオのハコ/青之箱 第二季 アオのハコ Season 2 (2026)】",
+            "[1 1GB]Blue Box S02E02 Admiration NF DUAL DDP5 1 mkv【Q 青之箱 アオのハコ/青之箱 第二季 アオのハコ Season 2 (2026)】"
+          ]
+        },
+        {
+          "name": "人人｜4K(JX)",
+          "episodes": ["1", "2"]
+        },
+        {
+          "name": "冠军｜替换(JX)",
+          "episodes": ["1", "2"]
+        },
+        {
+          "name": "feifan",
+          "episodes": ["第01集", "第02集"]
+        },
+        {
+          "name": "ffm3u8",
+          "episodes": ["第01集", "第02集"]
+        }
+      ],
+      "probes": [
+        {"flagIndex": 0, "episodeIndex": 0, "expectIdentity": "MATCHED", "expectedTmdbId": 207347, "expectedSeason": 1, "expectedEpisode": 26, "expectedParsedSeason": 2},
+        {"flagIndex": 0, "episodeIndex": 1, "expectIdentity": "MATCHED", "expectedTmdbId": 207347, "expectedSeason": 1, "expectedEpisode": 27, "expectedParsedSeason": 2},
+        {"flagIndex": 1, "episodeIndex": 0, "expectIdentity": "MATCHED", "expectedTmdbId": 207347, "expectedSeason": 1, "expectedEpisode": 26, "expectedParsedSeason": 2},
+        {"flagIndex": 1, "episodeIndex": 1, "expectIdentity": "MATCHED", "expectedTmdbId": 207347, "expectedSeason": 1, "expectedEpisode": 27, "expectedParsedSeason": 2},
+        {"flagIndex": 2, "episodeIndex": 0, "expectIdentity": "MATCHED", "expectedTmdbId": 207347, "expectedSeason": 1, "expectedEpisode": 26, "expectedParsedSeason": 2},
+        {"flagIndex": 2, "episodeIndex": 1, "expectIdentity": "MATCHED", "expectedTmdbId": 207347, "expectedSeason": 1, "expectedEpisode": 27, "expectedParsedSeason": 2},
+        {"flagIndex": 3, "episodeIndex": 0, "expectIdentity": "MATCHED", "expectedTmdbId": 207347, "expectedSeason": 1, "expectedEpisode": 26, "expectedParsedSeason": 2},
+        {"flagIndex": 3, "episodeIndex": 1, "expectIdentity": "MATCHED", "expectedTmdbId": 207347, "expectedSeason": 1, "expectedEpisode": 27, "expectedParsedSeason": 2},
+        {"flagIndex": 4, "episodeIndex": 0, "expectIdentity": "MATCHED", "expectedTmdbId": 207347, "expectedSeason": 1, "expectedEpisode": 26, "expectedParsedSeason": 2},
+        {"flagIndex": 4, "episodeIndex": 1, "expectIdentity": "MATCHED", "expectedTmdbId": 207347, "expectedSeason": 1, "expectedEpisode": 27, "expectedParsedSeason": 2}
+      ]
+    },
+    {
       "caseId": "frieren",
       "scope": "synthetic",
       "title": "葬送的芙莉莲 第二季",
