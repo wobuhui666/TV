@@ -113,9 +113,28 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
         beginPlaybackRequest();
     }
 
+    @Nullable
+    public String getPlaybackControlId() {
+        return mService == null ? null : mService.getControlId(bindingCallback);
+    }
+
+    protected void completeCast() {
+        if (!isNativePlaybackCurrent() || isStop()) return;
+        pendingResume = null;
+        mService.completeCast(bindingCallback);
+    }
+
+    protected void setPlaybackIntent(Intent intent) {
+        setIntent(intent);
+        restoringPlayback = false;
+        playbackReplaced = false;
+    }
+
     protected void preparePlaybackIntent() {
         if (mService == null || isFinishing() || isDestroyed()) return;
-        mService.replaceBinding(bindingCallback);
+        if (isBindingOwner()) mService.renewPlaybackControls(bindingCallback);
+        else mService.replaceBinding(bindingCallback);
+        mService.setSessionActivity(buildSessionIntent());
         playbackReplaced = true;
         updatePlaybackScreen(null);
         reclaimRequested = true;
@@ -178,6 +197,9 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
     protected abstract String getPlaybackKey();
 
     protected int getPlaybackRender() {
+        if (getPlaybackEngine() == PlayerSetting.ENGINE_MPV && PlayerSetting.isMpvDirectVideoOutput()) {
+            return PlayerSetting.RENDER_SURFACE;
+        }
         return PlayerSetting.getRender();
     }
 
@@ -322,6 +344,10 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
     }
 
     protected void onPlaybackPositionDiscontinuity() {
+    }
+
+    protected boolean onHttpError() {
+        return false;
     }
 
     protected void onError(String msg) {
@@ -507,6 +533,10 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
                 && (localPlaybackRequest < 0 || !mService.canApplyLocalPlaybackRequest(localPlaybackRequest))));
     }
 
+    protected boolean closeOnPlaybackReplacement() {
+        return isAudioOnly() || isInPictureInPictureMode();
+    }
+
     private void onBindingReplaced() {
         if (mService != null && Objects.equals(getPlaybackKey(), player().getKey())) replacedPositionMs = player().getPosition();
         playbackReplaced = true;
@@ -516,9 +546,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
         onPlaybackOwnershipLost();
         detachSurface("bindingReplaced");
         getSeekView().setPlayer(null);
-        if (!isInPictureInPictureMode()) return;
-        detach();
-        finish();
+        if (!isFinishing() && (closeOnPlaybackReplacement() || mService != null && mService.hasBrowseSelection())) finish();
     }
 
     private boolean canDispatch() {
@@ -529,7 +557,13 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
     private void activateService() {
         if (mService == null || isFinishing() || isDestroyed()) return;
         if (!getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.STARTED) && !isInPictureInPictureMode()) return;
-        if (!isBindingOwner()) mService.replaceBinding(bindingCallback);
+        if (!isBindingOwner()) {
+            if (playbackReplaced && mService.hasBrowseSelection()) {
+                finish();
+                return;
+            }
+            mService.replaceBinding(bindingCallback);
+        }
         mService.setSessionActivity(buildSessionIntent());
         updateNavigationKey();
         if (mController == null) return;
@@ -628,7 +662,8 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
                 if (isNativePlaybackCurrent() && getPlayerView().getPlayer() != null
                         && LiveDanmaku.isLive(player().getSelectedDanmakuUri()))
                     getPlayerView().getDanmakuController().sendNow(item);
-            }, (state, message) -> MpvLogCollector.log("LiveDanmaku", "state=" + state), App::post);
+            }, () -> getPlayerView().setDanmakuSource(null),
+                    (state, message) -> MpvLogCollector.log("LiveDanmaku", "state=" + state), App::post);
             liveDanmaku.setAttached(false);
             liveDanmaku.setEnabled(DanmakuSetting.isShow());
         }
@@ -655,7 +690,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
         boolean attached = isNativePlaybackCurrent() && getPlayerView().getPlayer() == player().getPlayer()
                 && (getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.STARTED) || isInPictureInPictureMode());
         if (liveDanmaku != null) liveDanmaku.setDataSource(realtime ? uri : null, attached);
-        getPlayerView().setDanmakuSource(realtime ? null : uri);
+        if (!realtime || liveDanmaku == null) getPlayerView().setDanmakuSource(realtime ? null : uri);
     }
 
     private void releasePlaybackService() {
@@ -753,6 +788,11 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
         @Override
         public void onMediaOptionsChanged() {
             if (isOwner()) PlaybackActivity.this.onMediaOptionsChanged();
+        }
+
+        @Override
+        public boolean onHttpError() {
+            return isNativePlaybackCurrent() && PlaybackActivity.this.onHttpError();
         }
 
         @Override
@@ -867,6 +907,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
     @Override
     protected void onResume() {
         super.onResume();
+        if (isFinishing()) return;
         setRedirect(false);
         activateService();
         resumePlayback();
