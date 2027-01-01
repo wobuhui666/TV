@@ -1,5 +1,22 @@
 # FongMi MPV native bundle
 
+## Optional modern MPV runtime
+
+`mpv-android-fongmi-52555150091.zip` is retained byte-for-byte from the public
+FongMi/mpv-android workflow run 52555150091. Its SHA-256, source revisions and
+license are recorded in `mpv-android-fongmi-52555150091.json`. The build contains
+MPV 0.42 development code and FFmpeg 9.1 with Dolby Vision Profile 7 FEL,
+Dolby Vision to HDR10+ metadata conversion, and Android MediaCodec direct-output
+options.
+
+The application keeps the existing split FFmpeg and extended JNI bridge as its
+compatibility runtime. A small loader in the `mpv` module forwards the stable
+libmpv client ABI to the optional archive only when a user selected a named MPV
+decoder or enabled MPV direct video output. This avoids replacing the HiSilicon
+NV21 and Mali workarounds used by the default X20 path. The modern runtime is
+never mixed with the old FFmpeg libraries. Its `libffmpeg.so` is loaded only as
+the dependency of the selected modern `libmpv`.
+
 `mpv-android-ffmpeg9-native.zip` starts from `FongMi/mpv-android` workflow run
 `31346106984` at commit `99a60ad214` and retains its libc++ runtime.
 MPV is rebuilt from the same `cca559b41` revision with the format and Mali

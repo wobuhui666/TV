@@ -1,0 +1,152 @@
+package com.fongmi.android.tv.player.exo
+
+import android.content.Context
+import android.media.MediaCrypto
+import androidx.media3.common.Format
+import androidx.media3.common.MimeTypes
+import androidx.media3.decoder.DecoderInputBuffer
+import androidx.media3.exoplayer.DecoderReuseEvaluation
+import androidx.media3.exoplayer.FormatHolder
+import androidx.media3.exoplayer.mediacodec.MediaCodecAdapter
+import androidx.media3.exoplayer.mediacodec.MediaCodecInfo
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
+import androidx.media3.exoplayer.video.MediaCodecVideoRenderer
+import com.fongmi.android.tv.player.HdrDisplayCapabilities
+import com.fongmi.android.tv.player.exo.DolbyVisionRecovery.Output
+import com.github.catvod.crawler.diagnostics.DiagnosticLog
+
+/** Preserve the source format for track selection. Convert only after a hardware BL decoder wins. */
+internal class DolbyVisionVideoRenderer(
+    builder: Builder,
+    private val app: Context,
+    private val forceHevc: Boolean,
+    private val recovery: DolbyVisionRecovery,
+    private val automatic: Boolean
+) : MediaCodecVideoRenderer(builder) {
+    private var route: DolbyVisionRoute? = null
+    private var converter = 0L
+    private var checked = false
+
+    /** Let Media3 rank its normal alternative decoders, including secure/tunneling constraints. */
+    private fun outputSelector(original: MediaCodecSelector, dv: DolbyVisionRoute?): MediaCodecSelector {
+        if (dv == null || !dv.preferBase(forceHevc, recovery.preferBase)) return original
+        return MediaCodecSelector { mime, secure, tunneled ->
+            if (!secure && mime == MimeTypes.VIDEO_DOLBY_VISION) emptyList()
+            else original.getDecoderInfos(mime, secure, tunneled)
+        }
+    }
+
+    override fun supportsFormat(selector: MediaCodecSelector, format: Format): Int =
+        super.supportsFormat(outputSelector(selector, DolbyVisionRoute.from(format)), format)
+
+    override fun onInputFormatChanged(holder: FormatHolder): DecoderReuseEvaluation? {
+        // Media3 removes AV1 initialization data after this point. Keep the original dvcC.
+        closeConverter()
+        route = if (holder.drmSession == null) DolbyVisionRoute.from(holder.format) else null
+        recovery.output = Output.OTHER
+        return super.onInputFormatChanged(holder)
+    }
+
+    override fun getDecoderInfos(
+        selector: MediaCodecSelector, format: Format, requiresSecureDecoder: Boolean
+    ): List<MediaCodecInfo> {
+        val dv = route ?: return super.getDecoderInfos(selector, format, requiresSecureDecoder)
+        if (requiresSecureDecoder) return super.getDecoderInfos(selector, format, true)
+        val infos = super.getDecoderInfos(outputSelector(selector, dv), dv.source, false)
+        if (!automatic) return infos
+        val plus = !recovery.plainOnly && HdrDisplayCapabilities.supportsHdr10Plus(app)
+        // Native Dolby Vision remains first on a DV display. Prefer a capable hardware base
+        // decoder over platform software even when the source has a Dolby Vision MIME type.
+        return infos.sortedBy { info ->
+            when {
+                !info.hardwareAccelerated || info.softwareOnly || !info.isFormatSupported(app, dv.source) -> 3
+                info.mimeType == MimeTypes.VIDEO_DOLBY_VISION -> 0
+                plus && supportsHdr10Plus(info, dv) -> 1
+                else -> 2
+            }
+        }
+    }
+
+    override fun getMediaCodecConfiguration(
+        info: MediaCodecInfo, format: Format, crypto: MediaCrypto?, operatingRate: Float
+    ): MediaCodecAdapter.Configuration {
+        val dv = route
+        val useBase = dv != null && crypto == null && !info.secure && info.mimeType == dv.baseMime
+        if (dv != null && info.hardwareAccelerated && !info.softwareOnly) {
+            recovery.output = if (useBase) Output.BASE else Output.NATIVE
+        }
+        val input = if (useBase && dv != null) dv.baseLayer() else format
+        return super.getMediaCodecConfiguration(info, input, crypto, operatingRate)
+    }
+
+    override fun canReuseCodec(
+        info: MediaCodecInfo, old: Format, new: Format, adaptive: Boolean
+    ): DecoderReuseEvaluation {
+        // Reconfiguration would prepend the full DV csd-2 record to the next base-layer sample.
+        if (info.mimeType != MimeTypes.VIDEO_DOLBY_VISION && new.sampleMimeType == MimeTypes.VIDEO_DOLBY_VISION &&
+            !old.initializationDataEquals(new)) {
+            return DecoderReuseEvaluation(info.name, old, new, DecoderReuseEvaluation.REUSE_RESULT_NO,
+                DecoderReuseEvaluation.DISCARD_REASON_INITIALIZATION_DATA_CHANGED)
+        }
+        return super.canReuseCodec(info, old, new, adaptive)
+    }
+
+    private fun supportsHdr10Plus(info: MediaCodecInfo, dv: DolbyVisionRoute): Boolean =
+        info.mimeType == dv.baseMime && info.profileLevels.any { it.profile == dv.hdr10PlusProfile() }
+
+    private fun prepareConverter(dv: DolbyVisionRoute, info: MediaCodecInfo) {
+        checked = true
+        if (!info.hardwareAccelerated || info.softwareOnly || info.secure) return
+        if (info.mimeType == MimeTypes.VIDEO_DOLBY_VISION) {
+            recovery.output = Output.NATIVE
+            return
+        }
+        if (info.mimeType != dv.baseMime) return
+        recovery.output = Output.BASE
+        if (!dv.canConvert(HdrDisplayCapabilities.supportsHdr10Plus(app), supportsHdr10Plus(info, dv),
+                recovery.plainOnly)) return
+        val format = dv.source
+        converter = DolbyVisionBitstream.open(dv.profile, format.initializationData.first(), format.width, format.height)
+        if (converter != 0L) recovery.output = Output.HDR10_PLUS
+        DiagnosticLog.record("exo-video", "DV P${dv.profile} decoder=${info.name} hdr10PlusFilter=${converter != 0L}")
+    }
+
+    override fun onQueueInputBuffer(buffer: DecoderInputBuffer) {
+        val data = buffer.data
+        val dv = route
+        val info = codecInfo
+        if (dv != null && info != null && data != null && !buffer.isEncrypted && data.isDirect &&
+            !data.isReadOnly && data.position() == 0 && data.hasRemaining()) {
+            if (!checked) prepareConverter(dv, info)
+            if (converter != 0L) {
+                val size = DolbyVisionBitstream.convert(converter, data, data.limit(), buffer.timeUs)
+                if (size > 0) {
+                    data.limit(size)
+                } else {
+                    // The filter commits only a complete packet. Keep this sample and decoder.
+                    closeConverter()
+                    checked = true
+                    recovery.output = Output.BASE
+                    DiagnosticLog.record("exo-video", "DV conversion unavailable, keeping hardware base layer")
+                }
+            }
+        }
+        super.onQueueInputBuffer(buffer)
+    }
+
+    override fun resetCodecStateForFlush() {
+        super.resetCodecStateForFlush()
+        if (converter != 0L) DolbyVisionBitstream.flush(converter)
+    }
+
+    override fun onCodecReleased(name: String) {
+        closeConverter()
+        super.onCodecReleased(name)
+    }
+
+    private fun closeConverter() {
+        if (converter != 0L) DolbyVisionBitstream.release(converter)
+        converter = 0L
+        checked = false
+    }
+}

@@ -14,6 +14,8 @@ final class MpvVideoOutputRecovery {
         String source = prefix.toLowerCase(Locale.ROOT), message = text.toLowerCase(Locale.ROOT);
         return (source.equals("vo/gpu") || source.startsWith("vo/gpu-next"))
                 && message.contains("failed initializing any suitable gpu context")
+                || source.equals("vo/mediacodec_embed")
+                && (message.contains("direct mediacodec") || message.contains("surface output"))
                 || source.equals("cplayer") && (message.contains("error opening/initializing vo window")
                 || message.contains("error opening/initializing the vo window"));
     }

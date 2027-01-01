@@ -26,6 +26,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.viewbinding.ViewBinding;
 
 import com.fongmi.android.tv.R;
+import com.fongmi.android.tv.event.ActionEvent;
 import com.fongmi.android.tv.player.PlayerManager;
 import com.fongmi.android.tv.setting.PlayerSetting;
 import com.fongmi.android.tv.ui.activity.PlaybackActivity;
@@ -105,6 +106,31 @@ public class PlaybackOwnershipAndroidTest {
             assertTrue(service.isBindingOwner(next));
             service.releaseBinding(next);
             assertFalse(service.isBindingOwner(next));
+        });
+    }
+
+    @Test public void shouldRejectControlsFromThePreviousBindingAndMediaKey() {
+        main(() -> {
+            Harness harness = createHarness();
+            PlaybackService service = harness.service;
+            String previous = harness.activity.getPlaybackControlId();
+            assertNotNull(previous);
+            Runnable owner = () -> {};
+            service.replaceBinding(owner);
+            assertNull(harness.activity.getPlaybackControlId());
+            PlaybackService.NavigationCallback navigation = new PlaybackService.NavigationCallback() {};
+            service.setNavigationCallback(navigation, "old");
+            String forOldKey = service.getControlId(owner);
+            service.setNavigationCallback(navigation, null);
+            String current = service.getControlId(owner);
+            assertNotEquals(forOldKey, current);
+            service.dispatchControl(previous, ActionEvent.PAUSE);
+            service.dispatchControl(forOldKey, ActionEvent.PAUSE);
+            assertEquals(0, harness.raw.pauses);
+            service.dispatchControl(current, ActionEvent.PAUSE);
+            assertEquals(1, harness.raw.pauses);
+            service.releaseBinding(owner);
+            assertNull(service.getControlId(owner));
         });
     }
 

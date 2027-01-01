@@ -1,0 +1,15 @@
+{
+  "archive": "mpv-android-fongmi-52555150091.zip",
+  "archiveSha256": "d064e23079d5112ba033d37aded01095b47cc67f56b6f81c34ebfc889c11a75d",
+  "source": "https://github.com/FongMi/mpv-android",
+  "workflowRun": "52555150091",
+  "workflowUrl": "https://github.com/FongMi/mpv-android/actions/runs/52555150091",
+  "workflowCommit": "433d268aed68fabb8379657685dfc3b14ff64e2d",
+  "mpvCommit": "d5668d1c98d71ba5a9e5315da433b5d4be42a661",
+  "ffmpegCommit": "1527cdfef55a59559a4028c660e0843e4495a235",
+  "libplaceboCommit": "8a00fc6119296dbfcacef88281d6a514e40fdf30",
+  "libassCommit": "cd8fce77b7d7886cee431d8a8b168779df518596",
+  "license": "GPL-2.0-or-later",
+  "architectures": ["arm64-v8a", "armeabi-v7a"],
+  "integration": "The archive is retained byte-for-byte. The app's existing extended JNI bridge and split FFmpeg runtime remain the compatibility path. mpv/build.gradle supplies a small runtime selector that loads this official libmpv plus its libffmpeg only when the user selects a named decoder or MPV direct video output."
+}

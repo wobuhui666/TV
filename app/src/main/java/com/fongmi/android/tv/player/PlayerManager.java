@@ -29,6 +29,9 @@ import com.fongmi.android.tv.bean.Result;
 import com.fongmi.android.tv.bean.Sub;
 import com.fongmi.android.tv.bean.Track;
 import com.fongmi.android.tv.impl.ParseCallback;
+import com.fongmi.android.tv.player.engine.DecoderChoice;
+import com.fongmi.android.tv.player.engine.DecoderMode;
+import com.fongmi.android.tv.player.engine.DecoderOptions;
 import com.fongmi.android.tv.player.engine.PlayerEngine;
 import com.fongmi.android.tv.player.engine.PlayerEngineFactory;
 import com.fongmi.android.tv.player.engine.SoftwareEngineFallback;
@@ -36,6 +39,7 @@ import com.fongmi.android.tv.player.audio.AudioTrackRecovery;
 import com.fongmi.android.tv.player.media.MediaUrlGuard;
 import com.fongmi.android.tv.player.media.MediaItemFactory;
 import com.fongmi.android.tv.player.media.PlaySpec;
+import com.fongmi.android.tv.player.mpv.MpvDecoderOptions;
 import com.fongmi.android.tv.player.mpv.MpvPlayerEngine;
 import com.fongmi.android.tv.player.parse.ParseJob;
 import com.fongmi.android.tv.player.track.TrackUtil;
@@ -51,6 +55,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
 
 public class PlayerManager implements ParseCallback, TimeshiftPlayback.Host {
 
@@ -63,7 +68,10 @@ public class PlayerManager implements ParseCallback, TimeshiftPlayback.Host {
     private PlayerEngine engine;
     private ParseJob parseJob;
     private PlaySpec spec;
+    // History keys may be shared by episodes. Invalidate queued HTTP controls on each new request.
+    private volatile String remoteMediaKey = "";
     private Player player;
+    private final PlaybackReporter playbackReporter = new PlaybackReporter(this::getPlayer);
     private Sub pendingPrimarySubtitle;
     private Format pendingSecondarySubtitle;
 
@@ -82,6 +90,7 @@ public class PlayerManager implements ParseCallback, TimeshiftPlayback.Host {
     private String audioRecoveryKey;
     private boolean pendingTimeshiftRebuild;
     private boolean pendingDecodeFallbackReset;
+    private boolean pendingReporterBind;
 
     public PlayerManager(Callback callback) {
         this.callback = callback;
@@ -107,6 +116,8 @@ public class PlayerManager implements ParseCallback, TimeshiftPlayback.Host {
     }
 
     public void release() {
+        playbackReporter.clear();
+        remoteMediaKey = "";
         timeshift.clear();
         stopParse();
         cancelPendingRecovery();
@@ -200,6 +211,10 @@ public class PlayerManager implements ParseCallback, TimeshiftPlayback.Host {
 
     public String getUrl() {
         return spec != null ? spec.getUrl() : null;
+    }
+
+    public String getRemoteMediaKey() {
+        return remoteMediaKey;
     }
 
     public String getKey() {
@@ -302,7 +317,37 @@ public class PlayerManager implements ParseCallback, TimeshiftPlayback.Host {
     }
 
     public String getDecodeText() {
-        return ResUtil.getStringArray(R.array.select_decode)[decode];
+        return ResUtil.getString(R.string.decoder_setting);
+    }
+
+    public DecoderChoice getDecoderChoice(@C.TrackType int type) {
+        if (engine == null) return DecoderChoice.AUTO;
+        return getEngine() == PlayerSetting.ENGINE_MPV ? MpvDecoderOptions.choice(type) : DecoderChoice.get(getEngine(), type);
+    }
+
+    public DecoderOptions getDecoderOptions(@C.TrackType int type) {
+        return player == null ? DecoderOptions.EMPTY : DecoderOptions.forPlayer(player, getEngine(), type);
+    }
+
+    public void setDecoderChoice(int expectedEngine, @C.TrackType int type, DecoderChoice choice) {
+        if (engine == null || player == null || expectedEngine != getEngine()) return;
+        if (!getDecoderOptions(type).accepts(choice)) return;
+        PlaybackException error = player.getPlayerError();
+        if (choice.equals(getDecoderChoice(type)) && error == null) return;
+        DecoderChoice.save(expectedEngine, type, choice);
+        if (expectedEngine == PlayerSetting.ENGINE_MPV && !MpvDecoderOptions.hasNativeModes(type)
+                && !choice.getAutomatic() && !(type == C.TRACK_TYPE_VIDEO && choice.getMode() == DecoderMode.FFMPEG)) {
+            Notify.show(R.string.decoder_reopen);
+            return;
+        }
+        if (spec == null || spec.getUrl() == null) return;
+        if (error != null && !DecoderOptions.canRetry(error, type)) return;
+        retry = 0;
+        decode = PlayerEngine.HARD;
+        boolean rebuild = engine.setDecode(decode);
+        callback.onDecodeChanged();
+        if (rebuild) restartCurrent(resumePositionForRestart(false), true);
+        else if (player.getPlaybackState() == Player.STATE_BUFFERING) armPlayTimeout();
     }
 
     public int getEngine() {
@@ -432,7 +477,10 @@ public class PlayerManager implements ParseCallback, TimeshiftPlayback.Host {
     }
 
     public void selectEdition(MediaEdition edition) {
-        player.selectEdition(edition);
+        // Only Exo's IsoMediaSource accepts edition indices in this Media3 version.
+        if (player.selectEdition(edition) && spec != null && engine.getType() == PlayerEngine.Type.EXO) {
+            spec.setIsoEditionIndex(edition.index);
+        }
     }
 
     public void setDanmakuConfig(DanmakuConfig config) {
@@ -491,6 +539,7 @@ public class PlayerManager implements ParseCallback, TimeshiftPlayback.Host {
     }
 
     public void stop() {
+        playbackReporter.clear();
         pendingTimeshiftRebuild = false;
         timeshift.clear();
         cancelPendingRecovery();
@@ -499,6 +548,8 @@ public class PlayerManager implements ParseCallback, TimeshiftPlayback.Host {
     }
 
     public void clearMediaItems() {
+        playbackReporter.clear();
+        remoteMediaKey = "";
         cancelPendingRecovery();
         timeshift.clear();
         player.clearMediaItems();
@@ -547,6 +598,8 @@ public class PlayerManager implements ParseCallback, TimeshiftPlayback.Host {
     }
 
     public void clear() {
+        playbackReporter.clear();
+        remoteMediaKey = "";
         cancelPendingRecovery();
         pendingPrimarySubtitle = null;
         pendingSecondarySubtitle = null;
@@ -847,6 +900,7 @@ public class PlayerManager implements ParseCallback, TimeshiftPlayback.Host {
     }
 
     public void start(PlaySpec spec, long timeout, long startPositionMs) {
+        playbackReporter.clear();
         stopParse();
         pendingPrimarySubtitle = null;
         pendingSecondarySubtitle = null;
@@ -860,6 +914,8 @@ public class PlayerManager implements ParseCallback, TimeshiftPlayback.Host {
         activeStartPositionMs = C.TIME_UNSET;
         retry = 0;
         pendingDecodeFallbackReset = true;
+        pendingReporterBind = true;
+        remoteMediaKey = UUID.randomUUID().toString().replace("-", "");
         this.spec = spec;
         sourceTimeoutMs = timeout;
         pendingTimeshiftRebuild = false;
@@ -873,6 +929,7 @@ public class PlayerManager implements ParseCallback, TimeshiftPlayback.Host {
     }
 
     public void parse(String key, Result result, boolean useParse, MediaMetadata metadata, long startPositionMs) {
+        playbackReporter.clear();
         cancelPendingRecovery();
         pendingPrimarySubtitle = null;
         pendingSecondarySubtitle = null;
@@ -886,8 +943,10 @@ public class PlayerManager implements ParseCallback, TimeshiftPlayback.Host {
         pendingStartPositionMs = startPositionMs;
         retry = 0;
         pendingDecodeFallbackReset = true;
+        pendingReporterBind = true;
         pendingTimeshiftRebuild = false;
         timeshift.clear();
+        remoteMediaKey = UUID.randomUUID().toString().replace("-", "");
         spec = PlaySpec.fromParse(result, key, metadata);
         parseJob = ParseJob.create(this).start(result, useParse);
     }
@@ -916,6 +975,12 @@ public class PlayerManager implements ParseCallback, TimeshiftPlayback.Host {
                 setPlayer(engine.rebuild());
                 restorePlaybackSettings(settings);
             }
+        }
+        if (pendingReporterBind) {
+            // Preloads and pending parses can share the current episode's history key.
+            // Only the foreground engine handoff activates the new crawler's reports.
+            pendingReporterBind = false;
+            playbackReporter.bind(spec.getPlaybackReporter(), spec.getKey());
         }
         if (startPositionMs != C.TIME_UNSET) activeStartPositionMs = startPositionMs;
         engine.start(spec, startPositionMs, playWhenReady);
@@ -1051,6 +1116,10 @@ public class PlayerManager implements ParseCallback, TimeshiftPlayback.Host {
 
         void onMediaOptionsChanged();
 
+        default boolean onHttpError() {
+            return false;
+        }
+
         void onError(String msg);
 
         void onPlayerRebuild(Player newPlayer);
@@ -1065,6 +1134,18 @@ public class PlayerManager implements ParseCallback, TimeshiftPlayback.Host {
     }
 
     private final Player.Listener listener = new Player.Listener() {
+
+        @Override
+        public void onEvents(@NonNull Player player, @NonNull Player.Events events) {
+            if (player != PlayerManager.this.player) return;
+            playbackReporter.onEvents();
+        }
+
+        @Override
+        public void onPositionDiscontinuity(@NonNull Player.PositionInfo oldPosition,
+                                            @NonNull Player.PositionInfo newPosition, int reason) {
+            playbackReporter.onPositionDiscontinuity(oldPosition, newPosition, reason);
+        }
 
         @Override
         public void onPlayWhenReadyChanged(boolean playWhenReady, int reason) {
@@ -1127,6 +1208,7 @@ public class PlayerManager implements ParseCallback, TimeshiftPlayback.Host {
                     long position = resumePositionForRestart(action == PlayerEngine.ErrorAction.RETRY_VIDEO_TRIAL);
                     restartCurrent(position, true);
                 }
+                case RETRY_DOLBY_BASE -> restartCurrent(resumePositionForRestart(true), true);
                 case TUNNEL -> handleTunnelError(e);
                 case PLATFORM -> handlePlatformDecoderFallback(e);
                 case RECOVERED -> {
@@ -1135,7 +1217,10 @@ public class PlayerManager implements ParseCallback, TimeshiftPlayback.Host {
                         armPlayTimeout();
                     }
                 }
-                case FATAL -> callback.onError(engine.getErrorMessage(e));
+                case FATAL -> {
+                    if (e.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS && callback.onHttpError()) return;
+                    callback.onError(engine.getErrorMessage(e));
+                }
             }
         }
     };
