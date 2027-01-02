@@ -1865,13 +1865,15 @@ public final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObs
         // FILE_LOADED and track notifications can precede the first decoded picture.
         String hwdec = fileLoaded && !TextUtils.isEmpty(propString("video-dec-params/pixelformat", null))
                 ? propString("hwdec-current", "") : "";
+        // Respect an earlier GPU recovery. A failed backend must not be retried on every track event.
+        boolean softwareOutputReady = software && MpvDolbyPolicy.softwareOutputReady(videoOutputRecovery, activeVideoOutputDriver());
         MpvDolbyPolicy.Action action = MpvDolbyPolicy.action(profile, software, enabled,
-                MpvOptions.hasNativeDolbyPolicy(), hwdec);
+                MpvOptions.hasNativeDolbyPolicy(), hwdec, softwareOutputReady);
         if (action == MpvDolbyPolicy.Action.KEEP) return false;
         if (action == MpvDolbyPolicy.Action.PLATFORM) return requestDolbyPlatformFallback(profile);
         dolbySoftwareOverride = true;
         reloadForDecoderChange("Dolby Vision 软件解码", () ->
-                MpvOptions.applyDolbyVisionSoftwareDecode(videoOutputRecovery.driver("gpu-next")));
+                MpvOptions.applyDolbyVisionSoftwareDecode(videoOutputRecovery.driver(MpvDolbyPolicy.SOFTWARE_DRIVER)));
         return true;
     }
 
@@ -1896,7 +1898,7 @@ public final class MpvPlayer extends SimpleBasePlayer implements MPVLib.EventObs
     }
 
     private String activeVideoOutputDriver() {
-        return videoOutputRecovery.driver(dolbySoftwareOverride ? "gpu-next" : MpvOptions.videoOutputDriver());
+        return videoOutputRecovery.driver(dolbySoftwareOverride ? MpvDolbyPolicy.SOFTWARE_DRIVER : MpvOptions.videoOutputDriver());
     }
 
     private int selectedVideoDolbyProfile() {

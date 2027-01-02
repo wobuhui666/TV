@@ -259,6 +259,8 @@ public class ExoUtil {
         if (!softwareAudio && !softwareVideo) return delegate;
         return (mimeType, secure, tunneling) -> {
             List<MediaCodecInfo> decoders = delegate.getDecoderInfos(mimeType, secure, tunneling);
+            // A software preference from a clear track must keep the platform's secure decoders available.
+            if (secure) return decoders;
             boolean softwareOnly = MimeTypes.isAudio(mimeType) ? softwareAudio
                     : MimeTypes.isVideo(mimeType) && softwareVideo;
             return softwareOnly ? softwareDecoders(decoders) : decoders;

@@ -2,6 +2,7 @@ package com.fongmi.android.tv.player.mpv;
 
 final class MpvDolbyPolicy {
 
+    static final String SOFTWARE_DRIVER = "gpu-next";
     private static final int MPV_ERROR_VO_INIT_FAILED = -15;
     private static final int MPV_ERROR_UNSUPPORTED = -18;
 
@@ -29,9 +30,15 @@ final class MpvDolbyPolicy {
         return originalProfile > 0 ? originalProfile : decoderProfile;
     }
 
+    static boolean softwareOutputReady(MpvVideoOutputRecovery recovery, String currentDriver) {
+        return recovery.driver(SOFTWARE_DRIVER).equals(currentDriver);
+    }
+
     static Action action(int profile, boolean softwareRequested, boolean dolbyHwdecEnabled,
-                         boolean nativeDolby, String hwdecCurrent) {
-        if (profile <= 0 || softwareRequested) return Action.KEEP;
+                         boolean nativeDolby, String hwdecCurrent, boolean softwareOutputReady) {
+        if (profile <= 0) return Action.KEEP;
+        // FFmpeg and a software retry disable hwdec, but may still use the ordinary GPU renderer.
+        if (softwareRequested) return softwareOutputReady ? Action.KEEP : Action.SOFTWARE;
         if (!dolbyHwdecEnabled) return Action.SOFTWARE;
         // hwdec-current is unavailable until a decoder produces its first frame.
         // Both mediacodec and mediacodec-copy are working hardware paths.
