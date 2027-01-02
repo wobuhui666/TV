@@ -4,6 +4,7 @@
 
 | 日期 | 报告 | 主要范围与限制 |
 | --- | --- | --- |
+| 2027-01-02 | [Release 225 集成验证](reports/2027-01-02-release-225/README.md) | ARM64 JVM、TV／手机 Debug 构建、AndroidTest 编译、API 34 暂停界面回归和基线 lint 对比通过；四 APK、两份 OTA 清单验签并发布。FEL 双 HEVC／P010 真机路径未覆盖 |
 | 2027-01-01 | [社区片头片尾的分季与播出日期匹配](reports/2027-01-01-community-skip-episode-matching/README.md) | 1,970 项 GHA 单测与 52 次 API 34 播放回归通过；X20 实采五条标签序列并在模拟器核验，真机 Java TMDB 请求仍超时 |
 | 2026-12-27 | [Bangumi 日历跳转](reports/2026-12-27-calendar-bangumi-tmdb/README.md) | 114 条公开排期中 86 条匹配唯一 TMDB 作品，28 条回退搜索。个人追更使用模拟记录，未验证真机点击 |
 | 2026-12-26～27 | [应用更新并行下载](reports/2026-12-26-ota-adaptive/README.md) | X20 独立测试包下载 ARM64 标准版和共存版，峰值四路，验签通过。本地验证慢速换线与断流续传，未覆盖 ARMv7 真机 |
