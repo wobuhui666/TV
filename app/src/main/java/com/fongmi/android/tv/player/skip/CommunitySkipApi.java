@@ -1,5 +1,7 @@
 package com.fongmi.android.tv.player.skip;
 
+import androidx.annotation.Nullable;
+
 import com.github.catvod.net.OkHttp;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
@@ -46,13 +48,14 @@ public final class CommunitySkipApi {
     private final String introDbUrl;
     private final String theOtherDbUrl;
     private final boolean useCache;
+    @Nullable private final AniSkipApi aniSkipApi;
     private OkHttpClient client;
     private Call activeCall;
     private volatile boolean cancelled;
     private boolean successfulResponse;
 
     public CommunitySkipApi() {
-        this(null, THEINTRODB, INTRODB, THEOTHERDB, true);
+        this(null, THEINTRODB, INTRODB, THEOTHERDB, true, new AniSkipApi());
     }
 
     CommunitySkipApi(OkHttpClient client, String theIntroDbUrl, String introDbUrl, String theOtherDbUrl) {
@@ -60,11 +63,17 @@ public final class CommunitySkipApi {
     }
 
     CommunitySkipApi(OkHttpClient client, String theIntroDbUrl, String introDbUrl, String theOtherDbUrl, boolean useCache) {
+        this(client, theIntroDbUrl, introDbUrl, theOtherDbUrl, useCache, null);
+    }
+
+    CommunitySkipApi(OkHttpClient client, String theIntroDbUrl, String introDbUrl, String theOtherDbUrl,
+                     boolean useCache, @Nullable AniSkipApi aniSkipApi) {
         this.client = client;
         this.theIntroDbUrl = theIntroDbUrl;
         this.introDbUrl = introDbUrl;
         this.theOtherDbUrl = theOtherDbUrl;
         this.useCache = useCache;
+        this.aniSkipApi = aniSkipApi;
     }
 
     /** Must be called on a worker. An unavailable provider never delays or fails playback. */
@@ -74,8 +83,15 @@ public final class CommunitySkipApi {
 
     /** Publishes usable cumulative ranges on this worker as each provider responds. */
     public List<SkipSegment> fetch(EpisodeIdentity identity, long durationMs, Consumer<List<SkipSegment>> onSegments) {
+        return fetch(identity, durationMs, "", "", onSegments);
+    }
+
+    /** Anime-only AniSkip fallback uses exact TMDB-to-TVDB episode identity checks. */
+    public List<SkipSegment> fetch(EpisodeIdentity identity, long durationMs, String sourceYear, String typeName,
+                                   Consumer<List<SkipSegment>> onSegments) {
         if (cancelled || identity == null || durationMs <= 0) return List.of();
-        String key = identity.key() + ":" + identity.imdbId() + ":" + durationMs;
+        boolean anime = AniSkipApi.isAnimeType(typeName);
+        String key = identity.key() + ":" + identity.imdbId() + ":" + durationMs + (anime ? ":anime" : "");
         List<SkipSegment> cachedSegments = null;
         if (useCache) synchronized (CACHE) {
             CacheEntry cached = CACHE.get(key);
@@ -98,6 +114,10 @@ public final class CommunitySkipApi {
             }
             if (!complete(result) && !cancelled) {
                 mergeMissingTypes(result, CommunitySkipParser.theOtherDb(read(theOtherRequest(identity), deadlineNs), identity, durationMs));
+                published = publish(result, onSegments, published);
+            }
+            if (!complete(result) && anime && aniSkipApi != null && !cancelled) {
+                mergeMissingTypes(result, aniSkipApi.fetch(identity, typeName, sourceYear, durationMs));
                 publish(result, onSegments, published);
             }
         } catch (RuntimeException ignored) {
@@ -134,6 +154,7 @@ public final class CommunitySkipApi {
             if (activeCall != null) activeCall.cancel();
             activeCall = null;
         }
+        if (aniSkipApi != null) aniSkipApi.cancel();
     }
 
     private Request theIntroRequest(EpisodeIdentity identity, long durationMs) {
