@@ -273,6 +273,7 @@ public class Channel {
     }
 
     public synchronized void setData(Epg data) {
+        if (data.getList().isEmpty()) return;
         List<Epg> days = new ArrayList<>(getDataList());
         days.removeIf(epg -> epg.equal(data.getDate()));
         days.add(data);
@@ -281,8 +282,11 @@ public class Channel {
 
     public synchronized void setXmlData(Collection<Epg> days, boolean replace) {
         Map<String, Epg> merged = new LinkedHashMap<>();
-        for (Epg epg : getDataList()) merged.put(epg.getDate(), epg);
+        for (Epg epg : getDataList()) {
+            if (!epg.getList().isEmpty()) merged.put(epg.getDate(), epg);
+        }
         for (Epg epg : days) {
+            if (epg.getList().isEmpty()) continue;
             if (replace) merged.put(epg.getDate(), epg);
             else merged.putIfAbsent(epg.getDate(), epg);
         }
