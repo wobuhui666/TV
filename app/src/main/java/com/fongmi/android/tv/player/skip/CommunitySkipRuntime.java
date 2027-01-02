@@ -176,7 +176,7 @@ public final class CommunitySkipRuntime {
         CommunitySkipApi api = session.api;
         int generation = ++session.fetchGeneration;
         boolean accepted = submit(session, () -> {
-            List<SkipSegment> segments = api.fetch(session.identity, duration,
+            List<SkipSegment> segments = api.fetch(session.identity, duration, session.request.year(), session.request.type(),
                     partial -> publishSegments(session, api, generation, duration, partial));
             publishSegments(session, api, generation, duration, segments);
         });

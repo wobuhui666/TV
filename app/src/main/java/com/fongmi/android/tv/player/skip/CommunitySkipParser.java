@@ -8,6 +8,7 @@ import com.google.gson.JsonObject;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.EnumMap;
 import java.util.List;
 
 /** Parses the documented provider formats without inventing missing boundaries. */
@@ -88,6 +89,48 @@ final class CommunitySkipParser {
         return ambiguous ? List.of() : best;
     }
 
+    static List<SkipSegment> aniSkip(JsonObject root, long animeId, int episodeNumber, long durationMs) {
+        if (animeId <= 0 || episodeNumber <= 0 || !bool(root, "found") || number(root, "statusCode", false) != 200)
+            return List.of();
+        JsonArray results = array(root.get("results"));
+        EnumMap<SkipSegment.Type, TimedSegment> selected = new EnumMap<>(SkipSegment.Type.class);
+        boolean[] ambiguous = new boolean[SkipSegment.Type.values().length];
+        for (int i = 0; i < Math.min(results.size(), 64); i++) {
+            JsonObject item = object(results.get(i));
+            if (item.entrySet().isEmpty()) continue;
+            if (item.has("animeId") && !item.get("animeId").isJsonNull()
+                    && number(item, "animeId", false) != animeId) continue;
+            if (item.has("episodeNumber") && !item.get("episodeNumber").isJsonNull()
+                    && number(item, "episodeNumber", false) != episodeNumber) continue;
+            String kind = string(item, "skipType");
+            SkipSegment.Type type = "op".equals(kind) ? SkipSegment.Type.INTRO
+                    : "ed".equals(kind) ? SkipSegment.Type.CREDITS : null;
+            if (type == null) continue;
+            long expectedDuration = millis(item.get("episodeLength"));
+            if (!matchesDuration(expectedDuration, durationMs)) continue;
+            JsonObject interval = object(item.get("interval"));
+            long start = millis(interval.get("startTime"));
+            long end = millis(interval.get("endTime"));
+            List<SkipSegment> safe = new ArrayList<>();
+            add(safe, type, start, end, "aniskip", durationMs, true);
+            if (safe.isEmpty()) continue;
+            long difference = Math.abs(expectedDuration - durationMs);
+            TimedSegment previous = selected.get(type);
+            if (previous == null || difference < previous.durationDifference()) {
+                selected.put(type, new TimedSegment(safe.get(0), difference));
+                ambiguous[type.ordinal()] = false;
+            } else if (difference == previous.durationDifference() && !safe.get(0).equals(previous.segment())) {
+                ambiguous[type.ordinal()] = true;
+            }
+        }
+        List<SkipSegment> result = new ArrayList<>();
+        for (SkipSegment.Type type : SkipSegment.Type.values()) {
+            TimedSegment segment = selected.get(type);
+            if (segment != null && !ambiguous[type.ordinal()]) result.add(segment.segment());
+        }
+        return normalize(result);
+    }
+
     static boolean matchesDuration(long expectedMs, long actualMs) {
         return expectedMs > 0 && actualMs > 0 && actualMs <= MAX_MEDIA_MS
                 && Math.abs(expectedMs - actualMs) <= Math.max(2_000, actualMs / 200);
@@ -158,6 +201,24 @@ final class CommunitySkipParser {
             return -1;
         }
     }
+
+    private static long millis(JsonElement element) {
+        try {
+            if (element == null || !element.isJsonPrimitive() || !element.getAsJsonPrimitive().isNumber()) return -1;
+            return element.getAsBigDecimal().multiply(BigDecimal.valueOf(1_000))
+                    .setScale(0, java.math.RoundingMode.HALF_UP).longValueExact();
+        } catch (Exception ignored) {
+            return -1;
+        }
+    }
+
+    private static boolean bool(JsonObject object, String key) {
+        JsonElement value = object.get(key);
+        return value != null && value.isJsonPrimitive() && value.getAsJsonPrimitive().isBoolean()
+                && value.getAsBoolean();
+    }
+
+    private record TimedSegment(SkipSegment segment, long durationDifference) { }
 
     private static JsonObject object(String body) {
         try {
