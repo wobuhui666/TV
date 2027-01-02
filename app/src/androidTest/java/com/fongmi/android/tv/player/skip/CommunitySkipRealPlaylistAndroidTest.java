@@ -136,7 +136,7 @@ public final class CommunitySkipRealPlaylistAndroidTest {
         assertTrue("Runtime metadata credential", tmdbKey.matches("[a-fA-F0-9]{32}"));
         assertTrue("Substituted local video staged", video.isFile() && video.length() > 0);
         JSONArray fixtures = fixture.getJSONArray("cases");
-        assertTrue("Multiple actual source titles", fixtures.length() >= 3 && fixtures.length() <= 12);
+        assertTrue("Bounded real and representative playlist cases", fixtures.length() >= 3 && fixtures.length() <= 16);
         report.put("schema", "tv.community-skip-real-playlist.v1").put("cases", cases)
                 .put("fixtureCaseCount", fixtures.length()).put("passed", false)
                 .put("videoSubstituted", true).put("markersControlled", true)
@@ -250,7 +250,7 @@ public final class CommunitySkipRealPlaylistAndroidTest {
                         parsed == null ? null : parsed.season());
             }
             long identityStart = SystemClock.elapsedRealtime();
-            EpisodeIdentity identity = realIdentity(media, episode);
+            EpisodeIdentity identity = realIdentity(media, flag, episode);
             stage.put("identityMs", SystemClock.elapsedRealtime() - identityStart)
                     .put("identityStatus", identity == null ? expectation.equals("REJECT") ? "REJECTED" : "UNCONFIRMED" : "MATCHED");
             if (expectation.equals("MATCHED")) {
@@ -319,12 +319,13 @@ public final class CommunitySkipRealPlaylistAndroidTest {
         }
     }
 
-    private EpisodeIdentity realIdentity(Vod media, Episode episode) throws Exception {
+    private EpisodeIdentity realIdentity(Vod media, Flag flag, Episode episode) throws Exception {
         EpisodeIdentityResolver resolver = new EpisodeIdentityResolver(tmdbKey);
         Future<EpisodeIdentity> lookup = worker.submit(() -> {
             observeWorker();
             return resolver.resolve(media.getId(), media.getName(), media.getYear(), media.getTypeName(),
-                    episode.getName(), !episode.isGeneratedLabel());
+                    episode.getName(), !episode.isGeneratedLabel(),
+                    CommunitySkipRuntime.continuousEpisodeCount(media.getName(), flag.getEpisodes()));
         });
         try { return lookup.get(12, TimeUnit.SECONDS); }
         finally { resolver.cancel(); if (!lookup.isDone()) lookup.cancel(true); }
