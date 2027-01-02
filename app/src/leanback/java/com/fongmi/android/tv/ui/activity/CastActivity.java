@@ -345,7 +345,7 @@ public class CastActivity extends TvPlaybackActivity implements CustomKeyDownVod
         mBinding.widget.top.setVisibility(View.GONE);
         mBinding.widget.center.setVisibility(View.GONE);
         mBinding.control.jetstream.setInfoState(true, true, mBinding.widget.size.getText(), player().getPosition(), player().getDuration());
-        updateJetStreamVisibility();
+        mBinding.control.getRoot().showImmediately();
     }
 
     private void hideInfo() {
@@ -378,7 +378,7 @@ public class CastActivity extends TvPlaybackActivity implements CustomKeyDownVod
         mBinding.control.jetstream.setControlsVisible(false);
         mBinding.control.jetstream.showGroup(null);
         App.removeCallbacks(mR1);
-        if (service() != null && !player().isPlaying() && isPaused()) showInfo();
+        if (isPausedForInfo()) showInfo();
         else updateJetStreamVisibility();
         if (restoreVideoFocus) requestVideoFocusLater();
     }
@@ -463,7 +463,7 @@ public class CastActivity extends TvPlaybackActivity implements CustomKeyDownVod
 
     private void onJetStreamPlayPause() {
         if (!isPlaybackReady()) return;
-        if (player().isPlaying()) onPaused();
+        if (controller().isPlaying()) onPaused();
         else onPlay();
         syncJetStreamControl();
     }
@@ -486,7 +486,7 @@ public class CastActivity extends TvPlaybackActivity implements CustomKeyDownVod
     private void syncJetStreamControl() {
         if (mBinding == null) return;
         boolean owner = service() != null && isOwner();
-        boolean playing = owner && player().isPlaying();
+        boolean playing = owner && controller() != null && controller().isPlaying();
         mBinding.control.jetstream.setPlayer(controller());
         mBinding.control.jetstream.setSpectrumSource(owner ? player().getSpectrumSource() : null);
         mBinding.control.jetstream.setMediaTitle(getJetStreamTitle(), getJetStreamSecondaryText(), getJetStreamTertiaryText());
@@ -677,11 +677,8 @@ public class CastActivity extends TvPlaybackActivity implements CustomKeyDownVod
     protected void onPlayingChanged(boolean isPlaying) {
         if (!isPlaying) cancelPendingSeek();
         syncJetStreamControl();
-        if (isPlaying) {
-            hideCenter();
-        } else if (isPaused()) {
-            showInfo();
-        }
+        if (isPlaying) hideCenter();
+        else if (isPausedForInfo()) showInfo();
     }
 
     @Override
@@ -778,7 +775,7 @@ public class CastActivity extends TvPlaybackActivity implements CustomKeyDownVod
     @Override
     public void onKeyCenter() {
         if (!isPlaybackReady()) return;
-        if (player().isPlaying()) onPaused();
+        if (controller().isPlaying()) onPaused();
         else onPlay();
         hideControl();
     }

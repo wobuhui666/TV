@@ -12,6 +12,7 @@ import android.app.Instrumentation;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.graphics.Rect;
 import android.net.Uri;
 import android.os.SystemClock;
 import android.view.KeyEvent;
@@ -34,6 +35,7 @@ import com.fongmi.android.tv.setting.PlaybackClockMode;
 import com.fongmi.android.tv.setting.PlayerSetting;
 import com.fongmi.android.tv.test.NativeUiEvidence;
 import com.fongmi.android.tv.ui.custom.JetStreamSettingView;
+import com.fongmi.android.tv.ui.custom.JetStreamVodControlView;
 import com.fongmi.android.tv.ui.custom.ProgressLayout;
 import com.github.catvod.utils.Prefers;
 
@@ -43,6 +45,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.io.File;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -157,6 +160,7 @@ public class PauseScreensaverAndroidTest {
             });
             await(() -> activity.player().isPlaying() && keepsScreenOn() && activity.player().getPosition() > 300);
             main(() -> assertTrue(activity.findViewById(R.id.playbackClock).isShown()));
+            if (type == VideoActivity.class || type == CastActivity.class) checkRemotePauseInfo();
             assertEquals(60_000L, delay.getLong(activity));
             delay.setLong(activity, 1500);
             main(() -> activity.controller().pause());
@@ -198,7 +202,80 @@ public class PauseScreensaverAndroidTest {
             await(this::covered);
             main(() -> activity.controller().play());
             await(() -> activity.player().isPlaying() && !covered() && keepsScreenOn());
+            if (type != LiveActivity.class) main(() -> {
+                JetStreamVodControlView controls = activity.findViewById(R.id.jetstream);
+                assertFalse(controls.isInfoVisible());
+            });
             closePlayback();
+        }
+    }
+
+    private void checkRemotePauseInfo() {
+        JetStreamVodControlView controls = activity.findViewById(R.id.jetstream);
+        await(() -> activity.controller().isPlaying());
+        main(() -> {
+            pressCenter();
+            // Before the service processes pause(), the key release must already show the card.
+            assertTrue(controls.isShown() && controls.isCenterInfoVisible());
+            assertEquals(1f, activity.findViewById(R.id.control).getAlpha(), 0f);
+            assertFalse(controls.isControlsVisible() || controls.isSeekPreviewVisible());
+        });
+        Rect icon = new Rect();
+        await(() -> {
+            ArrayList<View> icons = new ArrayList<>();
+            controls.findViewsWithText(icons, activity.getString(R.string.pause), View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
+            return paused() && icons.size() == 1 && icons.get(0).isShown() && icons.get(0).getGlobalVisibleRect(icon);
+        });
+        assertPauseIconDrawn(icon);
+        if (activity instanceof VideoActivity) NativeUiEvidence.capture("remote-pause-info");
+        main(() -> {
+            pressCenter();
+            assertFalse(controls.isInfoVisible());
+        });
+        await(() -> activity.player().isPlaying() && !controls.isShown());
+
+        // A media session can also pause the player without a local center key.
+        main(() -> activity.player().getPlayer().pause());
+        await(() -> paused() && controls.isShown() && controls.isCenterInfoVisible());
+        main(() -> {
+            activity.getOnBackPressedDispatcher().onBackPressed();
+            activity.onSizeChanged(activity.player().getPlayer().getVideoSize());
+            assertTrue(paused());
+            assertFalse(controls.isInfoVisible());
+            pressCenter();
+            assertFalse(controls.isInfoVisible());
+        });
+        await(() -> activity.player().isPlaying() && keepsScreenOn() && !controls.isShown());
+    }
+
+    private void assertPauseIconDrawn(Rect icon) {
+        // isShown() can be true before the first frame is on screen. Check the two white bars.
+        long until = SystemClock.uptimeMillis() + 3000;
+        do {
+            Bitmap frame = instrumentation.getUiAutomation().takeScreenshot();
+            assertNotNull(frame);
+            try {
+                int bars = 0;
+                boolean white = false;
+                for (int x = icon.left + icon.width() / 4; x < icon.right - icon.width() / 4; x++) {
+                    int color = frame.getPixel(x, icon.centerY());
+                    boolean bright = Color.red(color) > 235 && Color.green(color) > 235 && Color.blue(color) > 235;
+                    if (bright && !white) bars++;
+                    white = bright;
+                }
+                if (bars == 2) return;
+            } finally {
+                frame.recycle();
+            }
+            SystemClock.sleep(50);
+        } while (SystemClock.uptimeMillis() < until);
+        fail("Pause icon was not drawn in " + icon);
+    }
+
+    private void pressCenter() {
+        long now = SystemClock.uptimeMillis();
+        for (int action : new int[]{KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP}) {
+            assertTrue(activity.dispatchKeyEvent(new KeyEvent(now, now, action, KeyEvent.KEYCODE_DPAD_CENTER, 0)));
         }
     }
 
@@ -235,7 +312,7 @@ public class PauseScreensaverAndroidTest {
 
     private Activity launch(Class<?> type) {
         return instrumentation.startActivitySync(new Intent(instrumentation.getTargetContext(), type)
-                .putExtra("empty", false).putExtra("cast", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                .putExtra("empty", false).putExtra("cast", true).putExtra("name", "Pause test").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
     }
 
     private void closePlayback() {

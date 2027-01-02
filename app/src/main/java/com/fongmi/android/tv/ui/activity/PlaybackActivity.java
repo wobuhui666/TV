@@ -864,7 +864,8 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
     @Override
     public void onIsPlayingChanged(boolean isPlaying) {
         if (!isNativePlaybackCurrent()) return;
-        onPlayingChanged(player().getPlayer().isPlaying());
+        // MediaController can notify the UI before the service player applies play/pause.
+        onPlayingChanged(isPlaying);
     }
 
     protected void updatePlaybackScreen(@Nullable Player current) {

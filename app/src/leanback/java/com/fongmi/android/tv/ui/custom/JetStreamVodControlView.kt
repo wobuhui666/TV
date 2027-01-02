@@ -8,6 +8,7 @@ import android.widget.TextClock
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -481,7 +482,7 @@ class JetStreamVodControlView @JvmOverloads constructor(
                 }
                 AnimatedVisibility(
                     visible = !controlPanelVisible && (topInfoVisible || pauseInfoVisible),
-                    enter = fadeIn(tween(JetStreamAnimations.DurationShort)) + scaleIn(
+                    enter = if (pauseInfoVisible) EnterTransition.None else fadeIn(tween(JetStreamAnimations.DurationShort)) + scaleIn(
                         animationSpec = tween(JetStreamAnimations.DurationShort),
                         initialScale = 0.98f
                     ),
