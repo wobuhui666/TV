@@ -1,12 +1,15 @@
 package com.github.catvod.utils;
 
+import android.net.Uri;
 import android.util.Base64;
 
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -20,6 +23,20 @@ public class Auth {
     public static String basic(String userInfo) {
         if (!userInfo.contains(":")) userInfo += ":";
         return "Basic " + Base64.encodeToString(userInfo.getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP);
+    }
+
+    /** Keep the encoded credentials local to the selected SMB item. */
+    public static Context captureSmb(String url) {
+        URI origin = smbUri(url);
+        if (origin == null || origin.getRawUserInfo() == null) return null;
+        return new Context(origin);
+    }
+
+    public static Uri stripSmbUserInfo(Uri uri) {
+        if (uri == null || !"smb".equalsIgnoreCase(uri.getScheme()) || uri.getEncodedUserInfo() == null) return uri;
+        String authority = uri.getEncodedAuthority();
+        int separator = authority == null ? -1 : authority.lastIndexOf('@');
+        return separator < 0 ? uri : uri.buildUpon().encodedAuthority(authority.substring(separator + 1)).build();
     }
 
     public static String digest(String userInfo, String header, Request request) {
@@ -84,5 +101,40 @@ public class Auth {
             if (value != null) params.put(key, value.trim());
         }
         return params;
+    }
+
+    private static URI smbUri(String url) {
+        if (url == null) return null;
+        try {
+            URI uri = URI.create(url);
+            return uri.getHost() != null && "smb".equalsIgnoreCase(uri.getScheme()) ? uri : null;
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    private static int port(URI uri) {
+        return uri.getPort() != -1 ? uri.getPort() : 445;
+    }
+
+    public static final class Context {
+
+        private final transient URI origin;
+
+        private Context(URI origin) {
+            this.origin = origin;
+        }
+
+        public boolean isSmb() {
+            return origin != null;
+        }
+
+        public Uri resolve(Uri uri) {
+            URI target = smbUri(uri.toString());
+            if (target == null || target.getRawUserInfo() != null || port(origin) != port(target)
+                    || !origin.getHost().equalsIgnoreCase(target.getHost())
+                    || !Objects.equals(origin.getRawPath(), target.getRawPath())) return uri;
+            return uri.buildUpon().encodedAuthority(origin.getRawUserInfo() + "@" + uri.getEncodedAuthority()).build();
+        }
     }
 }

@@ -38,6 +38,7 @@ import com.fongmi.android.tv.ui.custom.JetStreamAnimator;
 import com.fongmi.android.tv.ui.custom.JetStreamVodControlView;
 import com.fongmi.android.tv.ui.dialog.SubtitleDialog;
 import com.fongmi.android.tv.ui.dialog.TrackDialog;
+import com.fongmi.android.tv.ui.dialog.DecoderSettingDialog;
 import com.fongmi.android.tv.utils.KeyUtil;
 import com.fongmi.android.tv.utils.ResUtil;
 import com.fongmi.android.tv.utils.Traffic;
@@ -58,6 +59,7 @@ public class CastActivity extends TvPlaybackActivity implements CustomKeyDownVod
     private Runnable mR1;
     private Runnable mR2;
     private boolean bound;
+    private boolean pendingCast = true;
     private long position;
     private int scale;
 
@@ -97,20 +99,27 @@ public class CastActivity extends TvPlaybackActivity implements CustomKeyDownVod
         mBinding.control.action.speed.setText(player().getSpeedText());
         syncJetStreamControl();
         if (isRestoringPlayback()) {
+            pendingCast = false;
             mAction = getIntent().getParcelableExtra(CastAction.KEY_EXTRA);
             mPlaybackKey = player().getKey();
             mBinding.widget.title.setText(getName());
-        } else setAction(getIntent());
+            if (mRenderer != null) mRenderer.setDlnaActive(true);
+        } else startPendingCast();
+    }
+
+    @Override
+    protected boolean closeOnPlaybackReplacement() {
+        return true;
     }
 
     @Override
     protected void onNewIntent(Intent intent) {
-        castToken = intent.getIntExtra(DLNARendererService.EXTRA_CAST_TOKEN, castToken);
         super.onNewIntent(intent);
-        setIntent(intent);
-        if (mRenderer != null) mRenderer.setDlnaActive(true);
-        if (!intent.hasExtra(CastAction.KEY_EXTRA)) finish();
-        else if (service() != null) setAction(intent);
+        if (!intent.hasExtra(CastAction.KEY_EXTRA)) return;
+        castToken = intent.getIntExtra(DLNARendererService.EXTRA_CAST_TOKEN, castToken);
+        setPlaybackIntent(intent);
+        pendingCast = true;
+        startPendingCast();
     }
 
     @Override
@@ -210,9 +219,12 @@ public class CastActivity extends TvPlaybackActivity implements CustomKeyDownVod
         }
     }
 
-    private void setAction(Intent intent) {
-        mAction = intent.getParcelableExtra(CastAction.KEY_EXTRA);
+    private void startPendingCast() {
+        if (!pendingCast || !isBindingOwner() || !isPlaybackReady() || isFinishing()) return;
+        pendingCast = false;
+        mAction = getIntent().getParcelableExtra(CastAction.KEY_EXTRA);
         if (mAction == null) return;
+        if (mRenderer != null) mRenderer.setDlnaActive(true);
         mBinding.widget.title.setText(getName());
         mBinding.widget.title.setSelected(true);
         resetMedia();
@@ -289,9 +301,8 @@ public class CastActivity extends TvPlaybackActivity implements CustomKeyDownVod
 
     private void onDecode() {
         if (player().isEmpty()) return;
-        position = player().getPosition();
-        player().toggleDecode();
-        syncJetStreamControl();
+        DecoderSettingDialog.show(this, player());
+        hideControl(false);
     }
 
     private void onTrack(View view) {
@@ -334,7 +345,7 @@ public class CastActivity extends TvPlaybackActivity implements CustomKeyDownVod
         mBinding.widget.top.setVisibility(View.GONE);
         mBinding.widget.center.setVisibility(View.GONE);
         mBinding.control.jetstream.setInfoState(true, true, mBinding.widget.size.getText(), player().getPosition(), player().getDuration());
-        updateJetStreamVisibility();
+        mBinding.control.getRoot().showImmediately();
     }
 
     private void hideInfo() {
@@ -367,7 +378,7 @@ public class CastActivity extends TvPlaybackActivity implements CustomKeyDownVod
         mBinding.control.jetstream.setControlsVisible(false);
         mBinding.control.jetstream.showGroup(null);
         App.removeCallbacks(mR1);
-        if (service() != null && !player().isPlaying() && isPaused()) showInfo();
+        if (isPausedForInfo()) showInfo();
         else updateJetStreamVisibility();
         if (restoreVideoFocus) requestVideoFocusLater();
     }
@@ -452,7 +463,7 @@ public class CastActivity extends TvPlaybackActivity implements CustomKeyDownVod
 
     private void onJetStreamPlayPause() {
         if (!isPlaybackReady()) return;
-        if (player().isPlaying()) onPaused();
+        if (controller().isPlaying()) onPaused();
         else onPlay();
         syncJetStreamControl();
     }
@@ -475,7 +486,7 @@ public class CastActivity extends TvPlaybackActivity implements CustomKeyDownVod
     private void syncJetStreamControl() {
         if (mBinding == null) return;
         boolean owner = service() != null && isOwner();
-        boolean playing = owner && player().isPlaying();
+        boolean playing = owner && controller() != null && controller().isPlaying();
         mBinding.control.jetstream.setPlayer(controller());
         mBinding.control.jetstream.setSpectrumSource(owner ? player().getSpectrumSource() : null);
         mBinding.control.jetstream.setMediaTitle(getJetStreamTitle(), getJetStreamSecondaryText(), getJetStreamTertiaryText());
@@ -526,6 +537,7 @@ public class CastActivity extends TvPlaybackActivity implements CustomKeyDownVod
 
     @Subscribe(threadMode = ThreadMode.MAIN)
     public void onRefreshEvent(RefreshEvent event) {
+        if (!isNativePlaybackCurrent()) return;
         if (event.getType() == RefreshEvent.Type.PLAYER) onReset();
         else if (event.getType() == RefreshEvent.Type.SUBTITLE) player().setSub(Sub.from(event.getPath()));
     }
@@ -566,9 +578,9 @@ public class CastActivity extends TvPlaybackActivity implements CustomKeyDownVod
     private final ServiceConnection mRendererConnection = new ServiceConnection() {
         @Override
         public void onServiceConnected(ComponentName name, IBinder binder) {
-            if (!bound) return;
+            if (!bound || isFinishing()) return;
             mRenderer = ((DLNARendererService.LocalBinder) binder).getService();
-            mRenderer.setDlnaActive(true);
+            if (isBindingOwner() && !pendingCast) mRenderer.setDlnaActive(true);
             consumePendingSeek();
             syncJetStreamControl();
         }
@@ -634,6 +646,7 @@ public class CastActivity extends TvPlaybackActivity implements CustomKeyDownVod
 
     @Override
     protected void onPlaybackOwnershipLost() {
+        DLNARendererService.clearCasting(castToken);
         endTemporarySpeed();
         cancelPendingSeek();
     }
@@ -664,11 +677,8 @@ public class CastActivity extends TvPlaybackActivity implements CustomKeyDownVod
     protected void onPlayingChanged(boolean isPlaying) {
         if (!isPlaying) cancelPendingSeek();
         syncJetStreamControl();
-        if (isPlaying) {
-            hideCenter();
-        } else if (isPaused()) {
-            showInfo();
-        }
+        if (isPlaying) hideCenter();
+        else if (isPausedForInfo()) showInfo();
     }
 
     @Override
@@ -765,7 +775,7 @@ public class CastActivity extends TvPlaybackActivity implements CustomKeyDownVod
     @Override
     public void onKeyCenter() {
         if (!isPlaybackReady()) return;
-        if (player().isPlaying()) onPaused();
+        if (controller().isPlaying()) onPaused();
         else onPlay();
         hideControl();
     }
@@ -784,6 +794,12 @@ public class CastActivity extends TvPlaybackActivity implements CustomKeyDownVod
     protected void onStart() {
         super.onStart();
         mBinding.control.jetstream.setPlaybackClock(mBinding.playbackClock.getRoot(), PlayerSetting.getPlaybackClockMode());
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        startPendingCast();
     }
 
     @Override

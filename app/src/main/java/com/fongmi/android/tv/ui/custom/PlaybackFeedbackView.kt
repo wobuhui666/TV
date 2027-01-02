@@ -98,7 +98,7 @@ class PlaybackFeedbackView @JvmOverloads constructor(
             if (player != null) {
                 backdrop = PlaybackSpecsBackdrop(this, player).also { it.startFeedback(mode == Mode.PAUSE) }
             }
-            if (motionEnabled()) {
+            if (mode != Mode.PAUSE && motionEnabled()) {
                 alpha = 0f
                 scaleX = 0.88f
                 scaleY = 0.92f

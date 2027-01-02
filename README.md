@@ -119,6 +119,7 @@ TV 在 2026 年 10 月 28 日登上 Trendshift Java 日榜 **第 19 名**，11 �
 | 播放音浪 | TV 的 Exo／MPV 控制栏显示小尺寸六胶囊音浪（85% 不透明度，深浅主题自适应），移植 apple-like-waves 的形状与弹簧动效；使用真实音频数据，暂停或隐藏时停止分析，保留原有直通设置。可在「设置 → 播放 → 播放音浪」关闭，默认开启。支持范围见[播放内核说明](docs/player-core-sync.md#control-bar-spectrum)。 |
 | 弹幕控制 | 可选来源弹幕优先、自定义弹幕／Logvar API 和自动匹配；支持字号、透明度、描边／阴影、速度、时间偏移、密度、显示区域和弹幕类型设置。加载能力取决于来源或所配服务。 |
 | 画面与解码 | Exo 提供 MediaCodec／扩展解码和适用的失败恢复；MPV 可设置 GPU Next、Vulkan、HDR、Anime4K 和原生配置。HDR、杜比视界、AV3A、隧道播放及直通取决于内核、媒体和硬件支持。 |
+| Exo 杜比视界 P7 | 优先使用原生杜比视界。要让 Exo 尝试[重建 FEL 增强层](third_party/mpv/README.md#exo-profile-7-fel-reconstruction)，请将视频解码设为「自动」，关闭「隧道模式」和「杜比视界 P7（HEVC 回退）」。需要 Android 13 及以上、两路可输出 P010 的 HEVC Main 10 硬解和兼容的 GPU。重建结果以 10 位 BT.2020 PQ 或 SDR 显示，重建失败优先回退到基础层硬解。 |
 | 预缓存与下一集 | Exo 提前准备符合条件的已解析 HTTP(S) 下一集，最多预载约 10 秒并在切集时复用；同集寻址保留符合条件的已准备缓存。DRM、仍需解析和非 HTTP 来源排除，MPV 使用自己的当前流缓存。 |
 
 参考 [播放内核说明](docs/player-core-sync.md)、[播放规格胶囊](docs/playback-specs-capsule.md) 与 [MPV HLS 精确寻址](docs/mpv-hls-seeking.md)。

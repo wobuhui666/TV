@@ -76,6 +76,7 @@ import com.fongmi.android.tv.ui.theme.JetStreamAmbient;
 import com.fongmi.android.tv.ui.dialog.ChapterDialog;
 import com.fongmi.android.tv.ui.dialog.ContentDialog;
 import com.fongmi.android.tv.ui.dialog.DanmakuDialog;
+import com.fongmi.android.tv.ui.dialog.DecoderSettingDialog;
 import com.fongmi.android.tv.ui.dialog.EditionDialog;
 import com.fongmi.android.tv.ui.dialog.ParseDialog;
 import com.fongmi.android.tv.ui.dialog.SubtitleDialog;
@@ -466,7 +467,7 @@ public class VideoActivity extends TvPlaybackActivity implements VodPlaybackHost
         if (TextUtils.isEmpty(id) || (sameVideo && !intent.hasExtra("history") && TextUtils.isEmpty(intent.getStringExtra("playId")))) return;
         saveHistory(false);
         if (sameVideo && !intent.hasExtra("sources") && getIntent().hasExtra("sources")) intent.putParcelableArrayListExtra("sources", getIntent().getParcelableArrayListExtra("sources"));
-        setIntent(intent);
+        setPlaybackIntent(intent);
         preparePlaybackIntent();
         mVod.reset();
         checkId();
@@ -818,7 +819,7 @@ public class VideoActivity extends TvPlaybackActivity implements VodPlaybackHost
     @Override
     public boolean preloadPlayback(Result result, long position, History history, Episode episode) {
         return player() != null && player().preload(result, position,
-                VodPlaybackMedia.metadata(history, episode));
+                VodPlaybackMedia.metadata(history, episode, result));
     }
 
     @Override
@@ -894,7 +895,7 @@ public class VideoActivity extends TvPlaybackActivity implements VodPlaybackHost
         updatePlaybackTitle(episode.getName());
         onSpeedEnd();
         claimLocalPlayback();
-        startPlayer(getHistoryKey(), result, useParse, getSite().getTimeout(), startPositionMs, VodPlaybackMedia.metadata(history, episode));
+        startPlayer(getHistoryKey(), result, useParse, getSite().getTimeout(), startPositionMs, VodPlaybackMedia.metadata(history, episode, result));
     }
 
     @Override
@@ -1252,7 +1253,8 @@ public class VideoActivity extends TvPlaybackActivity implements VodPlaybackHost
 
     private void applyWindowVideoStyle() {
         if (isFullscreen()) return;
-        mBinding.player.setRender(PlayerSetting.RENDER_TEXTURE);
+        mBinding.player.setRender(getPlaybackEngine() == PlayerSetting.ENGINE_MPV && PlayerSetting.isMpvDirectVideoOutput()
+                ? PlayerSetting.RENDER_SURFACE : PlayerSetting.RENDER_TEXTURE);
         mBinding.video.setForeground(JetStreamVideoDecor.windowForeground(mBinding.video));
         mBinding.video.setBackgroundResource(R.drawable.shape_video_window);
         mBinding.video.setClipToOutline(true);
@@ -1266,7 +1268,7 @@ public class VideoActivity extends TvPlaybackActivity implements VodPlaybackHost
     @Override
     protected int getPlaybackRender() {
         boolean mpv = service() == null ? PlayerSetting.isMpv() : player().getEngine() == PlayerSetting.ENGINE_MPV;
-        return mpv ? PlayerSetting.RENDER_TEXTURE : super.getPlaybackRender();
+        return mpv && !PlayerSetting.isMpvDirectVideoOutput() ? PlayerSetting.RENDER_TEXTURE : super.getPlaybackRender();
     }
 
     private void restoreWindowVideoFocus() {
@@ -1452,8 +1454,9 @@ public class VideoActivity extends TvPlaybackActivity implements VodPlaybackHost
     }
 
     private void onDecode() {
-        mClock.setCallback(null);
-        PlaybackAction.toggleDecode(player());
+        playbackPanelCommand = "decode";
+        DecoderSettingDialog.show(this, player());
+        hideControl(false);
     }
 
     private void onTrack(View view) {
@@ -1530,7 +1533,7 @@ public class VideoActivity extends TvPlaybackActivity implements VodPlaybackHost
         mBinding.widget.top.setVisibility(View.GONE);
         mBinding.widget.center.setVisibility(View.GONE);
         mBinding.control.jetstream.setInfoState(true, true, mBinding.widget.size.getText(), player().getPosition(), player().getDuration());
-        updateJetStreamVisibility();
+        mBinding.control.getRoot().showImmediately();
     }
 
     private void hideInfo() {
@@ -1562,24 +1565,9 @@ public class VideoActivity extends TvPlaybackActivity implements VodPlaybackHost
         mBinding.control.jetstream.setControlsVisible(false);
         mBinding.control.jetstream.showGroup(null);
         App.removeCallbacks(mR1);
-        if (shouldShowPausedInfo()) showInfo();
+        if (isFullscreen() && isPausedForInfo()) showInfo();
         else updateJetStreamVisibility();
         if (restoreVideoFocus) requestFocus(mBinding.video, null);
-    }
-
-    /**
-     * The paused card belongs on screen only while playback is really stopped. A resume issued from
-     * the remote reaches the service before the controller reports it, so {@code isPlaying()} is
-     * still false for a moment; that window used to re-show the pause card (and its play icon)
-     * after playback had already resumed.
-     */
-    private boolean shouldShowPausedInfo() {
-        if (!isFullscreen() || service() == null || !isPaused()) return false;
-        return !player().isPlaying() && !isPlaybackRequested();
-    }
-
-    private boolean isPlaybackRequested() {
-        return controller() != null && controller().getPlayWhenReady();
     }
 
     /** Whether the card currently on screen is the paused card rather than a seek indicator. */
@@ -1664,14 +1652,14 @@ public class VideoActivity extends TvPlaybackActivity implements VodPlaybackHost
     private void onJetStreamPlayPause() {
         if (service() == null || controller() == null) return;
         if (player().isEmpty()) onRefresh();
-        else if (isPlaybackRequested()) onPaused();
+        else if (controller().getPlayWhenReady()) onPaused();
         else onPlay();
         syncJetStreamControl();
     }
 
     private void onJetStreamCommand(String key) {
         switch (key) {
-            case "episodes", "line", "quality", "parse", "subtitle", "text", "audio", "video", "danmaku", "edition", "chapter", "syncplay" -> playbackPanelCommand = key;
+            case "episodes", "line", "quality", "parse", "subtitle", "text", "audio", "video", "danmaku", "edition", "chapter", "syncplay", "decode" -> playbackPanelCommand = key;
         }
         switch (key) {
             case "episodes" -> showEpisodeSelection();
@@ -1800,7 +1788,7 @@ public class VideoActivity extends TvPlaybackActivity implements VodPlaybackHost
     private void syncJetStreamControl() {
         if (mBinding == null) return;
         boolean owner = service() != null && isOwner();
-        boolean playing = owner && player().isPlaying();
+        boolean playing = owner && controller() != null && controller().isPlaying();
         boolean repeating = owner && player().isRepeatOne();
         boolean danmakuEnabled = DanmakuSetting.isLoad() && DanmakuSetting.isShow();
         if (owner) player().setDanmakuEnabled(danmakuEnabled);
@@ -1915,14 +1903,10 @@ public class VideoActivity extends TvPlaybackActivity implements VodPlaybackHost
     }
 
     private void updatePausedJetStreamInfo() {
-        if (!isFullscreen() || service() == null || isJetStreamControlVisible()) return;
-        if (player().isPlaying() || isPlaybackRequested()) {
-            // Hiding used to depend on a single edge-triggered callback. Any missed or late hide
-            // left the pause icon over the resumed video, so converge on the real state instead.
-            if (isPausedInfoVisible()) hideInfo();
-            return;
-        }
-        if (!player().isPlaying() && isPaused() && isPausedInfoVisible()) showInfo();
+        // A clock tick must not reopen a dismissed card or replace a seek preview.
+        if (!isFullscreen() || isJetStreamControlVisible() || !isPausedInfoVisible()) return;
+        if (isPausedForInfo()) showInfo();
+        else hideInfo();
     }
 
     private void setR1Callback() {
@@ -2253,8 +2237,7 @@ public class VideoActivity extends TvPlaybackActivity implements VodPlaybackHost
             hideCenter();
             if (isJetStreamControlVisible() && !mBinding.control.jetstream.isSettingsDrawerOpen()) hideControl();
             if (mSpecs != null) mSpecs.onMetadataChanged();
-        } else if (isPaused() && !(mSpecs != null && mSpecs.isPending()
-                && isPlaybackReady() && player().getPlayer().getPlayWhenReady())) {
+        } else if (isPausedForInfo()) {
             if (isFullscreen() && !isJetStreamControlVisible()) showInfo();
             else hideInfo();
         }
@@ -2489,7 +2472,7 @@ public class VideoActivity extends TvPlaybackActivity implements VodPlaybackHost
     @Override
     public void onKeyCenter() {
         if (!isPlaybackReady()) { showControl(getFocus2()); return; }
-        if (player().isPlaying()) onPaused();
+        if (controller().isPlaying()) onPaused();
         else if (player().isEmpty()) onRefresh();
         else onPlay();
         hideControl();
@@ -2508,7 +2491,7 @@ public class VideoActivity extends TvPlaybackActivity implements VodPlaybackHost
     @Override
     protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (resultCode == RESULT_OK && requestCode == 1001 && isPlaybackReady()) PlayerHelper.onExternalResult(data, service()::dispatchNext, controller()::seekTo);
+        if (resultCode == RESULT_OK && requestCode == 1001 && isNativePlaybackCurrent() && isPlaybackReady()) PlayerHelper.onExternalResult(data, service()::dispatchNext, controller()::seekTo);
     }
 
     @Override

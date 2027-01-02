@@ -18,6 +18,7 @@ import com.fongmi.android.tv.bean.Parse;
 import com.fongmi.android.tv.databinding.ActivityVideoBinding;
 import com.fongmi.android.tv.databinding.DialogControlBinding;
 import com.fongmi.android.tv.player.PlayerManager;
+import com.fongmi.android.tv.ui.activity.PlaybackActivity;
 import com.fongmi.android.tv.ui.adapter.ParseAdapter;
 import com.fongmi.android.tv.ui.custom.SpaceItemDecoration;
 import com.fongmi.android.tv.utils.ResUtil;
@@ -87,7 +88,7 @@ public class ControlDialog extends BaseBottomSheetDialog implements ParseAdapter
         binding.aiSubtitle.setSelected(parent.control.action.aiSubtitle.isSelected());
         binding.aiLanguage.setText(parent.control.action.aiLanguage.getText());
         binding.repeat.setSelected(parent.control.action.repeat.isSelected());
-        binding.timer.setSelected(Timer.get().isRunning());
+        binding.timer.setSelected(Timer.get().isRunning(((PlaybackActivity) requireActivity()).getPlaybackControlId()));
         setMediaOptionVisible();
         setTrackVisible();
         setScaleText();

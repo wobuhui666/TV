@@ -42,6 +42,12 @@ class JetStreamPlaybackOverlayRootLayout @JvmOverloads constructor(
         clipChildren = false
         clipToPadding = false
     }
+
+    fun showImmediately() {
+        animate().withEndAction(null).cancel()
+        alpha = 1f
+        visibility = VISIBLE
+    }
 }
 
 class JetStreamPlaybackWidgetIconView @JvmOverloads constructor(
