@@ -1,4 +1,4 @@
-# 社区片头片尾的分季与播出日期验证
+# 社区片头片尾的分季、播出日期与 AniSkip 后备验证
 
 2027-01-01，基线 `d9117336c`，最终 GitHub Actions 验证快照 `b74554c315f83bcb2494c88524beeb2b065e0497`。
 
@@ -34,4 +34,13 @@ X20 上的独立 preview 包访问 TMDB 时多次出现 `SocketTimeoutException`
 - TheIntroDB 使用示例时长 1542 秒查询。S1E26 至 S1E36 有记录，S1E37 无提交。S1E28 至 S1E30 的版本时长为 1554、1558、1556 秒，超出示例时长的容差。每个原始片源仍须用实播时长核验。
 - TheOtherDB 同一集的探测出现空列表和 HTTP 403。综艺《你好星期六》S1E38、S1E46 在 IntroDB 无区间。身份匹配不能保证社区有数据。
 
-[AniSkip](https://api.aniskip.com/docs) 要求 MAL 作品 ID 和集号。用第二季 MAL 61323 实查，第 1 集无结果，第 6 集有片头片尾，第 12 集有片头。[AniBridge v3](https://github.com/anibridge/anibridge-mappings/releases/tag/v3) 的 TMDB 对照只覆盖前 25 集，ani.zip 按此剧 TMDB ID 查询也只返回第一季。当前复用 TMDB 分组和已接入的三家服务，未引入按同名或相同季号推断 MAL ID 的逻辑。
+[AniSkip](https://api.aniskip.com/docs) 要求 MAL 作品 ID 和集号。用第二季 MAL 61323 实查，第 1 集无结果，第 6 集有片头片尾，第 12 集有片头。[AniBridge v3](https://github.com/anibridge/anibridge-mappings/releases/tag/v3) 的 TMDB 对照只覆盖前 25 集，ani.zip 按此剧 TMDB ID 查询也只返回第一季。此前因此暂未接入，避免按同名或相同季号推断 MAL ID。2027-01-02 加入的严格单集交叉核验见下文。
+
+## AniSkip 后备接入（2027-01-02）
+
+AniSkip 作为补充源接入，仅在动漫类型且 TheIntroDB、IntroDB、TheOtherDB 合并后仍缺片头或片尾时查询。AniList 按 TMDB 原名及源年份、TMDB 单集播出年份发现最多 4 个电视动画 MAL 候选；每个候选必须由 ani.zip 明确映射回同一 TMDB 剧集，并且其中至少一集的 TVDB 单集 ID 与 TMDB 规范季集的 `external_ids.tvdb_id` 完全相同。只有唯一候选与唯一集号通过核验才调用 AniSkip。任何映射缺失、冲突或多解都会跳过 AniSkip，不按同名、季度顺序或集号猜测。
+
+青之箱公开接口链路已实查：AniList 查询返回第二季 MAL `61323`，ani.zip 的 MAL `61323` 第 1 集映射到 TVDB 单集 `11055279`，TMDB `207347` 的常规 S1E26 也返回 `11055279`。TMDB 该单集响应不带 `show_id`，实现允许其缺失，但若响应明确给出不同剧集 ID 则拒绝。AniSkip 对 MAL `61323` 第 1 集返回无记录，第 6 集有 OP 与 ED，第 12 集有 OP。故映射接通不意味着每集都有可用区间；区间仍按视频时长、播放边界和冲突规则过滤。
+
+- [GitHub Actions JVM 单测与 OEM Gson 兼容检查](https://github.com/wobuhui666/TV/actions/runs/53257806191)通过，快照 SHA 为 `4d32d181f020f1bcfb92a5aaf30992c5aff58c23`。共 2,052 项、260 个测试套件，应用 1,760、catvod 263、quickjs 29。新增 AniSkip 交叉映射、现有服务优先、缺失标记补齐、动画类型限制和时长边界回归均通过。Gson 2.2.4 API 检查无不兼容方法。
+- 此次只验证了公开元数据响应与 JVM 行为，尚未安装该改动的 APK，也未在 X20 上验证应用网络栈和真实视频跳转。AniSkip 的覆盖只对已成功交叉核验的 MAL 季集成立，不能据此称其覆盖普遍优于现有三家服务。
