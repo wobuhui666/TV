@@ -13,8 +13,11 @@ import com.github.catvod.net.OkHttp;
 import java.io.IOException;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BiFunction;
+import java.util.function.LongSupplier;
 
 import okhttp3.Call;
 import okhttp3.Response;
@@ -23,6 +26,9 @@ public final class EpgLoader {
 
     private static final String TAG = EpgLoader.class.getSimpleName();
     private static final long REQUEST_BUDGET = TimeUnit.MILLISECONDS.toNanos(Constant.TIMEOUT_EPG - 500);
+    private static final long GUIDE_BUDGET = TimeUnit.SECONDS.toNanos(30);
+    private static final int MAX_HISTORY_DAYS = 31;
+    private static final int MAX_CONSECUTIVE_FAILURES = 3;
 
     private final Channel channel;
     private final ZoneId zoneId;
@@ -61,31 +67,36 @@ public final class EpgLoader {
     public void load(Runnable onUpdate) {
         if (!canLoad() || !source.startsWith("http")) return;
         try {
-            if (source.contains(EPG_DATE)) loadDated(onUpdate);
+            if (source.contains(EPG_DATE)) loadDated(onUpdate, this::read, System::nanoTime);
             else loadShared(onUpdate);
         } catch (IllegalArgumentException e) {
             Log.w(TAG, "Invalid EPG URL", e);
         }
     }
 
-    private void loadDated(Runnable onUpdate) {
-        long deadline = onUpdate == null ? System.nanoTime() + REQUEST_BUDGET : Long.MAX_VALUE;
-        int historyDays = channel.getEpgHistoryDays();
-        boolean matchDate = historyDays > 0;
-        loadDay(today, deadline, matchDate, onUpdate);
-        loadDay(today.minusDays(1), deadline, matchDate, onUpdate);
-        loadDay(today.plusDays(1), deadline, matchDate, onUpdate);
-        for (long offset = 2; offset <= historyDays && canLoadUntil(deadline); offset++) loadDay(today.minusDays(offset), deadline, matchDate, onUpdate);
-    }
+    void loadDated(Runnable onUpdate, BiFunction<String, Long, String> reader, LongSupplier nanoTime) {
+        long deadline = nanoTime.getAsLong() + (onUpdate == null ? REQUEST_BUDGET : GUIDE_BUDGET);
+        int historyDays = Math.min(channel.getEpgHistoryDays(), MAX_HISTORY_DAYS);
+        List<LocalDate> dates = new ArrayList<>(List.of(today, today.minusDays(1), today.plusDays(1)));
+        for (int offset = 2; offset <= historyDays; offset++) dates.add(today.minusDays(offset));
 
-    private void loadDay(LocalDate day, long deadline, boolean matchDate, Runnable onUpdate) {
-        if (!canLoadUntil(deadline)) return;
-        String date = day.format(Formatters.DATE);
-        if (hasDay(date)) return;
-        String response = read(source.replace(EPG_DATE, date), Math.min(deadline, System.nanoTime() + REQUEST_BUDGET));
-        if (response.isEmpty() || !canLoad()) return;
-        List<Epg> days = Epg.parseDays(response, channel.getTvgId(), date, zoneId);
-        if (saveDay(days, date, matchDate)) publish(onUpdate);
+        int failures = 0;
+        for (LocalDate day : dates) {
+            if (!canLoad()) break;
+            String date = day.format(Formatters.DATE);
+            if (hasDay(date)) continue;
+            long now = nanoTime.getAsLong();
+            long remaining = deadline - now;
+            if (remaining <= 0) break;
+            String response = reader.apply(source.replace(EPG_DATE, date), now + Math.min(remaining, REQUEST_BUDGET));
+            if (!canLoad()) break;
+            if (!response.isEmpty() && saveDay(Epg.parseDays(response, channel.getTvgId(), date, zoneId), date, historyDays > 0)) {
+                failures = 0;
+                publish(onUpdate);
+            } else if (++failures >= MAX_CONSECUTIVE_FAILURES) {
+                break;
+            }
+        }
     }
 
     private synchronized boolean saveDay(List<Epg> days, String date, boolean matchDate) {
@@ -106,7 +117,7 @@ public final class EpgLoader {
 
     private void loadShared(Runnable onUpdate) {
         if (hasDay(today.minusDays(1).toString()) && hasDay(today.toString()) && hasDay(today.plusDays(1).toString())) return;
-        String response = onUpdate == null ? OkHttp.string(source) : read(source, System.nanoTime() + REQUEST_BUDGET);
+        String response = read(source, System.nanoTime() + REQUEST_BUDGET);
         if (!canLoad() || response.isEmpty()) return;
         if (saveShared(Epg.parseDays(response, channel.getTvgId(), zoneId))) publish(onUpdate);
     }
@@ -123,15 +134,11 @@ public final class EpgLoader {
     }
 
     private boolean hasDay(String date) {
-        return channel.getDataList().stream().anyMatch(epg -> epg.equal(date));
+        return channel.getDataList().stream().anyMatch(epg -> epg.equal(date) && !epg.getList().isEmpty());
     }
 
     private boolean canLoad() {
         return !cancelled && !Thread.currentThread().isInterrupted();
-    }
-
-    private boolean canLoadUntil(long deadline) {
-        return canLoad() && (deadline == Long.MAX_VALUE || deadline - System.nanoTime() > 0);
     }
 
     private String read(String url, long deadline) {

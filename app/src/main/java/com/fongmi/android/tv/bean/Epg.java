@@ -51,6 +51,8 @@ public class Epg {
         JsonObject json = parseJson(str);
         if (json == null) return new ArrayList<>(EpgParser.getEpgDays(str, key, zoneId).values());
         Epg epg = objectFrom(json, key, date, zoneId);
+        // Tomorrow's schedule may not be available yet. Leave it eligible for a later load.
+        if (epg.getList().isEmpty()) return List.of();
         if (date != null) epg.setDisplayDates(zoneId);
         return List.of(epg);
     }

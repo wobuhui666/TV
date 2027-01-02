@@ -9,6 +9,7 @@ import org.junit.Test;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.List;
 
 public class EpgDataTest {
 
@@ -60,6 +61,43 @@ public class EpgDataTest {
     public void validRangeRejectsZeroLengthRange() {
         long time = time("2026-12-16T19:00");
         assertFalse(data(time, time).isValidRange());
+    }
+
+    @Test
+    public void emptyPrefetchDoesNotBlockTheNextDaysSchedule() {
+        String date = "2026-12-17";
+        Channel channel = new Channel();
+        for (String json : List.of("{}", "{\"epg_data\":[]}", "{\"date\":\"2026-12-17\",\"epg_data\":[]}")) {
+            assertTrue(Epg.parseDays(json, "key", date, ZONE).isEmpty());
+            assertTrue(Epg.parseDays(json, "key", ZONE).isEmpty());
+            channel.setData(Epg.objectFrom(json, "key", date, ZONE));
+        }
+        assertTrue(channel.getDataList().isEmpty());
+
+        String schedule = """
+                {"epg_data":[{"title":"News","start":"10:00","end":"10:30"}]}
+                """;
+        Epg.parseDays(schedule, "key", date, ZONE).forEach(channel::setData);
+        assertEquals(1, channel.getDataList().size());
+        assertEquals(date, channel.getDataList().get(0).getDate());
+        assertEquals(time("2026-12-17T10:00"), channel.getDataList().get(0).getList().get(0).getStartTime());
+    }
+
+    @Test
+    public void emptyRefreshKeepsDatedAndUndatedSchedules() {
+        Channel channel = channel("""
+                {"date":"2026-12-17","epg_data":[{"title":"News","start":"10:00","end":"10:30"}]}
+                """, """
+                {"epg_data":[{"title":"Film","start":"2026-12-17 11:00","end":"2026-12-17 12:00"}]}
+                """);
+        channel.setData(Epg.objectFrom("{\"epg_data\":[]}", "key", "2026-12-17", ZONE));
+        channel.setData(Epg.objectFrom("{\"epg_data\":[]}", "key", ZONE));
+        channel.setXmlData(List.of(Epg.createXml("key", "2026-12-17")), true);
+
+        Epg day = channel.getData(ZONE, LocalDate.of(2026, 12, 17));
+        assertEquals(2, day.getList().size());
+        assertEquals("News", day.getList().get(0).getTitle());
+        assertEquals("Film", day.getList().get(1).getTitle());
     }
 
     @Test

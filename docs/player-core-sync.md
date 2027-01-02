@@ -16,6 +16,11 @@ Media3 source: `release-1.11.0-fongmi`, `3c2cbe8ac742c2fe15eff52f03eeb3b1b648848
 
 ## Playback recovery and repeat
 
+Exo keeps the platform's secure decoders available when a protected track requires
+one, even with a saved software preference. Clear tracks retain that preference.
+For Dolby Vision, MPV uses `gpu-next` on explicit FFmpeg playback and software
+retries unless video output recovery has already selected a compatible backend.
+
 Timeout and missing-audio recovery share one automatic MPV attempt per playback
 request. If MPV creation falls back to Exo, that attempt remains spent when the
 same item is prepared or rebuilt again. An explicit engine choice clears the

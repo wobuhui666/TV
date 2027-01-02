@@ -328,6 +328,8 @@ http://example.com/clearkey.mpd
 
 在 `#EXTM3U`、`#EXTINF` 或 Live 配置的 `catchup` 欄位中設定，頻道層級設定覆蓋全域。
 
+使用含 `{date}` 的節目表網址時，播放器會依序查詢今天、昨天和明天。支援追看的頻道可用 `catchup-days="7"`（JSON 為 `catchup.days`）指定歷史天數，最多往前查詢 31 天。TV 和手機每輪最多發出 33 次日期請求，總預算為 30 秒，連續 3 次失敗或取得空節目表會停止本輪查詢。再次載入頻道時，已取得的節目表會沿用，空白日期會重新查詢。
+
 `type`、`source` 模板變數、`replace` 的完整說明見 [CONFIG.md — catchup 追看/時移](CONFIG.md#catchup--追看時移)。
 
 **範例（`append` 類型）：**
