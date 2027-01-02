@@ -41,7 +41,7 @@ public class MpvDolbyPolicyTest {
     public void keepsModernHardwareAndUninitializedDecodersOnMpv() {
         for (int profile : new int[]{5, 7, 8, 10}) {
             for (String hwdec : new String[]{null, "", "mediacodec", "mediacodec-copy"}) {
-                assertEquals(KEEP, MpvDolbyPolicy.action(profile, false, true, true, hwdec));
+                assertEquals(KEEP, MpvDolbyPolicy.action(profile, false, true, true, hwdec, false));
             }
         }
     }
@@ -52,17 +52,17 @@ public class MpvDolbyPolicyTest {
         assertEquals(5, MpvDolbyPolicy.sourceProfile(5, -1));
         int source = MpvDolbyPolicy.sourceProfile(-1, 7);
         assertEquals(7, source);
-        assertEquals(KEEP, MpvDolbyPolicy.action(source, false, true, true, "mediacodec"));
-        assertEquals(PLATFORM, MpvDolbyPolicy.action(source, false, true, true, "no"));
+        assertEquals(KEEP, MpvDolbyPolicy.action(source, false, true, true, "mediacodec", false));
+        assertEquals(PLATFORM, MpvDolbyPolicy.action(source, false, true, true, "no", false));
     }
 
     @Test
-    public void usesPlatformOnlyForLegacyOrFailedHardwareAndKeepsExplicitSoftware() {
-        assertEquals(PLATFORM, MpvDolbyPolicy.action(5, false, true, false, ""));
-        assertEquals(PLATFORM, MpvDolbyPolicy.action(7, false, true, true, "no"));
-        assertEquals(SOFTWARE, MpvDolbyPolicy.action(7, false, false, true, "mediacodec"));
-        assertEquals(KEEP, MpvDolbyPolicy.action(7, true, false, true, "no"));
-        assertEquals(KEEP, MpvDolbyPolicy.action(8, true, true, false, "no"));
+    public void usesPlatformOnlyForLegacyOrFailedHardware() {
+        assertEquals(PLATFORM, MpvDolbyPolicy.action(5, false, true, false, "", false));
+        assertEquals(PLATFORM, MpvDolbyPolicy.action(7, false, true, true, "no", false));
+        assertEquals(SOFTWARE, MpvDolbyPolicy.action(7, false, false, true, "mediacodec", false));
+        assertEquals(KEEP, MpvDolbyPolicy.action(7, true, false, true, "no", true));
+        assertEquals(KEEP, MpvDolbyPolicy.action(8, true, true, false, "no", true));
         MpvDolbyPolicy.Options software = MpvDolbyPolicy.options(false, true, false, true, false);
         assertFalse(software.hdr10Plus());
         assertFalse(software.fel());
@@ -70,9 +70,32 @@ public class MpvDolbyPolicyTest {
     }
 
     @Test
+    public void switchesSoftwareDolbyToGpuNextOnlyOnceAcrossTrackEvents() {
+        assertEquals("gpu-next", MpvDolbyPolicy.SOFTWARE_DRIVER);
+        for (boolean nativeDolby : new boolean[]{false, true}) {
+            for (boolean hwdecEnabled : new boolean[]{false, true}) {
+                assertEquals(SOFTWARE, MpvDolbyPolicy.action(5, true, hwdecEnabled, nativeDolby, "", false));
+                assertEquals(KEEP, MpvDolbyPolicy.action(5, true, hwdecEnabled, nativeDolby, "no", true));
+            }
+        }
+        assertEquals(KEEP, MpvDolbyPolicy.action(-1, true, true, false, "no", false));
+    }
+
+    @Test
+    public void keepsRecoveredGpuForSoftwareDolbyAcrossEpisodes() {
+        MpvVideoOutputRecovery recovery = new MpvVideoOutputRecovery();
+        assertFalse(MpvDolbyPolicy.softwareOutputReady(recovery, "gpu"));
+        assertTrue(MpvDolbyPolicy.softwareOutputReady(recovery, "gpu-next"));
+        assertEquals("gpu", recovery.next(false, "gpu-next"));
+        recovery.beginPlayback();
+        assertEquals(KEEP, MpvDolbyPolicy.action(5, true, true, true, "no",
+                MpvDolbyPolicy.softwareOutputReady(recovery, recovery.driver("gpu-next"))));
+    }
+
+    @Test
     public void leavesOrdinaryVideoAndUnrelatedErrorsAlone() {
-        assertEquals(KEEP, MpvDolbyPolicy.action(-1, false, true, false, "no"));
-        assertEquals(KEEP, MpvDolbyPolicy.action(0, false, false, true, "mediacodec"));
+        assertEquals(KEEP, MpvDolbyPolicy.action(-1, false, true, false, "no", false));
+        assertEquals(KEEP, MpvDolbyPolicy.action(0, false, false, true, "mediacodec", false));
         assertFalse(MpvDolbyPolicy.videoFailure(-13, "loading failed"));
         assertFalse(MpvDolbyPolicy.videoFailure(-14, "audio output initialization failed"));
         assertFalse(MpvDolbyPolicy.videoFailure(0, "audio decoder failed"));
