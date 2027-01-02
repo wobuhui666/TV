@@ -2,13 +2,13 @@ package com.fongmi.android.tv.ui.custom
 
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
-import android.animation.AnimatorSet
-import android.animation.ObjectAnimator
+import android.animation.ValueAnimator
 import android.graphics.Color
 import android.os.Build
 import android.view.View
 import android.view.animation.AccelerateInterpolator
 import android.view.animation.DecelerateInterpolator
+import android.view.animation.PathInterpolator
 import com.fongmi.android.tv.ui.theme.JetStreamPalette
 import java.util.WeakHashMap
 
@@ -25,7 +25,8 @@ object JetStreamAnimator {
 
     private val enterInterpolator = DecelerateInterpolator(1.8f)
     private val exitInterpolator = AccelerateInterpolator(1.2f)
-    private val focusAnimations = WeakHashMap<View, AnimatorSet>()
+    private val focusInterpolator = PathInterpolator(0.25f, 0.1f, 0.25f, 1f)
+    private val focusAnimations = WeakHashMap<View, ValueAnimator>()
 
     @JvmStatic
     @JvmOverloads
@@ -47,15 +48,22 @@ object JetStreamAnimator {
             view.outlineSpotShadowColor = shadowColor
         }
         val targetScale = if (focused) scale else 1f
-        val targetElevation = if (focused) dp(view, elevationDp) else 0f
-        val animation = AnimatorSet().apply {
-            playTogether(
-                ObjectAnimator.ofFloat(view, View.SCALE_X, targetScale),
-                ObjectAnimator.ofFloat(view, View.SCALE_Y, targetScale),
-                ObjectAnimator.ofFloat(view, View.TRANSLATION_Z, targetElevation)
-            )
-            interpolator = enterInterpolator
+        val targetElevation = if (focused && elevationDp != 0) dp(view, elevationDp) else 0f
+        val startX = view.scaleX
+        val startY = view.scaleY
+        val startZ = view.translationZ
+        if (startX == targetScale && startY == targetScale && startZ == targetElevation) return
+
+        // Reverse from the visible pose and keep all three properties on the same frame.
+        val animation = ValueAnimator.ofFloat(0f, 1f).apply {
+            interpolator = focusInterpolator
             this.duration = duration
+            addUpdateListener {
+                val t = it.animatedFraction
+                if (startX != targetScale) view.scaleX = startX + (targetScale - startX) * t
+                if (startY != targetScale) view.scaleY = startY + (targetScale - startY) * t
+                if (startZ != targetElevation) view.translationZ = startZ + (targetElevation - startZ) * t
+            }
         }
         animation.addListener(object : AnimatorListenerAdapter() {
             override fun onAnimationEnd(animator: Animator) {

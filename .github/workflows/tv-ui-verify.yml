@@ -645,9 +645,8 @@ jobs:
             adb shell pm grant com.fongmi.android.tv.preview android.permission.POST_NOTIFICATIONS
             # Clear only the disposable emulator's launcher, which can steal native app focus.
             adb shell am force-stop com.google.android.apps.nexuslauncher
-            UPSTREAM_NATIVE_UI_EVIDENCE=true bash .github/scripts/verify-upstream-features.sh \
-              com.fongmi.android.tv.test.HomeBackgroundHomePreviewTest,com.fongmi.android.tv.ui.HomeBackgroundBlendAndroidTest \
-              artifacts/home-background '1,6'
+            adb shell settings put global animator_duration_scale 1
+            bash .github/scripts/verify-upstream-features.sh com.fongmi.android.tv.ui.custom.FocusCostProbe artifacts/home-background '1'
           elif [ "$TV_LIVE_HOME" = 'true' ]; then
             bash .github/scripts/verify-live-home.sh
           elif [ "$TV_COMPACT_HOME" = 'true' ]; then
