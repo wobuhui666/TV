@@ -1,11 +1,11 @@
 # 社区片头片尾的分季与播出日期验证
 
-2027-01-01，基线 `d9117336c`，最终 GitHub Actions 验证快照 `a26ed59beebb2b3a84e01271228300e2d2799d86`。
+2027-01-01，基线 `d9117336c`，最终 GitHub Actions 验证快照 `b74554c315f83bcb2494c88524beeb2b065e0497`。
 
 ## 自动化验证
 
 - [TV ARM64 Debug 单测与兼容性检查](https://github.com/wobuhui666/TV/actions/runs/53197252647)通过。应用、catvod 和 quickjs 共 249 个测试类／套件、1,970 项，失败、错误和跳过均为 0。应用单测 1,678 项，季集解析器覆盖 51 项。旧版 Gson 兼容检查通过。
-- [Android 播放、TV ARM64 构建和移动端编译](https://github.com/wobuhui666/TV/actions/runs/53197315861)通过，快照 SHA 为 `a26ed59beebb2b3a84e01271228300e2d2799d86`。
+- [Android 播放、TV ARM64 构建和移动端编译](https://github.com/wobuhui666/TV/actions/runs/53197315861)通过，快照 SHA 为 `b74554c315f83bcb2494c88524beeb2b065e0497`。
 
 Android API 34 模拟器用真实 TMDB 响应核验季集。播放器使用 90 秒本地 H264 测试视频和受控 HTTP 区间。52 次播放都完成解码并推进进度，39 次分别验证片头和片尾跳转及片头不重复消费，另外 13 次未自动跳转。
 
