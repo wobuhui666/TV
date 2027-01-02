@@ -306,12 +306,12 @@ class AiringCalendarActivity : BaseActivity(), AiringCalendarView.Listener {
 
     override fun onFocused(key: String) {
         if (opening != null && key != "item:${opening?.stableKey}") cancelOpening()
-        if (key.startsWith("item:")) selectedEntries().firstOrNull { it.stableKey == key.removePrefix("item:") }?.let {
-            if (it.stableKey != previewKey || enrichmentKey != it.stableKey) {
-                setPreview(it)
-                render()
-            }
-        }
+        if (!key.startsWith("item:")) return
+        val itemKey = key.removePrefix("item:")
+        if (itemKey == previewKey && enrichmentKey == itemKey) return
+        val entry = selectedEntries().firstOrNull { it.stableKey == itemKey } ?: return
+        setPreview(entry)
+        render()
     }
 
     private fun remoteFollowing() = mode == "following" && selection.provider in listOf(CalendarProvider.TRAKT, CalendarProvider.BANGUMI)
@@ -362,8 +362,8 @@ class AiringCalendarActivity : BaseActivity(), AiringCalendarView.Listener {
     private fun render() {
         if (!::binding.isInitialized) return
         val entries = selectedEntries()
-        val selected = entries.firstOrNull { it.stableKey == previewKey }
         val focusedIndex = entries.indexOfFirst { it.stableKey == previewKey }
+        val selected = entries.getOrNull(focusedIndex)
         if (focusedIndex >= visibleLimit) visibleLimit = (focusedIndex / 40 + 1) * 40
         val connected = selection.provider?.let { it != CalendarProvider.TMDB && CalendarAccountStore.token(it) != null } == true
         val allFollowed = selected != null && ::followCoordinator.isInitialized && savedTargets.all { isFollowing(selected, it) }
@@ -483,9 +483,8 @@ class AiringCalendarActivity : BaseActivity(), AiringCalendarView.Listener {
                     originalLanguages[id] = value.originalLanguage()
                     if (!logos.containsKey(id)) logos[id] = value.logos().filter { it !in failedLogos }
                 }
-                focusedDetails[entry.stableKey] = focused.entry
-                result = result.copy(items = result.items.map { value -> if (value.stableKey == entry.stableKey)
-                    value.copy(episodes = focused.entry.episodes, episodeDetails = focused.entry.episodeDetails) else value })
+                focusedDetails[previewKey] = focused.entry
+                result = result.withFocusedEpisodes(previewKey, focused.entry)
                 val current = selectedEntries().firstOrNull { it.stableKey == previewKey }
                 preview = previewFor(focused.entry.copy(media = current?.media ?: entry.media), focused.metadata)
                 render()

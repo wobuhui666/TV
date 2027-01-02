@@ -10,7 +10,7 @@ import androidx.leanback.widget.Presenter;
 import com.fongmi.android.tv.bean.DiscoverShelf;
 import com.fongmi.android.tv.bean.Vod;
 import com.fongmi.android.tv.databinding.AdapterDiscoverShelfBinding;
-import com.fongmi.android.tv.ui.theme.JetStreamAmbient;
+import com.fongmi.android.tv.ui.custom.JetStreamAnimator;
 import com.fongmi.android.tv.utils.ImgUtil;
 
 public class DiscoverShelfPresenter extends Presenter {
@@ -41,10 +41,8 @@ public class DiscoverShelfPresenter extends Presenter {
         bind(holder.binding.previewB, shelf, 1, false);
         bind(holder.binding.previewC, shelf, 2, false);
         holder.view.setOnClickListener(view -> listener.onShelfClick(shelf));
-        holder.view.setOnFocusChangeListener((view, focused) -> {
-            com.fongmi.android.tv.ui.custom.JetStreamAnimator.animateFocus(view, focused, com.fongmi.android.tv.ui.custom.JetStreamAnimator.FOCUS_SCALE_LIST, 0);
-            if (focused && !shelf.getItems().isEmpty()) JetStreamAmbient.push(shelf.getItems().get(0).getBackdrop());
-        });
+        holder.view.setOnFocusChangeListener((view, focused) ->
+                JetStreamAnimator.animateFocus(view, focused, JetStreamAnimator.FOCUS_SCALE_LIST, 0));
     }
 
     private void bind(android.widget.ImageView image, DiscoverShelf shelf, int index, boolean backdrop) {

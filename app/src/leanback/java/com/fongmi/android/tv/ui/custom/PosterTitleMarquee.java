@@ -55,18 +55,14 @@ public final class PosterTitleMarquee implements View.OnAttachStateChangeListene
     public void onViewAttachedToWindow(View view) {
         observer = title.getViewTreeObserver();
         observer.addOnGlobalFocusChangeListener(this);
-        observer.addOnPreDrawListener(this);
         evaluateOriginalLayout();
     }
 
     @Override
     public void onViewDetachedFromWindow(View view) {
-        if (observer != null && observer.isAlive()) {
-            observer.removeOnGlobalFocusChangeListener(this);
-            observer.removeOnPreDrawListener(this);
-        }
+        if (pending) cancelEvaluation();
+        if (observer != null && observer.isAlive()) observer.removeOnGlobalFocusChangeListener(this);
         observer = null;
-        pending = false;
         restore();
     }
 
@@ -91,13 +87,23 @@ public final class PosterTitleMarquee implements View.OnAttachStateChangeListene
 
     private void evaluateOriginalLayout() {
         if (configuring) return;
-        restore();
-        pending = observer != null && cardHasFocus();
-        if (pending) {
-            // A recycled title must be measured with its original wrapping before deciding.
-            title.requestLayout();
-            title.invalidate();
+        if (observer == null || !cardHasFocus()) {
+            if (pending) cancelEvaluation();
+            if (marquee || title.isSelected()) restore();
+            return;
         }
+        restore();
+        // Text and wrapping changes already schedule layout. Focus alone only needs a draw.
+        if (!pending) {
+            observer.addOnPreDrawListener(this);
+            pending = true;
+        }
+        title.invalidate();
+    }
+
+    private void cancelEvaluation() {
+        pending = false;
+        if (observer != null && observer.isAlive()) observer.removeOnPreDrawListener(this);
     }
 
     private void restore() {
@@ -122,7 +128,7 @@ public final class PosterTitleMarquee implements View.OnAttachStateChangeListene
         if (!pending || title.isLayoutRequested()) return true;
         Layout layout = title.getLayout();
         if (layout == null || availableWidth() <= 0) return true;
-        pending = false;
+        cancelEvaluation();
         availableWidth = availableWidth();
         if (!cardHasFocus() || !isTruncated(layout)) {
             // Card focus animation may propagate selected=true to its children

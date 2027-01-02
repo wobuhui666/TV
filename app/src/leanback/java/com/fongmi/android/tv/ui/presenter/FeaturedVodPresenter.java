@@ -23,7 +23,6 @@ import com.fongmi.android.tv.bean.Vod;
 import com.fongmi.android.tv.databinding.AdapterFeaturedVodBinding;
 import com.fongmi.android.tv.ui.custom.JetStreamAnimator;
 import com.fongmi.android.tv.ui.custom.JetStreamFeaturedIndicatorDotView;
-import com.fongmi.android.tv.ui.theme.JetStreamAmbient;
 import com.fongmi.android.tv.utils.FeaturedPosterCache;
 import com.fongmi.android.tv.utils.ImageRetryPolicy;
 import com.fongmi.android.tv.utils.ImgUtil;
@@ -125,10 +124,8 @@ public class FeaturedVodPresenter extends Presenter {
                 schedule();
             };
             windowFocusListener = hasFocus -> {
-                if (hasFocus) {
-                    publishArtwork();
-                    schedule();
-                } else stop();
+                if (hasFocus) schedule();
+                else stop();
             };
             binding.getRoot().setOnFocusChangeListener((view, focused) -> {
                 // The hero stays still; only its persistent action indicates focus.
@@ -239,7 +236,6 @@ public class FeaturedVodPresenter extends Presenter {
                 }).start();
                 binding.copy.animate().alpha(1f).setDuration(animate ? ARTWORK_FADE : 0).start();
                 currentArtwork = url;
-                publishArtwork();
                 schedule();
                 if (!upgrade) lookupArtwork(item, request);
             };
@@ -309,10 +305,6 @@ public class FeaturedVodPresenter extends Presenter {
             binding.indicator.setContentDescription(binding.getRoot().getContext().getString(R.string.home_hero_position, index + 1, row.size()));
         }
 
-        private void publishArtwork() {
-            if (!TextUtils.isEmpty(currentArtwork) && attached && binding.getRoot().hasWindowFocus()) JetStreamAmbient.push(currentArtwork);
-        }
-
         private boolean canRotate() {
             return attached && row != null && row.size() > 1 && !loading
                     && binding.getRoot().hasWindowFocus() && !binding.getRoot().hasFocus();
@@ -338,7 +330,6 @@ public class FeaturedVodPresenter extends Presenter {
                 binding.getRoot().getViewTreeObserver().addOnWindowFocusChangeListener(windowFocusListener);
                 windowFocusListenerRegistered = true;
             }
-            publishArtwork();
             schedule();
         }
 

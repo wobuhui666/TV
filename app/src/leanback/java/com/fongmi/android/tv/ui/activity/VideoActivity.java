@@ -72,7 +72,6 @@ import com.fongmi.android.tv.ui.custom.JetStreamVodControlView;
 import com.fongmi.android.tv.ui.custom.SeekPreview;
 import com.fongmi.android.tv.ui.custom.JetStreamVodDetailView;
 import com.fongmi.android.tv.ui.custom.JetStreamPlaybackSectionLayout;
-import com.fongmi.android.tv.ui.theme.JetStreamAmbient;
 import com.fongmi.android.tv.ui.dialog.ChapterDialog;
 import com.fongmi.android.tv.ui.dialog.ContentDialog;
 import com.fongmi.android.tv.ui.dialog.DanmakuDialog;
@@ -2045,7 +2044,6 @@ public class VideoActivity extends TvPlaybackActivity implements VodPlaybackHost
     }
 
     private void setArtwork() {
-        JetStreamAmbient.push(mHistory.getVodPic());
         ImgUtil.load(this, mHistory.getVodPic(), mArtworkTarget);
     }
 

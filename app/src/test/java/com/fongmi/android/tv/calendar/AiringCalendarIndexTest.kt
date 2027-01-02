@@ -15,6 +15,32 @@ class AiringCalendarIndexTest {
     private val media = Vod().apply { id = "tmdb:tv:8"; name = "作品" }
     private val keep = keep("tmdb:tv:8")
 
+    @Test fun shouldReuseCalendarSnapshotForUnchangedEpisodesAndMissingFocus() {
+        val entry = AiringCalendarEntry(media, monday, episodeDetails = listOf(episode(1, 1, monday)))
+        val result = AiringCalendarResult(listOf(entry), loading = false, failed = false)
+        val sameDetails = entry.copy(media = Vod(), episodeDetails = listOf(episode(1, 1, monday)))
+        assertSame(result, result.withFocusedEpisodes(entry.stableKey, sameDetails))
+        assertSame(result, result.withFocusedEpisodes("missing", entry.copy(episodeDetails = emptyList())))
+    }
+
+    @Test fun shouldUpdateEveryMatchingEntryWithoutReplacingItsMediaOrMutatingThePreviousSnapshot() {
+        val first = AiringCalendarEntry(media, monday, identity = "merged")
+        val other = first.copy(identity = "other")
+        val summary = LibraryMedia.AiringEpisode(1, 1, "第1集", monday.toString(), 24)
+        val second = first.copy(media = Vod(), episodes = listOf(summary))
+        val result = AiringCalendarResult(listOf(first, other, second), loading = false, failed = false)
+        val detail = second.copy(media = Vod(), identity = "remote", episodeDetails = listOf(episode(1, 1, monday)))
+        val updated = result.withFocusedEpisodes(first.stableKey, detail)
+        assertEquals(first.copy(episodes = detail.episodes, episodeDetails = detail.episodeDetails), updated.items[0])
+        assertSame(other, updated.items[1])
+        assertEquals(second.copy(episodeDetails = detail.episodeDetails), updated.items[2])
+        assertSame(first.media, updated.items[0].media)
+        assertSame(second.media, updated.items[2].media)
+        assertSame(first, result.items[0])
+        assertSame(second, result.items[2])
+        assertSame(updated, updated.withFocusedEpisodes(first.stableKey, detail))
+    }
+
     @Test fun shouldResolveOldAndLinkedSourceFavoritesWithoutMoviesOrLiveChannels() {
         val source = keep("site@@8", Keep.TYPE_VOD, "tmdb:tv:8")
         val legacy = keep("tmdb:tv:8")

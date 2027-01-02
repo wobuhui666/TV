@@ -227,13 +227,14 @@ jobs:
           source = pathlib.Path('app/build/test-results/testLeanbackArm64_v8aDebugUnitTest')
           output = pathlib.Path('artifacts/airing-calendar/focused-unit')
           expected = {
-              'com.fongmi.android.tv.api.TmdbLibraryApiTest': 20,
+              'com.fongmi.android.tv.api.TmdbLibraryApiTest': 21,
               'com.fongmi.android.tv.calendar.AccountCalendarLoaderTest': 7,
-              'com.fongmi.android.tv.calendar.AiringCalendarIndexTest': 7,
+              'com.fongmi.android.tv.calendar.AiringCalendarIndexTest': 9,
               'com.fongmi.android.tv.calendar.AiringCalendarRepositoryTest': 19,
               'com.fongmi.android.tv.calendar.BangumiAccountApiTest': 17,
-              'com.fongmi.android.tv.calendar.BangumiCalendarApiTest': 15,
+              'com.fongmi.android.tv.calendar.BangumiCalendarApiTest': 16,
               'com.fongmi.android.tv.calendar.BangumiNetworkTest': 2,
+              'com.fongmi.android.tv.calendar.BangumiTmdbLookupTest': 8,
               'com.fongmi.android.tv.calendar.CalendarAccountPairingTest': 10,
               'com.fongmi.android.tv.calendar.CalendarBrowserTest': 10,
               'com.fongmi.android.tv.calendar.CalendarFollowCoordinatorTest': 4,
@@ -648,6 +649,11 @@ jobs:
             UPSTREAM_NATIVE_UI_EVIDENCE=true bash .github/scripts/verify-upstream-features.sh \
               com.fongmi.android.tv.test.HomeBackgroundHomePreviewTest,com.fongmi.android.tv.ui.HomeBackgroundBlendAndroidTest \
               artifacts/home-background '1,6'
+            # Exercise focus transitions at normal speed on the disposable emulator.
+            adb shell settings put global animator_duration_scale 1
+            bash .github/scripts/verify-upstream-features.sh \
+              com.fongmi.android.tv.ui.PosterTitleMarqueeTest,com.fongmi.android.tv.ui.PosterFocusAnimationTest \
+              artifacts/home-background/focus '4,3'
           elif [ "$TV_LIVE_HOME" = 'true' ]; then
             bash .github/scripts/verify-live-home.sh
           elif [ "$TV_COMPACT_HOME" = 'true' ]; then

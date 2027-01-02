@@ -10,7 +10,6 @@ import androidx.leanback.widget.Presenter;
 import com.fongmi.android.tv.bean.Vod;
 import com.fongmi.android.tv.databinding.AdapterDiscoverLandscapeBinding;
 import com.fongmi.android.tv.ui.custom.JetStreamAnimator;
-import com.fongmi.android.tv.ui.theme.JetStreamAmbient;
 import com.fongmi.android.tv.utils.ImgUtil;
 
 import java.util.ArrayList;
@@ -44,10 +43,8 @@ public class DiscoverLandscapePresenter extends Presenter {
         ImgUtil.load(vod.getName(), vod.getBackdrop(), holder.binding.image);
         holder.view.setOnClickListener(view -> listener.onItemClick(vod, holder.binding.image));
         holder.view.setOnLongClickListener(view -> listener.onLongClick(vod));
-        holder.view.setOnFocusChangeListener((view, focused) -> {
-            JetStreamAnimator.animateFocus(view, focused, JetStreamAnimator.FOCUS_SCALE_CARD, 0);
-            if (focused) JetStreamAmbient.push(vod.getBackdrop());
-        });
+        holder.view.setOnFocusChangeListener((view, focused) ->
+                JetStreamAnimator.animateFocus(view, focused, JetStreamAnimator.FOCUS_SCALE_CARD, 0));
     }
 
     @Override

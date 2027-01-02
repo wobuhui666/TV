@@ -23,7 +23,6 @@ import com.fongmi.android.tv.bean.Vod;
 import com.fongmi.android.tv.databinding.AdapterRexSectionCardBinding;
 import com.fongmi.android.tv.ui.rex.RexArtworkColors;
 import com.fongmi.android.tv.ui.rex.RexFeedResult;
-import com.fongmi.android.tv.ui.theme.JetStreamAmbient;
 import com.fongmi.android.tv.utils.ImgUtil;
 import com.fongmi.android.tv.utils.ResUtil;
 
@@ -74,9 +73,6 @@ public class RexSectionCardPresenter extends Presenter {
         holder.binding.hero.setContentDescription(holder.binding.section.getText());
         holder.binding.hero.setOnClickListener(view -> listener.onSectionClick(result.getSection(), holder.binding.image));
         holder.binding.hero.setOnLongClickListener(view -> listener.onSectionLongClick(result.getSection()));
-        holder.binding.hero.setOnFocusChangeListener((view, focused) -> {
-            if (focused) JetStreamAmbient.push(landscapeOf(vod));
-        });
         holder.posters.setItems(result.getItems(), DIFF);
         if (newSection) holder.binding.posters.setSelectedPosition(0);
         String artwork = landscapeOf(vod);
@@ -91,7 +87,6 @@ public class RexSectionCardPresenter extends Presenter {
         holder.sectionKey = "";
         holder.binding.hero.setOnClickListener(null);
         holder.binding.hero.setOnLongClickListener(null);
-        holder.binding.hero.setOnFocusChangeListener(null);
         holder.posters.clear();
         ImgUtil.clear(holder.binding.image);
         holder.binding.image.setImageDrawable(null);

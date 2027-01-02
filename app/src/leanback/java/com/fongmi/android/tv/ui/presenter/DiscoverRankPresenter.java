@@ -11,7 +11,6 @@ import com.fongmi.android.tv.bean.DiscoverRankItem;
 import com.fongmi.android.tv.bean.Vod;
 import com.fongmi.android.tv.databinding.AdapterDiscoverRankBinding;
 import com.fongmi.android.tv.ui.custom.JetStreamAnimator;
-import com.fongmi.android.tv.ui.theme.JetStreamAmbient;
 import com.fongmi.android.tv.utils.ImgUtil;
 
 public final class DiscoverRankPresenter extends Presenter {
@@ -40,10 +39,8 @@ public final class DiscoverRankPresenter extends Presenter {
         holder.view.setContentDescription(rankItem.getRank() + ". " + item.getName());
         holder.view.setOnClickListener(view -> listener.onItemClick(item, holder.binding.image));
         holder.view.setOnLongClickListener(view -> listener.onLongClick(item));
-        holder.view.setOnFocusChangeListener((view, focused) -> {
-            JetStreamAnimator.animateFocus(view, focused, JetStreamAnimator.FOCUS_SCALE_CARD, 0);
-            if (focused) JetStreamAmbient.push(item.getBackdrop());
-        });
+        holder.view.setOnFocusChangeListener((view, focused) ->
+                JetStreamAnimator.animateFocus(view, focused, JetStreamAnimator.FOCUS_SCALE_CARD, 0));
     }
 
     @Override

@@ -29,7 +29,6 @@ import com.fongmi.android.tv.setting.BrowseExperienceSettings;
 import com.fongmi.android.tv.ui.custom.JetStreamAnimator;
 import com.fongmi.android.tv.ui.custom.JetStreamFeaturedIndicatorDotView;
 import com.fongmi.android.tv.ui.custom.TouchFocus;
-import com.fongmi.android.tv.ui.theme.JetStreamAmbient;
 import com.fongmi.android.tv.utils.ImgUtil;
 import com.fongmi.android.tv.utils.ResUtil;
 import com.google.android.material.imageview.ShapeableImageView;
@@ -107,10 +106,7 @@ public final class DiscoverHeroPresenter extends Presenter {
                 if (canRotate()) show(index + 1, true);
                 schedule();
             };
-            this.windowFocusListener = hasFocus -> {
-                if (hasFocus) publishArtwork(displayedArtwork);
-                schedule();
-            };
+            this.windowFocusListener = hasFocus -> schedule();
             setListeners();
             if (openFilters != null) {
                 TouchFocus.bind(binding.heroFilterShortcut);
@@ -196,10 +192,7 @@ public final class DiscoverHeroPresenter extends Presenter {
         private void showArtwork(Vod item, boolean animate) {
             cancelPendingArtwork();
             String artwork = item.getBackdrop();
-            if (TextUtils.equals(displayedArtwork, artwork) && front.getDrawable() != null) {
-                publishArtwork(artwork);
-                return;
-            }
+            if (TextUtils.equals(displayedArtwork, artwork) && front.getDrawable() != null) return;
             if (!attached || !binding.getRoot().isAttachedToWindow()) return;
             ShapeableImageView next = front == binding.imageA ? binding.imageB : binding.imageA;
             ShapeableImageView old = front;
@@ -256,7 +249,6 @@ public final class DiscoverHeroPresenter extends Presenter {
                 old.setAlpha(0f);
                 old.setVisibility(View.GONE);
             }
-            publishArtwork(artwork);
         }
 
         private void cancelPendingArtwork() {
@@ -341,11 +333,6 @@ public final class DiscoverHeroPresenter extends Presenter {
             binding.imageA.setVisibility(View.GONE);
             binding.imageB.setAlpha(0f);
             binding.imageB.setVisibility(View.GONE);
-        }
-
-        private void publishArtwork(String artwork) {
-            if (!TextUtils.isEmpty(artwork) && attached && binding.getRoot().isAttachedToWindow()
-                    && binding.getRoot().hasWindowFocus()) JetStreamAmbient.push(artwork);
         }
 
         private boolean canRotate() {

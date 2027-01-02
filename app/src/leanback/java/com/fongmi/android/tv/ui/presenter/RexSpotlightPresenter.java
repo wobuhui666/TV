@@ -13,7 +13,6 @@ import com.fongmi.android.tv.bean.Vod;
 import com.fongmi.android.tv.databinding.AdapterRexSpotlightBinding;
 import com.fongmi.android.tv.ui.custom.JetStreamAnimator;
 import com.fongmi.android.tv.ui.rex.RexFeedResult;
-import com.fongmi.android.tv.ui.theme.JetStreamAmbient;
 import com.fongmi.android.tv.utils.ImgUtil;
 
 /** 精选大卡：每个栏目一张（栏目名 + 片名叠加），点击进入该栏目的列表页。 */
@@ -49,10 +48,8 @@ public class RexSpotlightPresenter extends Presenter {
         ImgUtil.load(vod.getName(), landscapeOf(vod), holder.binding.image);
         holder.view.setOnClickListener(view -> listener.onSectionClick(result.getSection(), holder.binding.image));
         holder.view.setOnLongClickListener(view -> listener.onSectionLongClick(result.getSection()));
-        holder.view.setOnFocusChangeListener((view, focused) -> {
-            JetStreamAnimator.animateFocus(view, focused, JetStreamAnimator.FOCUS_SCALE_CARD, 0);
-            if (focused) JetStreamAmbient.push(landscapeOf(vod));
-        });
+        holder.view.setOnFocusChangeListener((view, focused) ->
+                JetStreamAnimator.animateFocus(view, focused, JetStreamAnimator.FOCUS_SCALE_CARD, 0));
     }
 
     @Override

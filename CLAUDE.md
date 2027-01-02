@@ -12,7 +12,7 @@
 - **View 层取色统一走** `View.jetStreamColor(colorRes)` / `jetStreamColorStateList(colorRes)`（定义在 `ui/custom/JetStreamViewBackgrounds.kt`）。**不要**再用 `ContextCompat.getColor` / `ResUtil.getColor` / Compose `colorResource` 直接取 jetstream 色。
 - **切主题刷新**：`RefreshEvent.theme()` → leanback `BaseActivity.onThemeEvent` → `JetStreamThemeController.refresh()`（Compose 重组）+ `recreate()`（View 层）；`SettingActivity` 覆写 `onThemeChanged()` 免重建。
 - **样式化 View 集中处**：`ui/custom/JetStreamPageSurfaces.kt`（~75 个类）、`JetStreamDialogSurfaces.kt`、`JetStreamPlaybackOverlayLayouts.kt`；Compose 岛用 `AbstractComposeView` + `JetStreamTheme {}` 包裹。
-- **内容氛围**：`ui/theme/JetStreamAmbient.kt` 全局总线（海报 → backdrop + 主色），`JetStreamPageBackgroundView` 观察并平滑过渡；推送点在 `FeaturedVodPresenter`（首页 hero）与 `VideoActivity.setArtwork()`（详情页）。
+- **页面背景** 由 `JetStreamPageBackgroundView` 按主题色和 `JetStreamWallpaper.canvasAlpha` 绘制。推荐栏目卡片单独用 `RexArtworkColors` 取色。
 - **品牌字体**：MiSans 子集（`res/font/misans_*.ttf`，仅 leanback 打包）；Compose 走 `JetStreamFontFamily`，View 层走 `TextView.applyJetStreamTypeface()`（各 `applyJetStream*Text` 漏斗末尾调用）。
 
 > 新增任何会变色的 UI，一律经调色板取色，不要绕过 `jetStreamColor()`。

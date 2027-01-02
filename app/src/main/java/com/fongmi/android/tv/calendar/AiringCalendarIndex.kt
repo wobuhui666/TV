@@ -39,7 +39,19 @@ data class AiringCalendarResult(
     val unauthorized: Boolean = false,
     val issues: Map<CalendarProvider, String> = emptyMap(),
     val enriching: Boolean = false
-)
+) {
+    /** Keep the card cache valid while focus requests report unchanged episode data. */
+    internal fun withFocusedEpisodes(key: String, detail: AiringCalendarEntry): AiringCalendarResult {
+        var updated: MutableList<AiringCalendarEntry>? = null
+        for ((index, item) in items.withIndex()) {
+            if (item.stableKey != key) continue
+            if (item.episodes == detail.episodes && item.episodeDetails == detail.episodeDetails) continue
+            if (updated == null) updated = items.toMutableList()
+            updated[index] = item.copy(episodes = detail.episodes, episodeDetails = detail.episodeDetails)
+        }
+        return if (updated == null) this else copy(items = updated)
+    }
+}
 
 data class AiringCalendarFocusResult(
     val entry: AiringCalendarEntry,

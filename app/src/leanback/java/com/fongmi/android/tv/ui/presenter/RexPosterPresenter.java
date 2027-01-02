@@ -12,7 +12,6 @@ import com.fongmi.android.tv.bean.Vod;
 import com.fongmi.android.tv.databinding.AdapterRexPosterBinding;
 import com.fongmi.android.tv.ui.custom.JetStreamAnimator;
 import com.fongmi.android.tv.ui.rex.RexCaptions;
-import com.fongmi.android.tv.ui.theme.JetStreamAmbient;
 import com.fongmi.android.tv.utils.ImgUtil;
 import com.fongmi.android.tv.utils.ResUtil;
 
@@ -59,10 +58,8 @@ public class RexPosterPresenter extends Presenter {
         ImgUtil.load(vod.getName(), landscape ? RexSpotlightPresenter.landscapeOf(vod) : vod.getPic(), holder.binding.image);
         holder.view.setOnClickListener(view -> listener.onItemClick(vod, holder.binding.image));
         holder.view.setOnLongClickListener(view -> listener.onLongClick(vod));
-        holder.view.setOnFocusChangeListener((view, focused) -> {
-            JetStreamAnimator.animateFocus(view, focused, JetStreamAnimator.FOCUS_SCALE_CARD, 0);
-            if (focused && !landscape) JetStreamAmbient.push(vod.getPic());
-        });
+        holder.view.setOnFocusChangeListener((view, focused) ->
+                JetStreamAnimator.animateFocus(view, focused, JetStreamAnimator.FOCUS_SCALE_CARD, 0));
     }
 
     @Override

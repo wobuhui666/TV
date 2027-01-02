@@ -43,8 +43,9 @@ public class PosterTitleMarqueeTest {
     private TextView title;
 
     @Before public void setup() {
-        assertEquals("Disposable sourceprobe only", "com.fongmi.android.tv.sourceprobe",
-                instrumentation.getTargetContext().getPackageName());
+        String pkg = instrumentation.getTargetContext().getPackageName();
+        assertTrue("Disposable TV test package only", pkg.equals("com.fongmi.android.tv.sourceprobe")
+                || pkg.equals("com.fongmi.android.tv.preview"));
         assumeTrue("Poster titles are TV-specific", "leanback".equals(BuildConfig.FLAVOR_mode));
         activity = (CorePlaybackActivity) instrumentation.startActivitySync(new Intent(
                 instrumentation.getTargetContext(), CorePlaybackActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
@@ -65,6 +66,25 @@ public class PosterTitleMarqueeTest {
     @After public void cleanup() {
         if (activity != null) main(activity::finish);
         instrumentation.waitForIdleSync();
+    }
+
+    @Test public void movingFocusBeforeDrawCancelsPendingMarqueeAndKeepsShortTitleMeasured() {
+        attach(R.layout.adapter_vod, LONG_TITLE);
+        main(() -> {
+            assertTrue(card.requestFocus());
+            assertTrue(other.requestFocus());
+        });
+        instrumentation.waitForIdleSync();
+        assertEquals(TextUtils.TruncateAt.END, value(title::getEllipsize));
+        assertFalse(value(title::isSelected));
+        main(() -> title.setText("Short"));
+        await(() -> title.getLayout() != null && !title.isLayoutRequested(), "short title layout");
+        main(() -> {
+            assertTrue(card.requestFocus());
+            assertFalse("Focus should reuse the measured title", title.isLayoutRequested());
+        });
+        await(() -> !title.isSelected() && title.getEllipsize() == TextUtils.TruncateAt.END,
+                "stationary focused short title");
     }
 
     @Test public void truncatedPosterActuallyScrollsAndBlurRestoresEllipsis() {
